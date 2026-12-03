@@ -971,10 +971,10 @@ button, a, summary, label { touch-action: manipulation; }
 .mouth { margin: 0.6rem auto 0; max-width: 21rem; display: grid; grid-template-columns: 9.5rem 1fr; gap: 0.7rem; align-items: center; text-align: left; }
 .mouth svg { width: 100%; height: auto; }
 .mouth figcaption { font-size: 0.86rem; color: var(--muted); }
-.m-wall { fill: none; stroke: var(--muted); stroke-width: 3; stroke-linecap: round; }
+.m-wall { fill: none; stroke: var(--muted); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .m-tooth { fill: var(--bg); stroke: var(--muted); stroke-width: 2; }
 .m-tongue { fill: color-mix(in srgb, var(--you) 28%, var(--bg)); stroke: var(--you); stroke-width: 2.5; stroke-linejoin: round; }
-.m-lip { fill: color-mix(in srgb, var(--you) 45%, var(--bg)); stroke: none; }
+.m-lip { fill: color-mix(in srgb, var(--you) 40%, var(--bg)); stroke: color-mix(in srgb, var(--you) 70%, var(--bg)); stroke-width: 1.5; }
 .m-at { fill: none; stroke: var(--model); stroke-width: 3; }
 
 .reliability { margin-top: 0.35rem; font-size: 0.85rem; color: var(--muted); }
