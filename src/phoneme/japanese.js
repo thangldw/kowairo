@@ -15,6 +15,11 @@ export const isKana = (s) => !!s && KANA.test(s);
 // What the learner is asked to say, in kana, or null when the item has no kana reading.
 export function spokenKana(item) {
   if (!item.kind) return item.kana + (item.particle || '');
+  if (['terminal', 'focus', 'chunk'].includes(item.kind) && item.reading) {
+    // Sentence readings are spaced by word; a word-final は or へ is the particle, said わ and え.
+    const said = item.reading.split(/[\s/]+/).filter(Boolean).map((w) => w.replace(/は$/, 'わ').replace(/へ$/, 'え')).join('');
+    return isKana(said) ? said : null;
+  }
   if (item.kind !== 'listen') return null;
   if (isKana(item.reading)) return item.reading;
   return isKana(item.text) ? item.text : null;

@@ -133,3 +133,11 @@ test('Mandarin and English sound scoring from model output', async () => {
   const tink = scoreEnglish(...say(en, ['t', 'ɪ', 'ŋ', 'k']), ['θ', 'ɪ', 'ŋ', 'k']).sounds;
   assert.deepEqual([tink[0].verdict, tink[0].heard, tink[1].verdict], ['wrong', 't', 'ok']);
 });
+
+test('sentence drills get a kana target, with particle は and へ said as わ and え', async () => {
+  const { spokenKana } = await import('../src/phoneme/japanese.js');
+  assert.equal(spokenKana({ kind: 'focus', reading: 'わたしは あした とうきょうへ いきます' }), 'わたしわあしたとうきょうえいきます');
+  assert.equal(spokenKana({ kind: 'chunk', reading: 'きのう / かいぎが ありました' }), 'きのうかいぎがありました');
+  assert.equal(spokenKana({ kind: 'terminal', reading: 'たべる' }), 'たべる');
+  assert.equal(spokenKana({ kind: 'focus', reading: '東京 に' }), null);
+});
