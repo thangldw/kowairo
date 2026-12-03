@@ -159,8 +159,9 @@ function paint() {
     </main>
     <footer class="actions">
       <button type="button" class="act" id="talk-new">${ICON.prev}<span>Tình huống khác</span></button>
-      <button type="button" class="rec" id="rec" ${busy ? 'disabled' : ''} aria-pressed="${s.phase === 'recording'}" data-phase="${s.phase}"><span class="rec-core"></span><span class="rec-label">${s.phase === 'recording' ? 'Dừng' : busy ? 'Chờ' : 'Nói'}</span></button>
       <span></span>
+      <button type="button" class="rec" id="rec" ${busy ? 'disabled' : ''} aria-pressed="${s.phase === 'recording'}" data-phase="${s.phase}"><span class="rec-core"></span><span class="rec-label">${s.phase === 'recording' ? 'Dừng' : busy ? 'Chờ' : 'Nói'}</span></button>
+      <span></span><span></span>
     </footer></div>`;
   document.getElementById('rec').addEventListener('click', toggle);
   document.getElementById('talk-new').addEventListener('click', () => { if (s.phase === 'idle') { Object.assign(s, { scene: null, turns: [], error: null }); paint(); } });

@@ -17,7 +17,8 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'kowairo', privileges: { standar
 function serve(request) {
   const url = new URL(request.url);
   const rel = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
-  const file = find(rel);
+  // Local model files are asked for as /hf/<org>/<model>/<file>; they are stored like the Hugging Face URL, under resolve/main.
+  const file = find(rel) || find(rel.replace(/^\/hf\/([^/]+\/[^/]+)\/(?!resolve\/)/, '/hf/$1/resolve/main/'));
   const headers = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'same-origin' };
   if (!file) return new Response('not found', { status: 404, headers });
   const size = fs.statSync(file).size;
@@ -37,7 +38,7 @@ function serve(request) {
 function createWindow() {
   const win = new BrowserWindow({ width: 1100, height: 820, minWidth: 420, minHeight: 600, title: 'Kowairo', backgroundColor: '#ffffff', webPreferences: { contextIsolation: true, sandbox: true } });
   // Models and the ONNX runtime ship inside the app, so nothing is downloaded.
-  win.loadURL('kowairo://app/index.html?ort=/ort/&hf=/hf/');
+  win.loadURL('kowairo://app/index.html?ort=/ort/&hf=/hf/&tjs=/tjs/');
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
 }
 

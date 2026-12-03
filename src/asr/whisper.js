@@ -19,8 +19,12 @@ export function loadAsr(onProgress) {
   if (!loading) {
     loading = (async () => {
       const { pipeline, env } = await import(/* @vite-ignore */ `${TJS}transformers.min.js`);
-      if (HF) { env.allowLocalModels = false; env.remoteHost = new URL(HF, location.href).href; }
+      if (HF && /^https?:$/.test(location.protocol)) { env.allowLocalModels = false; env.remoteHost = new URL(HF, location.href).href; }
+      // The desktop app serves the model as local files (its scheme is not http): {hf}{model}/{file}.
+      else if (HF) { env.allowRemoteModels = false; env.allowLocalModels = true; env.localModelPath = HF; }
       if (params.get('tjs')) env.backends.onnx.wasm.wasmPaths = new URL(TJS, location.href).href;
+      // The desktop app's own scheme has no Cache Storage; its files are on disk anyway.
+      if (!/^https?:$/.test(location.protocol)) env.useBrowserCache = false;
       return pipeline('automatic-speech-recognition', ASR_MODEL, {
         dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, device: 'wasm',
         progress_callback: onProgress && ((p) => { if (p.status === 'progress' && p.total) onProgress(p.loaded / p.total, p.file); }),

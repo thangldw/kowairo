@@ -187,6 +187,16 @@ model's alignment) run the app's code on recorded words; `tools/prosody-bench-ma
   and an/ang are already caught at 93-99% by the per-sound thresholds; in/ing is the weak pair
   (69% and 40%) and the model does not separate it better with a pair rule. For en/eng comparing the
   two finals lifts detection from 74% to 85% at 1% native false alarms, so `en` uses it.
+- On-device transcription (`src/asr/whisper.js`, Whisper small int8 through transformers.js 4.3.2,
+  about 240 MB, loaded on first use). On 12 native FLEURS clips per language: English 6.3% word
+  errors, Japanese 13.4% and Mandarin 14.0% character errors (Mandarin after traditional-to-simplified
+  conversion with the vendored opencc-js table); about 1.3x real time on a 2-core machine. Very short
+  takes (under a second) can come back as unrelated words. Used in free speaking (on request) and in
+  conversation practice.
+- Conversation practice (`src/ui/talk-screen.js`, `src/ai/claude.js`): a role-play with Claude through
+  the learner's own API key, kept on the device and out of the progress backup. Only the transcript
+  is sent. Claude returns its reply, one correction of the learner's sentence, and for Japanese and
+  Mandarin the reading of that sentence, which the phoneme model then scores sound by sound.
 - Browser memory per model (Chrome, private memory): Japanese about 0.45 GB, English 1.1 GB,
   Mandarin 1.2 GB once loaded, with peaks about 0.1-0.25 GB higher while loading.
 

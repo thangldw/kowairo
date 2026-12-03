@@ -1,3 +1,4 @@
+import json
 """End-to-end check: serves the app, feeds synthetic takes through Chrome's fake microphone,
 and asserts on the verdict the UI shows. Usage: python3 tools/e2e.py <wav_dir> <shots_dir> [models_root]"""
 import functools, http.server, sys, threading
@@ -372,6 +373,35 @@ with sync_playwright() as p:
         ok = len(heard) > 20 and sum(c.isascii() and c.isalpha() for c in heard) > 15 and not errs
         print(f"{'PASS' if ok else 'FAIL'} free speaking transcript: {heard[:120]!r} {errs}")
         if not ok: failures.append(('free-asr', errs))
+        b.close()
+        # Conversation: Claude is stubbed (no network, no cost). A native あめを is transcribed on the
+        # device, sent as text, and scored sound by sound from the reading the stub returns.
+        b, page, errs = launch('ja-ame-hll')
+        page.add_init_script("localStorage.setItem('kowairo-secret.anthropic-key', 'sk-ant-test')")
+        calls = []
+        def claude(route):
+            body = json.loads(route.request.post_data); calls.append(body)
+            first = len(calls) == 1
+            out = {'reply': 'こんにちは。今日はどんな天気ですか。', 'reading': None, 'fix': None, 'translation': 'Xin chào. Hôm nay thời tiết thế nào?'} if first else \
+                  {'reply': 'そうですか。傘はありますか。', 'reading': 'あめを', 'fix': {'said': 'あめを', 'better': '雨が降っています', 'why': 'Cần động từ để thành câu.'}, 'translation': 'Vậy à. Bạn có ô không?'}
+            route.fulfill(status=200, content_type='application/json', body=json.dumps({'content': [{'type': 'text', 'text': json.dumps(out, ensure_ascii=False)}]}))
+        page.route('https://api.anthropic.com/**', claude)
+        page.goto(BASE + Q + '#/ja'); page.wait_for_selector('#sounds-toggle')
+        page.click('#sounds-toggle'); page.wait_for_selector('#sounds-card[data-on=true]', timeout=180000)
+        page.goto(BASE + Q + '#/talk'); page.wait_for_selector('[data-scene]')
+        page.click('[data-scene=meeting]'); page.wait_for_selector('.talk-ai')
+        page.reload(); page.wait_for_selector('[data-scene]')               # restart the fake microphone
+        calls.clear(); page.click('[data-scene=meeting]'); page.wait_for_selector('.talk-ai')
+        page.click('#rec')
+        page.wait_for_selector('.talk-me .talk-fix', timeout=600000)
+        page.wait_for_function("!document.querySelector('.talk-me .hint')", timeout=180000)
+        said = page.inner_text('.talk-me p[lang]')
+        sent = calls[-1]['messages'][-1]['content'] if len(calls) >= 2 else ''
+        chips = page.locator('.talk-me .snd').count() + page.locator('.talk-me .talk-ok').count()
+        page.screenshot(path=f'{SHOTS}/talk.png', full_page=True)
+        ok = len(calls) == 2 and said and said in sent and 'hiragana' in calls[0]['system'] and page.locator('.talk-ai').count() == 2 and chips >= 1 and not errs
+        print(f"{'PASS' if ok else 'FAIL'} conversation: heard {said!r}, sent {sent!r}, sound chips {chips}, calls {len(calls)} {errs}")
+        if not ok: failures.append(('talk', errs))
         b.close()
         msrv.shutdown()
 
