@@ -10,6 +10,7 @@ import { scoreJapanese, spokenKana } from './phoneme/japanese.js';
 import { scoreMandarin, spokenPinyin } from './phoneme/mandarin.js';
 import { partEdges } from './scoring/sentence.js';
 import { leaveFree, renderFree } from './ui/free-screen.js';
+import { leaveTalk, renderTalk } from './ui/talk-screen.js';
 import { mouthSvg } from './ui/mouth.js';
 import { analyze } from './scoring/analyze.js';
 import { DRIVERS } from './scoring/langs.js';
@@ -54,7 +55,7 @@ const htmlLang = (l) => (l === 'zh' ? 'zh-CN' : l);
 function parseHash() {
   const [lang, groupId, idx] = location.hash.replace(/^#\/?/, '').split('/');
   if (lang === 'welcome') { state.screen = 'welcome'; state.group = null; state.session = null; return; }
-  if (lang === 'shadow' || lang === 'free') { state.screen = lang; state.group = null; state.lang = getLang() || state.lang; return; }
+  if (lang === 'shadow' || lang === 'free' || lang === 'talk') { state.screen = lang; state.group = null; state.lang = getLang() || state.lang; return; }
   // A language in the URL is an explicit choice and is remembered; otherwise use the stored one.
   if (LANGS.includes(lang)) saveLang(lang);
   const chosen = getLang();
@@ -91,9 +92,12 @@ function route() {
   player.stop();
   leaveShadow();
   leaveFree();
+  leaveTalk();
   parseHash();
   Object.assign(state, { phase: 'idle', outcome: null, take: null, error: null, rated: null, ear: null, sounds: null });
   if (state.screen === 'shadow') renderShadow($app, { recorder, player, backHref: `#/${state.lang}` });
+  else if (state.screen === 'talk') renderTalk($app, { recorder, player, lang: state.lang, ttsLang: DRIVERS[state.lang].ttsLang, backHref: `#/${state.lang}`,
+    scoreSounds: supports(state.lang) && getSoundScoring(state.lang) && state.lang !== 'en' ? (x, reading) => scoreSpoken(state.lang, x, reading) : null });
   else if (state.screen === 'free') renderFree($app, { recorder, player, lang: state.lang, ttsLang: DRIVERS[state.lang].ttsLang, backHref: `#/${state.lang}`,
     rhythm: state.lang === 'en' && supports('en') && getSoundScoring('en') ? async (x) => {
       const engine = await loadEngine('en'), o = await engine.run(x);
@@ -302,6 +306,12 @@ function renderHome() {
             <span class="group-text">
               <span class="group-title">Nói theo một người bạn muốn học</span>
               <span class="group-desc">Nạp audio của người mẫu, nói theo từng câu và so nhịp, ngữ điệu, độ lên xuống.</span>
+            </span>
+          </a>
+          <a class="group" href="#/talk">
+            <span class="group-text">
+              <span class="group-title">Hội thoại với AI</span>
+              <span class="group-desc">Nhập vai một tình huống (họp, phỏng vấn, báo cáo…) với Claude. App chép lời bạn nói, Claude trả lời và sửa câu chưa tự nhiên.</span>
             </span>
           </a>
           <a class="group" href="#/free">
@@ -959,6 +969,14 @@ const SOUNDS = {
   },
 };
 const MAX_CHIPS = 16; // longer than this (a sentence): show only the sounds that need attention
+
+// Per-sound chips for something the learner said freely, given its reading (kana, or numbered
+// pinyin syllables) from the conversation partner.
+async function scoreSpoken(lang, x, reading) {
+  const engine = await loadEngine(lang);
+  const target = lang === 'zh' ? reading.map((n) => ({ shown: n, numbered: n })) : reading;
+  return SOUNDS[lang].score(await engine.run(x), engine.vocab, target, { prosody: false }) || null;
+}
 
 async function scoreSounds(item, take, out) {
   const lang = state.lang, target = SOUNDS[lang]?.target(item);

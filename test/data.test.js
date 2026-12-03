@@ -134,3 +134,29 @@ test('backup exports and re-imports only this app\'s keys', async () => {
   assert.throws(() => importBackup('{"app":"x"}', b), /Kowairo/);
   assert.throws(() => importBackup('nope', b), /JSON/);
 });
+
+test('conversation: Claude request shape, JSON parsing, and the key stays out of backups', async () => {
+  const mem = new Map();
+  globalThis.localStorage = { get length() { return mem.size; }, key: (i) => [...mem.keys()][i], getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const { ask, parseJson, saveApiKey, getApiKey, DEFAULT_MODEL } = await import('../src/ai/claude.js');
+  const { exportBackup } = await import('../src/store.js');
+  const { systemPrompt, SCENES } = await import('../src/ui/talk-screen.js');
+  await assert.rejects(ask('s', []), /API key/);
+  saveApiKey('  sk-ant-test  ');
+  assert.equal(getApiKey(), 'sk-ant-test');
+  mem.set('kowairo.progress.v1', '{}');
+  assert.ok(!exportBackup(globalThis.localStorage).includes('sk-ant'));
+  let sent;
+  const fetchImpl = async (url, opt) => { sent = { url, opt }; return { ok: true, json: async () => ({ content: [{ type: 'text', text: 'ok {"reply":"はい"} done' }] }) }; };
+  const text = await ask('sys', [{ role: 'user', content: 'hi' }], { fetchImpl });
+  assert.equal(sent.url, 'https://api.anthropic.com/v1/messages');
+  assert.equal(sent.opt.headers['x-api-key'], 'sk-ant-test');
+  assert.equal(sent.opt.headers['anthropic-dangerous-direct-browser-access'], 'true');
+  assert.equal(JSON.parse(sent.opt.body).model, DEFAULT_MODEL);
+  assert.equal(parseJson(text).reply, 'はい');
+  assert.throws(() => parseJson('no json'), /định dạng/);
+  const p = systemPrompt('ja', SCENES[0]);
+  assert.ok(p.includes('hiragana') && p.includes('"fix"') && p.includes('Japanese'));
+  assert.ok(systemPrompt('zh', SCENES[1]).includes('tone numbers'));
+  delete globalThis.localStorage;
+});

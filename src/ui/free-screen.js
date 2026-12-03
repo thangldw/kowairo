@@ -4,6 +4,7 @@
 import { resample } from '../dsp/resample.js';
 import { voiceReport } from '../scoring/voice.js';
 import { EN_RHYTHM } from '../scoring/rhythm.js';
+import { ASR_MB, transcribe } from '../asr/whisper.js';
 import { ICON, micErrorText } from './common.js';
 import { esc } from './notation.js';
 
@@ -134,6 +135,9 @@ function paint() {
       <ul class="free-rows">${s.report.rows.map((row) => `
         <li class="${row.state}"><span class="free-label">${esc(row.label)}</span><span class="free-value">${esc(row.value)}</span><span class="free-advice">${esc(row.advice)}</span></li>`).join('')}</ul>
       ${s.report.pending ? '<p class="hint" id="rhythm-pending">Đang đo nhịp bằng model…</p>' : ''}
+      <div class="free-transcript" id="free-transcript">${s.report.transcript !== undefined
+        ? (s.report.transcript === null ? '<p class="hint">Đang chép lời…</p>' : `<h3>App nghe được</h3><p lang="${lang === 'zh' ? 'zh-CN' : lang}">${esc(s.report.transcript || '(không nghe ra câu nào)')}</p><p class="hint">Chỗ nào khác với điều bạn định nói là chỗ người nghe dễ hiểu nhầm: luyện lại các từ đó.</p>`)
+        : `<button type="button" class="start alt" id="free-asr">Chép lời bạn vừa nói</button><p class="hint">Nhận dạng chạy ngay trên máy, lần đầu tải ${ASR_MB} MB.</p>`}</div>
       <p class="lesson-kind">Khoảng so sánh lấy từ người bản ngữ đọc từng câu. Nói tự do thường chậm hơn và ngắt nhiều hơn đọc, nên hãy coi đây là hướng điều chỉnh, không phải điểm số. App không kiểm tra nội dung hay ngữ pháp của câu trả lời.</p>
       <button type="button" class="start alt" id="free-replay">Nghe lại bản thu</button>
     </section>`;
@@ -159,4 +163,10 @@ function paint() {
   document.getElementById('free-say').addEventListener('click', () => deps.player.speak(q, deps.ttsLang));
   document.getElementById('free-next').addEventListener('click', () => { if (s.phase === 'idle') { s.idx++; Object.assign(s, { report: null, take: null, error: null }); paint(); } });
   document.getElementById('free-replay')?.addEventListener('click', () => deps.player.playSamples(s.take.x, SR));
+  document.getElementById('free-asr')?.addEventListener('click', async () => {
+    const report = s.report;
+    report.transcript = null; paint();
+    try { report.transcript = await transcribe(s.take.x, deps.lang); } catch (e) { report.transcript = undefined; s.error = `Chưa chép lời được (${e.message}).`; }
+    if (document.getElementById('free') && s.report === report) paint();
+  });
 }

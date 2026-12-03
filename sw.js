@@ -2,7 +2,7 @@
 // Requests are answered from cache and refreshed in the background, so a new deploy shows up
 // on the second load. Bump VERSION when files are added or removed.
 
-const VERSION = 'kowairo-v11';
+const VERSION = 'kowairo-v12';
 const ASSETS = [
   './',
   'index.html',
@@ -12,7 +12,9 @@ const ASSETS = [
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
+  'src/ai/claude.js',
   'src/app.js',
+  'src/asr/whisper.js',
   'src/session.js',
   'src/store.js',
   'src/audio/endpointer.js',
@@ -62,6 +64,8 @@ const ASSETS = [
   'src/ui/mouth.js',
   'src/ui/notation.js',
   'src/ui/shadow-screen.js',
+  'src/ui/talk-screen.js',
+  'src/vendor/opencc-t2cn.js',
 ];
 
 self.addEventListener('install', (e) => {

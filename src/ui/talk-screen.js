@@ -1,0 +1,169 @@
+// Conversation practice: a short role-play with Claude in the target language. The learner speaks,
+// on-device recognition writes down what was heard, Claude answers in role and points out the one
+// change that would make the learner's sentence most natural. Pronunciation of what was said is
+// scored with the phoneme model when per-sound scoring is on (Japanese and Mandarin; Claude gives
+// the reading of the learner's sentence, since the app has no dictionary of its own for that).
+
+import { resample } from '../dsp/resample.js';
+import { ask, getApiKey, parseJson, saveApiKey } from '../ai/claude.js';
+import { transcribe, loadAsr, ASR_MB } from '../asr/whisper.js';
+import { ICON, micErrorText } from './common.js';
+import { esc } from './notation.js';
+
+const SR = 16000;
+const LANG_NAME = { ja: 'Japanese', zh: 'Mandarin Chinese (Simplified characters)', en: 'English' };
+
+export const SCENES = [
+  { id: 'meeting', vi: 'Tự giới thiệu trong buổi họp với khách hàng', en: 'a first meeting with a client: you are the client, the learner is the engineer joining the project' },
+  { id: 'interview', vi: 'Phỏng vấn (面談) cho dự án mới', en: 'an interview for a new project assignment: you are the client-side manager interviewing the learner, an IT engineer' },
+  { id: 'standup', vi: 'Báo cáo tiến độ công việc', en: 'a short progress report: you are the team lead asking about yesterday, today and blockers' },
+  { id: 'help', vi: 'Nhờ đồng nghiệp giúp đỡ', en: 'the learner asks a colleague (you) for help with a problem at work' },
+  { id: 'phone', vi: 'Gọi điện đặt lịch hẹn', en: 'a phone call: you are a receptionist and the learner books an appointment' },
+  { id: 'restaurant', vi: 'Gọi món ở nhà hàng', en: 'at a restaurant: you are the waiter' },
+  { id: 'smalltalk', vi: 'Nói chuyện phiếm sau giờ làm', en: 'small talk with a colleague after work: weekend plans, hobbies, food' },
+];
+
+// What the model must return each turn.
+export function systemPrompt(lang, scene) {
+  const reading = lang === 'ja'
+    ? '"reading": the learner\'s last utterance in hiragana exactly as it would be pronounced (particle は as わ, へ as え), no spaces or punctuation; null if it was not Japanese,'
+    : lang === 'zh'
+      ? '"reading": the learner\'s last utterance as pinyin with tone numbers (1-4, 5 for neutral), one syllable per item in a JSON array, e.g. ["ni3","hao3"], with tone sandhi NOT applied; null if it was not Chinese,'
+      : '"reading": null,';
+  return `You are a conversation partner for a Vietnamese adult practising spoken ${LANG_NAME[lang]}.
+Scene: ${scene.en}. Stay in role and speak only ${LANG_NAME[lang]} in "reply".
+Keep each reply short (one or two sentences, natural spoken style, the register this scene needs) and end most turns with a question that moves the conversation on.
+The learner's turns come from speech recognition, so ignore missing punctuation and treat odd words as likely mishearings.
+Answer with JSON only, no other text:
+{"reply": "...",
+ ${reading}
+ "fix": null or {"said": "the part of the learner's last utterance to change", "better": "a more natural way a native speaker would say it", "why": "one short reason in Vietnamese"},
+ "translation": "Vietnamese translation of your reply"}
+Only give "fix" for a real error or a clearly unnatural phrase, not for style. For the opening turn (no learner utterance yet) set "reading" and "fix" to null.`;
+}
+
+let deps = null, $root = null;
+const s = { scene: null, turns: [], phase: 'idle', error: null, status: '' };
+
+export function renderTalk($app, d) {
+  deps = d; $root = $app;
+  Object.assign(s, { scene: null, turns: [], phase: 'idle', error: null, status: '' });
+  paint();
+}
+
+export function leaveTalk() {
+  if (!deps) return;
+  deps.recorder.release();
+  s.phase = 'idle';
+}
+
+async function aiTurn() {
+  s.phase = 'thinking'; s.status = 'Claude đang trả lời…'; paint();
+  const messages = s.turns.length
+    ? s.turns.map((t) => ({ role: t.who === 'ai' ? 'assistant' : 'user', content: t.who === 'ai' ? JSON.stringify({ reply: t.text }) : t.text }))
+    : [{ role: 'user', content: '(Start the conversation with your opening line.)' }];
+  try {
+    const out = parseJson(await ask(systemPrompt(deps.lang, s.scene), messages));
+    const last = s.turns.at(-1);
+    if (last?.who === 'me') { last.fix = out.fix || null; last.reading = out.reading || null; }
+    s.turns.push({ who: 'ai', text: String(out.reply || ''), vi: out.translation || '' });
+    deps.player.speak(out.reply, deps.ttsLang);
+    if (last?.who === 'me' && last.reading && deps.scoreSounds) {
+      last.sounds = 'loading'; paint();
+      try { last.sounds = await deps.scoreSounds(last.x, last.reading); } catch { last.sounds = null; }
+    }
+  } catch (e) { s.error = e.message; }
+  s.phase = 'idle'; s.status = '';
+  paint();
+}
+
+async function toggle() {
+  if (s.phase === 'recording') return finish();
+  if (s.phase !== 'idle') return;
+  deps.player.stop();
+  s.error = null;
+  try {
+    await deps.recorder.start({
+      onLevel: (rms) => document.getElementById('rec')?.style.setProperty('--level', Math.min(1, rms * 8).toFixed(3)),
+      onAutoStop: finish,
+      endpoint: { silenceMs: 2000, maxMs: 45000 },
+    });
+  } catch (err) { s.error = micErrorText(err); return paint(); }
+  s.phase = 'recording'; paint();
+}
+
+async function finish() {
+  if (s.phase !== 'recording') return;
+  s.phase = 'hearing'; s.status = 'Đang chép lời…'; paint();
+  const take = await deps.recorder.stop();
+  const x = take ? resample(take.samples, take.sampleRate, SR) : null;
+  let text = '';
+  if (x && x.length > SR * 0.5) {
+    try { text = await transcribe(x, deps.lang); } catch (e) { s.error = `Chưa chép lời được (${e.message}).`; }
+  }
+  if (!text) { s.phase = 'idle'; s.status = ''; s.error ||= 'App chưa nghe ra câu nào. Nói gần micro hơn và thử lại.'; return paint(); }
+  s.turns.push({ who: 'me', text, x });
+  await aiTurn();
+}
+
+function soundsHtml(t) {
+  if (t.sounds === 'loading') return '<p class="hint">Đang chấm phát âm…</p>';
+  if (!t.sounds?.length) return '';
+  const bad = t.sounds.filter((c) => c.verdict !== 'ok');
+  if (!bad.length) return '<p class="talk-ok">Phát âm: model nghe rõ mọi âm.</p>';
+  return `<div class="snds" lang="${deps.lang === 'zh' ? 'zh-CN' : deps.lang}">${bad.slice(0, 12).map((c) => `<span class="snd snd-${c.verdict}"><b>${esc(c.shown)}</b><small lang="vi">${esc(c.note)}</small></span>`).join('')}</div>`;
+}
+
+function turnHtml(t, i) {
+  if (t.who === 'ai') {
+    return `<li class="talk-ai"><p lang="${deps.lang === 'zh' ? 'zh-CN' : deps.lang}">${esc(t.text)}</p>${t.vi ? `<details><summary>Dịch</summary><p>${esc(t.vi)}</p></details>` : ''}
+      <button type="button" class="talk-say" data-say="${i}" aria-label="Nghe lại">${ICON.speaker}</button></li>`;
+  }
+  return `<li class="talk-me"><p lang="${deps.lang === 'zh' ? 'zh-CN' : deps.lang}">${esc(t.text)}</p>
+    ${t.fix ? `<p class="talk-fix"><s>${esc(t.fix.said)}</s> → <b lang="${deps.lang === 'zh' ? 'zh-CN' : deps.lang}">${esc(t.fix.better)}</b><br><small>${esc(t.fix.why)}</small></p>` : ''}
+    ${soundsHtml(t)}</li>`;
+}
+
+function paint() {
+  const lang = deps.lang;
+  const head = `<header class="bar"><a class="bar-back" href="${deps.backHref}" aria-label="Về trang chính">${ICON.prev}</a><span class="bar-title">Hội thoại${s.scene ? `: ${esc(s.scene.vi)}` : ''}</span><span></span></header>`;
+  if (!getApiKey()) {
+    $root.innerHTML = `<div class="practice" id="talk">${head}<main class="lesson">
+      <p>Phần hội thoại dùng Claude làm người nói chuyện, qua API key của chính bạn (tạo ở console.anthropic.com). Mỗi lượt tốn một ít phí API. Key chỉ lưu trên máy này và không nằm trong file sao lưu.</p>
+      <p>Lời bạn nói được chép thành chữ ngay trên máy (tải ${ASR_MB} MB lần đầu); chỉ phần chữ được gửi tới Claude, bản ghi âm không rời khỏi máy.</p>
+      <form id="key-form" class="key-form"><input type="password" id="key" autocomplete="off" placeholder="sk-ant-..." aria-label="API key"><button type="submit" class="start">Lưu key</button></form>
+    </main></div>`;
+    document.getElementById('key-form').addEventListener('submit', (e) => { e.preventDefault(); saveApiKey(document.getElementById('key').value); paint(); });
+    return;
+  }
+  if (!s.scene) {
+    $root.innerHTML = `<div class="practice" id="talk">${head}<main class="lesson">
+      <p class="lesson-kind">Chọn một tình huống. Claude mở lời, bạn trả lời bằng giọng nói.</p>
+      <ul class="talk-scenes">${SCENES.map((sc) => `<li><button type="button" class="group" data-scene="${sc.id}">${esc(sc.vi)}</button></li>`).join('')}</ul>
+      <p class="hint"><button type="button" class="linkish" id="key-clear">Xoá API key khỏi máy</button></p>
+    </main></div>`;
+    $root.querySelectorAll('[data-scene]').forEach((b) => b.addEventListener('click', () => {
+      s.scene = SCENES.find((x) => x.id === b.dataset.scene);
+      loadAsr().catch(() => {}); // start fetching the recogniser while Claude opens
+      aiTurn();
+    }));
+    document.getElementById('key-clear').addEventListener('click', () => { saveApiKey(null); paint(); });
+    return;
+  }
+  const busy = s.phase !== 'idle' && s.phase !== 'recording';
+  $root.innerHTML = `<div class="practice" id="talk" data-lang="${lang}">${head}
+    <main class="lesson">
+      <ol class="talk-turns">${s.turns.map(turnHtml).join('')}</ol>
+      ${s.status ? `<p class="hint" id="talk-status">${esc(s.status)}</p>` : ''}
+      ${s.error ? `<p class="caution">${esc(s.error)}</p>` : ''}
+    </main>
+    <footer class="actions">
+      <button type="button" class="act" id="talk-new">${ICON.prev}<span>Tình huống khác</span></button>
+      <button type="button" class="rec" id="rec" ${busy ? 'disabled' : ''} aria-pressed="${s.phase === 'recording'}" data-phase="${s.phase}"><span class="rec-core"></span><span class="rec-label">${s.phase === 'recording' ? 'Dừng' : busy ? 'Chờ' : 'Nói'}</span></button>
+      <span></span>
+    </footer></div>`;
+  document.getElementById('rec').addEventListener('click', toggle);
+  document.getElementById('talk-new').addEventListener('click', () => { if (s.phase === 'idle') { Object.assign(s, { scene: null, turns: [], error: null }); paint(); } });
+  $root.querySelectorAll('[data-say]').forEach((b) => b.addEventListener('click', () => deps.player.speak(s.turns[+b.dataset.say].text, deps.ttsLang)));
+  document.querySelector('.talk-turns li:last-child')?.scrollIntoView({ block: 'end' });
+}
