@@ -17,6 +17,11 @@ export function spokenPinyin(item) {
   return out.every(Boolean) ? out : null;
 }
 
+// -n against -ng is the contrast learners most often miss. For "en" the per-sound threshold alone
+// caught 74% of -eng said instead (native speakers); asking whether -eng outweighs -en catches 85%
+// while flagging 1% of natives (tools/zh-pairs.py). "an", "ang" and "in" gained nothing from it.
+const PAIR_TAU = { en: { vs: 'eng', tau: 0.5 } };
+
 // Returns null when a syllable is not in the model's inventory or the take is too short.
 // Per syllable: verdict (the worst of the three) and notes naming what was heard instead.
 export function scoreMandarin(logp, frames, vocabSize, vocab, target) {
@@ -40,7 +45,13 @@ export function scoreMandarin(logp, frames, vocabSize, vocab, target) {
     const notes = [];
     const part = (label, v, heard) => { if (v === 'wrong') notes.push(`${label} nghe giống ${heard}`); else if (v === 'unclear') notes.push(`${label} không rõ`); return v; };
     const ini = row.ini === undefined ? 'ok' : part('âm đầu', verdict(r[row.ini], thr(row.s.initial), calib.win), vocab[r[row.ini].heard]);
-    const fin = part('vần', verdict(r[row.fin], thr(row.s.final), calib.win), vocab[r[row.fin].heard]);
+    let finV = verdict(r[row.fin], thr(row.s.final), calib.win), finHeard = vocab[r[row.fin].heard];
+    const pair = PAIR_TAU[row.s.final];
+    if (pair && finV !== 'wrong') {
+      const other = [1, 2, 3, 4, 5].reduce((a, t) => a + (idOf.has(`${pair.vs}${t}`) ? r[row.fin].all[idOf.get(`${pair.vs}${t}`)] : 0), 0);
+      if (other / (r[row.fin].score + other + 1e-9) > pair.tau) { finV = 'wrong'; finHeard = pair.vs; }
+    }
+    const fin = part('vần', finV, finHeard);
     const shares = Object.fromEntries(row.tones.map((t, i) => [t, r[row.fin].parts[i] / (r[row.fin].score + 1e-9)]));
     // A final the model never saw with this tone (some neutral tones) cannot be judged for tone.
     const tv = !row.accepted.some((t) => row.tones.includes(t)) ? { verdict: 'ok' } : fin === 'wrong' ? { verdict: 'ok' } : toneVerdict(shares, row.accepted, calib.toneOk, calib.toneWin);

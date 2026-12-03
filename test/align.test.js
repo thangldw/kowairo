@@ -121,6 +121,12 @@ test('Mandarin and English sound scoring from model output', async () => {
   assert.equal(scoreMandarin(...say(zh, ['m', 'a1']), spokenPinyin({ py: ['kǒu'], tones: [3] })), null); // not in this toy inventory
   // Erhua is scored on the syllable without its r.
   assert.equal(scoreMandarin(...say(zh, ['m', 'a3']), spokenPinyin({ reading: 'mǎr' })).ok, true);
+  // -en said as -eng is caught by comparing the two finals, not only by the per-sound threshold.
+  const nasal = ['<pad>', 'm', 'en1', 'eng1'], men = spokenPinyin({ py: ['mēn'], tones: [1] });
+  assert.equal(scoreMandarin(...say(nasal, ['m', 'en1']), men).ok, true);
+  const eng = scoreMandarin(...say(nasal, ['m', 'eng1']), men).syllables[0];
+  assert.deepEqual([eng.final, eng.verdict], ['wrong', 'wrong']);
+  assert.ok(eng.notes.join().includes('eng'));
   const en = ['<pad>', 'θ', 't', 'ɪ', 'ŋ', 'k', 's'];
   assert.deepEqual(spokenPhones({ id: 'L:think' }), ['θ', 'ɪ', 'ŋ', 'k']);
   assert.equal(scoreEnglish(...say(en, ['θ', 'ɪ', 'ŋ', 'k']), ['θ', 'ɪ', 'ŋ', 'k']).ok, true);

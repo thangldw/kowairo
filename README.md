@@ -164,6 +164,10 @@ model's alignment) run the app's code on recorded words; `tools/prosody-bench-ma
   vowels, `tools/en-vowel-duration.py`), and an energy-based nPVI does not separate the languages
   (native FLEURS medians: English 46, Japanese 50, Mandarin 50, where English should be clearly
   higher). Neither is in the app. Timing against a reference is still covered by shadowing (DTW).
+- Mandarin minimal pairs on native speech (`tools/zh-pairs.py`): j/q/x against zh/ch/sh and z/c/s
+  and an/ang are already caught at 93-99% by the per-sound thresholds; in/ing is the weak pair
+  (69% and 40%) and the model does not separate it better with a pair rule. For en/eng comparing the
+  two finals lifts detection from 74% to 85% at 1% native false alarms, so `en` uses it.
 - Browser memory per model (Chrome, private memory): Japanese about 0.45 GB, English 1.1 GB,
   Mandarin 1.2 GB once loaded, with peaks about 0.1-0.25 GB higher while loading.
 

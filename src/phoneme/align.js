@@ -76,12 +76,13 @@ export function scorePhonemes(logp, frames, vocab, sets) {
     const [a, b] = spans[k];
     const mean = new Float64Array(vocab);
     for (let t = a; t < b; t++) for (let v = 1; v < vocab; v++) mean[v] += Math.exp(logp[t * vocab + v]) / (b - a);
+    const all = Float64Array.from(mean); // probability of every symbol in the span, before the accepted ones are removed
     let score = 0;
     const parts = ids.map((id) => mean[id]); // probability of each accepted symbol, in the order given
     for (const id of ids) { score += mean[id]; mean[id] = 0; }
     let heard = 1;
     for (let v = 2; v < vocab; v++) if (mean[v] > mean[heard]) heard = v;
-    return { start: a, end: b, score, parts, heard, heardScore: mean[heard] };
+    return { start: a, end: b, score, parts, heard, heardScore: mean[heard], all };
   });
 }
 
