@@ -159,6 +159,11 @@ model's alignment) run the app's code on recorded words; `tools/prosody-bench-ma
   native recordings with known accent are still missing.
 - Pitch tracker against Praat (`tools/pitch-dump.mjs`, `tools/pitch-vs-praat.py`): the voicing
   threshold was raised from 0.3 to 0.45, which finds 87-97% of voiced frames instead of 65-91%.
+- English and Mandarin length/rhythm: not scoreable with what the app has. Per-phoneme durations
+  from the CTC alignment do not separate long from short English vowels (AUC 0.51 on 1,016 native
+  vowels, `tools/en-vowel-duration.py`), and an energy-based nPVI does not separate the languages
+  (native FLEURS medians: English 46, Japanese 50, Mandarin 50, where English should be clearly
+  higher). Neither is in the app. Timing against a reference is still covered by shadowing (DTW).
 - Browser memory per model (Chrome, private memory): Japanese about 0.45 GB, English 1.1 GB,
   Mandarin 1.2 GB once loaded, with peaks about 0.1-0.25 GB higher while loading.
 
