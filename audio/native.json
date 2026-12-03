@@ -1,0 +1,150 @@
+{
+ "ja": {
+  "L:あ": {
+   "file": "ja/0001.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%82.wav",
+   "author": "Speaker: Fukujinzuke Recorder: Fukujinzuke",
+   "license": "CC BY 4.0"
+  },
+  "L:い": {
+   "file": "ja/0002.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%84.wav",
+   "author": "Speaker: Fukujinzuke Recorder: Fukujinzuke",
+   "license": "CC BY 4.0"
+  }
+ },
+ "en": {
+  "L:O": {
+   "file": "en/0003.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-O.ogg",
+   "author": "DroEsperanto",
+   "license": "Public domain"
+  },
+  "L:bird": {
+   "file": "en/0004.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-bird.ogg",
+   "author": "Dvortygirl",
+   "license": "CC BY-SA 3.0"
+  },
+  "L:car": {
+   "file": "en/0005.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-car.ogg",
+   "author": "Dvortygirl",
+   "license": "CC BY-SA 3.0"
+  },
+  "L:cat": {
+   "file": "en/0006.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-cat.ogg",
+   "author": "Dvortygirl",
+   "license": "CC BY-SA 3.0"
+  },
+  "L:cup": {
+   "file": "en/0007.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-cup.ogg",
+   "author": "Dvortygirl",
+   "license": "CC BY-SA 3.0"
+  },
+  "L:chair": {
+   "file": "en/0008.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-chair.ogg",
+   "author": "Dvortygirl",
+   "license": "CC BY-SA 3.0"
+  },
+  "L:blue": {
+   "file": "en/0009.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-blue.ogg",
+   "author": "Dvortygirl",
+   "license": "CC BY-SA 3.0"
+  },
+  "dessert1": {
+   "file": "en/0010.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-dessert.ogg",
+   "author": "Dvortygirl",
+   "license": "Public domain"
+  },
+  "L:light": {
+   "file": "en/0011.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-light.ogg",
+   "author": "Dvortygirl",
+   "license": "CC BY-SA 3.0"
+  },
+  "L:back": {
+   "file": "en/0012.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-back.ogg",
+   "author": "Dvortygirl",
+   "license": "CC BY-SA 3.0"
+  },
+  "L:bag": {
+   "file": "en/0013.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-bag.ogg",
+   "author": "Dvortygirl",
+   "license": "CC BY-SA 3.0"
+  },
+  "L:cap": {
+   "file": "en/0014.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-cap.ogg",
+   "author": "Dvortygirl",
+   "license": "CC BY-SA 3.0"
+  },
+  "L:bed": {
+   "file": "en/0015.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-bed.ogg",
+   "author": "Dvortygirl",
+   "license": "CC BY-SA 3.0"
+  },
+  "L:bad": {
+   "file": "en/0016.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-bad.ogg",
+   "author": "Dvortygirl",
+   "license": "CC BY-SA 3.0"
+  },
+  "L:light(l-r)": {
+   "file": "en/0017.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-light.ogg",
+   "author": "Dvortygirl",
+   "license": "CC BY-SA 3.0"
+  },
+  "computer1": {
+   "file": "en/0018.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-computer.ogg",
+   "author": "Dvortygirl",
+   "license": "CC BY-SA 3.0"
+  },
+  "banana1": {
+   "file": "en/0019.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-banana.ogg",
+   "author": "Dvortygirl",
+   "license": "CC BY-SA 3.0"
+  },
+  "decision1": {
+   "file": "en/0020.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-decision.ogg",
+   "author": "Dvortygirl",
+   "license": "CC BY-SA 3.0"
+  },
+  "Japanese2": {
+   "file": "en/0021.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-Japanese.ogg",
+   "author": "",
+   "license": "Public domain"
+  },
+  "analysis1": {
+   "file": "en/0022.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-analysis.ogg",
+   "author": "Sylvanmoon",
+   "license": "CC BY-SA 4.0"
+  },
+  "L:asked": {
+   "file": "en/0023.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-asked.ogg",
+   "author": "Dvortygirl",
+   "license": "CC BY-SA 3.0"
+  },
+  "L:family": {
+   "file": "en/0024.mp3",
+   "source": "https://commons.wikimedia.org/wiki/File:En-us-family.ogg",
+   "author": "Dvortygirl",
+   "license": "CC BY-SA 3.0"
+  }
+ }
+}

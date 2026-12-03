@@ -1063,3 +1063,6 @@ button, a, summary, label { touch-action: manipulation; }
 .week-bar { display: flex; flex-direction: column; justify-content: flex-end; background: color-mix(in srgb, var(--model) 22%, var(--bg)); border-radius: 0.25rem 0.25rem 0 0; overflow: hidden; }
 .week-ok { background: var(--model); }
 .week small { font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 1em; }
+
+.native-credit { font-size: 0.78rem; color: var(--muted); margin: 0.4rem 0 0; }
+.native-credit a { color: inherit; }

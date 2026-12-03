@@ -116,6 +116,18 @@ with sync_playwright() as p:
         if not ok: failures.append(('ear', route, errs))
         b.close()
 
+    # Native recordings: the play button uses the recording, the speaker is credited.
+    b, page, errs = launch('ja-accent1')
+    page.goto(BASE + '#/en/f2/8'); page.wait_for_selector('#tts')
+    label = page.inner_text('#tts'); credit = page.inner_text('.native-credit') if page.locator('.native-credit').count() else ''
+    page.evaluate("() => { window.__played = []; const P = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { window.__played.push(this.src); return P.call(this); }; }")
+    page.click('#tts'); page.wait_for_timeout(500)
+    played = page.evaluate('window.__played')
+    ok = 'Giọng thật' in label and 'CC' in credit and played and played[0].endswith('.mp3') and not errs
+    print(f"{'PASS' if ok else 'FAIL'} native recording: button {label!r}, credit {credit!r}, played {played} {errs}")
+    if not ok: failures.append(('native', errs))
+    b.close()
+
     # Quick check: even sample of skills, then a ranked profile that the home screen keeps.
     b, page, errs = launch('ja-accent1')
     page.goto(BASE + '#/ja')

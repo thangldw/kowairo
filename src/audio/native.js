@@ -1,0 +1,16 @@
+// Recordings of native speakers for course items (Wikimedia Commons: Lingua Libre and Wiktionary,
+// each under its own free licence; credits in audio/native.json). Checked with the app's own
+// scorers before inclusion (tools/native-audio.mjs). Items without one fall back to device TTS.
+
+let table = {};
+export async function loadNative() {
+  try {
+    const r = await fetch('audio/native.json');
+    if (r.ok) table = await r.json();
+  } catch { /* offline first run, or no recordings: TTS only */ }
+  return table;
+}
+
+// { file, source, author, license } or null.
+export const nativeFor = (lang, id) => table[lang]?.[id] || null;
+export const nativeUrl = (n) => `audio/${n.file}`;

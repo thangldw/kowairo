@@ -15,7 +15,7 @@ export class Player {
     this.current = null;
     if (this.clip) {
       this.clip.audio.pause();
-      URL.revokeObjectURL(this.clip.url);
+      if (this.clip.url) URL.revokeObjectURL(this.clip.url);
       this.clip.done();
       this.clip = null;
     }
@@ -34,6 +34,19 @@ export class Player {
     audio.playbackRate = rate;
     return new Promise((resolve) => {
       const clip = { audio, url, done: resolve };
+      this.clip = clip;
+      const finish = () => { if (this.clip === clip) this.stop(); else resolve(); };
+      audio.onended = audio.onerror = finish;
+      audio.play().catch(finish);
+    });
+  }
+
+  // A recording by URL (a native speaker's take). Resolves when it ends or is stopped.
+  playUrl(src) {
+    this.stop();
+    const audio = new Audio(src);
+    return new Promise((resolve) => {
+      const clip = { audio, url: null, done: resolve };
       this.clip = clip;
       const finish = () => { if (this.clip === clip) this.stop(); else resolve(); };
       audio.onended = audio.onerror = finish;

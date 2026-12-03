@@ -202,6 +202,14 @@ model's alignment) run the app's code on recorded words; `tools/prosody-bench-ma
   screen with a drill on the items that contain them, and the daily session pulls those items forward
   along with the weakest pitch skill. Weekly totals (takes, share judged right) show from the second
   week on.
+- Native recordings (`audio/`, `src/audio/native.js`): Lingua Libre and Wiktionary recordings from
+  Wikimedia Commons, found by exact file name for each course word (`tools/native/found.json`: 313 of
+  470 words have one), checked with the app's scorers before use (`tools/native-audio.mjs`: every sound
+  heard as intended, and the item's pitch accent, tones or stress), trimmed and normalised to 48 kbps
+  mp3. The play button uses the recording when there is one and credits the speaker and licence.
+  Commons rate-limits shared servers, so `tools/fetch-native-audio.py` is meant to run on your own
+  computer; then `tools/native-infer.py` and `tools/native-audio.mjs` process what it fetched. In ear
+  training, recordings are used only when every choice has one.
 - Browser memory per model (Chrome, private memory): Japanese about 0.45 GB, English 1.1 GB,
   Mandarin 1.2 GB once loaded, with peaks about 0.1-0.25 GB higher while loading.
 

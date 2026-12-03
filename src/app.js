@@ -19,6 +19,7 @@ import { pitchItem } from './scoring/listen-pitch.js';
 import { alignForDisplay, unitDeviations } from './scoring/score.js';
 import { buildTemplate } from './scoring/template.js';
 import { assessAccent } from './scoring/ja-accent.js';
+import { loadNative, nativeFor, nativeUrl } from './audio/native.js';
 import { soundKeysOf, soundLabel, soundResults, weakSounds } from './scoring/sound-profile.js';
 import { nPVI, vowelOnsets } from './scoring/rhythm.js';
 import { addDays, buildCheck, buildLevelTest, buildQueue, buildSoundDrill, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
@@ -508,7 +509,7 @@ function renderPractice() {
   const siblings = item.set && !sess
     ? group.items.map((it, i) => ({ it, i })).filter(({ it }) => it.set === item.set && it.id !== item.id)
     : [];
-  const hasVoice = !!player.voiceFor(d.ttsLang);
+  const hasVoice = !!player.voiceFor(d.ttsLang), native = nativeFor(lang, item.id);
   const model = modelItem();
   $app.innerHTML = `
     <div class="practice" data-lang="${lang}">
@@ -532,6 +533,7 @@ function renderPractice() {
           <p class="word-gloss">${esc(item.vi)}</p>
           ${item.note ? `<p class="word-note">${esc(item.note)}</p>` : ''}
           ${item.mouth ? mouthSvg(item.mouth) : ''}
+          ${native ? `<p class="native-credit">Giọng thật: <a href="${esc(native.source)}" target="_blank" rel="noopener">${esc(native.author.replace(/^Speaker:\s*/, '').replace(/\s*Recorder:.*$/, '') || 'Wikimedia Commons')}</a>, ${esc(native.license || '')}</p>` : ''}
           ${kind === 'prosody' ? '<p class="word-ear"><button type="button" id="ear">Luyện tai: nghe và chọn mẫu</button></p>' : canEarSounds(item) ? '<p class="word-ear"><button type="button" id="ear">Luyện tai: nghe và chọn từ</button></p>' : ''}
           ${siblings.length ? `<p class="word-set">${kind === 'prosody' ? 'Dễ nhầm với' : 'So sánh với'} ${siblings.map(({ it, i }) => `<a href="${practiceHref(lang, group.id, i)}" lang="${htmlLang(lang)}">${esc(shortLabel(lang, it))}</a>`).join(' ')}</p>` : ''}
         </section>
@@ -543,14 +545,14 @@ function renderPractice() {
         <section class="sounds" id="sounds" aria-live="polite"></section>
       </main>
       <footer class="actions">
-        <button type="button" class="act" id="tts" ${hasVoice ? '' : 'disabled'} title="${hasVoice ? '' : 'Thiết bị này không có giọng đọc cho ngôn ngữ này'}">${ICON.speaker}<span>Đọc mẫu</span></button>
+        <button type="button" class="act" id="tts" ${native ? 'data-native="1"' : hasVoice ? '' : 'disabled'} title="${native || hasVoice ? '' : 'Thiết bị này không có giọng đọc cho ngôn ngữ này'}">${ICON.speaker}<span>${native ? 'Giọng thật' : 'Đọc mẫu'}</span></button>
         <button type="button" class="act" id="hum" ${model ? '' : 'disabled'}>${ICON.melody}<span>Giai điệu</span></button>
         <button type="button" class="rec" id="rec" aria-pressed="false"><span class="rec-core"></span><span class="rec-label">Thu âm</span></button>
         <button type="button" class="act" id="replay" disabled>${ICON.replay}<span>Nghe lại</span></button>
         <a class="act" id="next" href="${nextHref}">${ICON.next}<span>${last ? 'Xong' : 'Mục sau'}</span></a>
       </footer>
     </div>`;
-  document.getElementById('tts').onclick = () => player.speak(ttsText(lang, item), d.ttsLang);
+  document.getElementById('tts').onclick = () => (native ? player.playUrl(nativeUrl(native)) : player.speak(ttsText(lang, item), d.ttsLang));
   document.getElementById('hum').onclick = () => {
     const tpl = expectedTemplate();
     player.hum(tpl.raw, tpl.totalDur * d.unitSec, Math.min(300, Math.max(90, getVoiceHz() || 150)));
@@ -772,7 +774,9 @@ function earOptions(item) {
 
 function playEar() {
   if (currentItem().kind === 'listen') {
-    const it = soundSet(currentItem()).find((o) => o.id === state.ear.answer);
+    const set = soundSet(currentItem()), it = set.find((o) => o.id === state.ear.answer);
+    // Native recordings only when every choice has one: a different voice would give the answer away.
+    if (state.ear.options.every((id) => nativeFor(state.lang, id))) return player.playUrl(nativeUrl(nativeFor(state.lang, it.id)));
     return player.speak(ttsText(state.lang, it), DRIVERS[state.lang].ttsLang);
   }
   const d = DRIVERS[state.lang], tpl = earTemplate(state.ear.answer);
@@ -1212,7 +1216,7 @@ if ('speechSynthesis' in window) {
   // Voices load late on some browsers; refresh the "Đọc mẫu" button once they arrive.
   speechSynthesis.addEventListener?.('voiceschanged', () => {
     const btn = document.getElementById('tts');
-    if (btn && state.screen === 'practice') {
+    if (btn && state.screen === 'practice' && !btn.dataset.native) {
       const ok = !!player.voiceFor(DRIVERS[state.lang].ttsLang);
       btn.disabled = !ok;
       btn.title = ok ? '' : 'Thiết bị này không có giọng đọc cho ngôn ngữ này';
@@ -1221,4 +1225,4 @@ if ('speechSynthesis' in window) {
 }
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js');
 
-route();
+loadNative().finally(route);
