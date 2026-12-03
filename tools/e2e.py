@@ -101,14 +101,17 @@ with sync_playwright() as p:
         page.click('#ear')
         page.wait_for_selector('[data-ear-id]')
         labels = [x.strip() for x in page.locator('[data-ear-id]').all_inner_texts()]
+        hidden = page.evaluate("getComputedStyle(document.querySelector('.word > :first-child')).visibility === 'hidden' && getComputedStyle(document.querySelector('.staff')).visibility === 'hidden'")
+        hum_off = page.is_disabled('#hum')
         page.click('[data-ear-id] >> nth=0')
         page.wait_for_selector('#result[data-ear]')
+        shown = page.evaluate("getComputedStyle(document.querySelector('.word > :first-child')).visibility === 'visible'")
         outcome = page.get_attribute('#result', 'data-ear'); note = page.inner_text('#result .hint')
         page.screenshot(path=f"{SHOTS}/ear-{route.split('/')[1]}.png")
         page.click('#ear-next'); page.wait_for_selector('#result:not([data-ear])')
         page.click('#ear-stop')
-        ok = len(labels) == 3 and len(set(labels)) == 3 and outcome in ('right', 'wrong') and '1 lượt' in note and not errs
-        print(f"{'PASS' if ok else 'FAIL'} ear training {route}: choices {labels}; answer was {outcome} {errs}")
+        ok = len(labels) == 3 and len(set(labels)) == 3 and outcome in ('right', 'wrong') and '1 lượt' in note and hidden and hum_off and shown and not errs
+        print(f"{'PASS' if ok else 'FAIL'} ear training {route}: choices {labels}; answer was {outcome}; hidden while asking {hidden}, melody locked {hum_off}, shown after {shown} {errs}")
         if not ok: failures.append(('ear', route, errs))
         b.close()
 

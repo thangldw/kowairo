@@ -1017,3 +1017,12 @@ button, a, summary, label { touch-action: manipulation; }
 /* Shadowing option rows wrap instead of hiding their last button off-screen. */
 .chips.steps, .chips.playback { flex-wrap: wrap; overflow: visible; }
 .chips.playback #loop { margin-left: 0; }
+
+/* Ear training: the answer stays hidden until a choice is made. */
+.ear-quiz .word > :not(.word-ear), .ear-quiz .staff { visibility: hidden; }
+.ear-quiz .word { position: relative; }
+.ear-quiz .word::before {
+  content: 'Nghe rồi chọn. Từ và mẫu sẽ hiện sau khi bạn chọn.';
+  position: absolute; inset: 0 0 auto 0; padding-top: 2rem;
+  text-align: center; color: var(--muted);
+}

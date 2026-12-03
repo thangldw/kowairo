@@ -782,6 +782,15 @@ function paintResult() {
   el.removeAttribute('data-verdict');
   el.removeAttribute('data-ear');
 
+  // While an ear question is open, hide what gives the answer away: the word, its notation and
+  // the model melody, and the buttons that would play the right answer.
+  const quiz = !!(state.ear && state.ear.picked === null && state.phase === 'idle' && !state.error);
+  el.closest('main')?.classList.toggle('ear-quiz', quiz);
+  for (const id of ['tts', 'hum']) {
+    const b = document.getElementById(id);
+    if (!b) continue;
+    if (quiz && !b.disabled) { b.disabled = true; b.dataset.quiz = '1'; } else if (!quiz && b.dataset.quiz) { b.disabled = false; delete b.dataset.quiz; }
+  }
   const item = currentItem(), kind = kindOf(item);
   if (state.error) { el.innerHTML = `<h2>Không mở được micro</h2><p>${esc(state.error)}</p>`; return; }
   if (state.ear && state.phase === 'idle' && !state.error) return paintEar(el);
