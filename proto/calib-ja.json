@@ -1,0 +1,245 @@
+{
+ "lang": "ja",
+ "win": 0.5,
+ "defaultThreshold": 0.5,
+ "phonemes": {
+  "I": {
+   "accept": [
+    "I"
+   ],
+   "threshold": 0.377,
+   "n": 37
+  },
+  "N": {
+   "accept": [
+    "N"
+   ],
+   "threshold": 0.5,
+   "n": 89
+  },
+  "U": {
+   "accept": [
+    "U"
+   ],
+   "threshold": 0.145,
+   "n": 51
+  },
+  "a": {
+   "accept": [
+    "a"
+   ],
+   "threshold": 0.5,
+   "n": 387
+  },
+  "b": {
+   "accept": [
+    "b"
+   ],
+   "threshold": 0.5,
+   "n": 35
+  },
+  "by": {
+   "accept": [
+    "by"
+   ],
+   "threshold": 0.5,
+   "n": 1
+  },
+  "ch": {
+   "accept": [
+    "ch"
+   ],
+   "threshold": 0.5,
+   "n": 22
+  },
+  "cl": {
+   "accept": [
+    "cl"
+   ],
+   "threshold": 0.125,
+   "n": 31
+  },
+  "d": {
+   "accept": [
+    "d"
+   ],
+   "threshold": 0.5,
+   "n": 60
+  },
+  "e": {
+   "accept": [
+    "e"
+   ],
+   "threshold": 0.5,
+   "n": 212
+  },
+  "f": {
+   "accept": [
+    "f"
+   ],
+   "threshold": 0.5,
+   "n": 10
+  },
+  "g": {
+   "accept": [
+    "g"
+   ],
+   "threshold": 0.5,
+   "n": 49
+  },
+  "gy": {
+   "accept": [
+    "gy"
+   ],
+   "threshold": 0.5,
+   "n": 1
+  },
+  "h": {
+   "accept": [
+    "h"
+   ],
+   "threshold": 0.5,
+   "n": 39
+  },
+  "hy": {
+   "accept": [
+    "hy"
+   ],
+   "threshold": 0.5,
+   "n": 3
+  },
+  "i": {
+   "accept": [
+    "i"
+   ],
+   "threshold": 0.5,
+   "n": 259
+  },
+  "j": {
+   "accept": [
+    "j"
+   ],
+   "threshold": 0.5,
+   "n": 31
+  },
+  "k": {
+   "accept": [
+    "k"
+   ],
+   "threshold": 0.5,
+   "n": 169
+  },
+  "ky": {
+   "accept": [
+    "ky"
+   ],
+   "threshold": 0.5,
+   "n": 11
+  },
+  "m": {
+   "accept": [
+    "m"
+   ],
+   "threshold": 0.5,
+   "n": 79
+  },
+  "n": {
+   "accept": [
+    "n"
+   ],
+   "threshold": 0.5,
+   "n": 145
+  },
+  "ny": {
+   "accept": [
+    "ny"
+   ],
+   "threshold": 0.5,
+   "n": 2
+  },
+  "o": {
+   "accept": [
+    "o"
+   ],
+   "threshold": 0.5,
+   "n": 360
+  },
+  "p": {
+   "accept": [
+    "p"
+   ],
+   "threshold": 0.5,
+   "n": 9
+  },
+  "r": {
+   "accept": [
+    "r"
+   ],
+   "threshold": 0.5,
+   "n": 127
+  },
+  "ry": {
+   "accept": [
+    "ry"
+   ],
+   "threshold": 0.5,
+   "n": 3
+  },
+  "s": {
+   "accept": [
+    "s"
+   ],
+   "threshold": 0.5,
+   "n": 95
+  },
+  "sh": {
+   "accept": [
+    "sh"
+   ],
+   "threshold": 0.5,
+   "n": 65
+  },
+  "t": {
+   "accept": [
+    "t"
+   ],
+   "threshold": 0.5,
+   "n": 134
+  },
+  "ts": {
+   "accept": [
+    "ts"
+   ],
+   "threshold": 0.5,
+   "n": 24
+  },
+  "u": {
+   "accept": [
+    "u"
+   ],
+   "threshold": 0.5,
+   "n": 202
+  },
+  "w": {
+   "accept": [
+    "w"
+   ],
+   "threshold": 0.343,
+   "n": 46
+  },
+  "y": {
+   "accept": [
+    "y"
+   ],
+   "threshold": 0.5,
+   "n": 23
+  },
+  "z": {
+   "accept": [
+    "z"
+   ],
+   "threshold": 0.5,
+   "n": 20
+  }
+ }
+}

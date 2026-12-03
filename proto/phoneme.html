@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kowairo: thử chấm từng âm</title>
+<style>
+  :root { --bg: #edf2f0; --card: #fff; --ink: #1c2a30; --muted: #566772; --line: #d5dedb; --good: #0b7a75; --mid: #b7791f; --bad: #cf2f66; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #10191c; --card: #18252a; --ink: #e6eeec; --muted: #93a4a8; --line: #2a3a40; --good: #4fc3bd; --mid: #e0b060; --bad: #f0709a; } }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; }
+  h1 { font-size: 1.4rem; margin: 0 0 0.3rem; } h2 { font-size: 1.05rem; margin: 0 0 0.5rem; }
+  p { margin: 0.4rem 0; } .muted { color: var(--muted); font-size: 0.92rem; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-top: 14px; }
+  button, select, input[type=text] { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 0.55rem 0.8rem; }
+  button { cursor: pointer; font-weight: 600; } button:disabled { opacity: 0.45; cursor: default; }
+  button.primary { background: var(--good); border-color: var(--good); color: #fff; }
+  button.rec[aria-pressed=true] { background: var(--bad); border-color: var(--bad); color: #fff; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+  input[type=text] { flex: 1; min-width: 12rem; font-family: ui-monospace, monospace; }
+  progress { width: 100%; }
+  .phones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .ph { min-width: 3.2rem; padding: 6px 8px; border-radius: 10px; border: 2px solid var(--line); text-align: center; }
+  .ph b { display: block; font: 600 1.3rem/1.2 ui-monospace, monospace; } .ph small { display: block; font-size: 0.78rem; color: var(--muted); }
+  .ph small.wrong { color: var(--bad); font-weight: 600; } .ph small.unclear { color: var(--mid); font-weight: 600; }
+  .ph.ok { border-color: var(--good); } .ph.unclear { border-color: var(--mid); } .ph.wrong { border-color: var(--bad); }
+  .heard { font: 1.05rem/1.6 ui-monospace, monospace; word-spacing: 0.25em; }
+  pre { white-space: pre-wrap; font-size: 0.85rem; color: var(--muted); margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Thử chấm từng âm trên máy</h1>
+  <p class="muted">Trang thử nghiệm, chưa nằm trong app. Model chạy ngay trong trình duyệt; bản thu không rời khỏi máy. Mục đích: đo xem máy này tải và chạy model mất bao lâu, và xem model chấm giọng bạn ra sao.</p>
+
+  <section>
+    <h2>1. Chọn ngôn ngữ và tải model</h2>
+    <div class="row">
+      <select id="lang" aria-label="Ngôn ngữ">
+        <option value="ja">日本語 (model 63 MB)</option>
+        <option value="zh">中文 (model 241 MB, có thanh điệu)</option>
+        <option value="en">English (model 197 MB)</option>
+      </select>
+      <select id="backend" aria-label="Cách chạy">
+        <option value="wasm">CPU (WASM)</option>
+        <option value="webgpu">GPU (WebGPU)</option>
+      </select>
+      <button class="primary" id="load">Tải và nạp model</button>
+    </div>
+    <progress id="bar" value="0" max="1" hidden></progress>
+    <p class="muted" id="load-status">Model được lưu lại trong trình duyệt sau lần tải đầu. Nên dùng Wi-Fi.</p>
+  </section>
+
+  <section>
+    <h2>2. Chọn mẫu và thu âm</h2>
+    <div class="row">
+      <select id="preset" aria-label="Mẫu"></select>
+    </div>
+    <div class="row">
+      <input type="text" id="expected" aria-label="Mẫu mong đợi">
+    </div>
+    <p class="muted" id="expected-help"></p>
+    <div class="row">
+      <button class="rec" id="rec" aria-pressed="false" disabled>Thu âm</button>
+      <label class="muted">hoặc chọn file audio <input type="file" id="file" accept="audio/*" disabled></label>
+    </div>
+  </section>
+
+  <section id="out" hidden>
+    <h2>3. Kết quả</h2>
+    <p class="muted">Model nghe ra:</p>
+    <p class="heard" id="heard"></p>
+    <div id="scored" hidden>
+      <p class="muted" style="margin-top:12px">Từng âm so với mẫu. Xanh: đúng. Vàng: không nghe rõ âm này (với trường âm và っ nghĩa là thiếu nhịp). Đỏ: nghe ra âm khác.</p>
+      <div class="phones" id="phones"></div>
+    </div>
+    <pre id="stats"></pre>
+  </section>
+</main>
+
+<script type="module">
+import { greedyDecode, logSoftmaxRows, scorePhonemes, toneVerdict, verdict } from '../src/phoneme/align.js';
+import { acceptedTones, parsePinyin } from '../src/phoneme/pinyin.js';
+import { kanaToPhonemes } from '../src/phoneme/kana.js';
+
+const q = new URLSearchParams(location.search);
+const HF = q.get('hf') || 'https://huggingface.co/';
+const ORT_BASE = q.get('ort') || 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+const MAX_SECONDS = 15;
+const ESPEAK = { repo: 'onnx-community/wav2vec2-lv-60-espeak-cv-ft-ONNX', file: 'onnx/model_q4f16.onnx', normalize: true };
+const LANGS = {
+  ja: { repo: 'air-air/japanese-hubert-base-phoneme-ctc-v4-ONNX', file: 'onnx/model_q4.onnx', normalize: false, kana: true,
+    help: 'Nhập cách đọc bằng kana (hiragana hoặc katakana). Để trống nếu chỉ muốn xem model nghe ra gì.',
+    presets: [['がくせい', '学生'], ['びょういん', '病院'], ['びよういん', '美容院'], ['がっこう', '学校'], ['つづく', '続く'], ['りょこう', '旅行'], ['しゅくだい', '宿題'], ['おばさん', 'おばさん'], ['おばあさん', 'おばあさん'], ['よろしくおねがいします', 'よろしくお願いします']] },
+  // Pinyin-with-tone model (converted from snu-nia-12/wav2vec2-large-xlsr-53_nia12_phone-pinyin_chinese).
+  // It is not on Hugging Face in this form, so it is read from the app's models/zh folder.
+  zh: { base: q.get('zh') || '../models/zh/', file: 'model_q4.onnx', normalize: true, pinyin: true,
+    help: 'Nhập pinyin kèm số thanh, cách nhau bằng dấu cách (thanh nhẹ là 5, ü gõ là v). Để trống nếu chỉ muốn xem model nghe ra gì.',
+    presets: [['xie4 xie5', '谢谢'], ['ni3 hao3', '你好'], ['zhong1 guo2', '中国'], ['chi1 fan4', '吃饭'], ['zhi1 dao4', '知道'], ['ri4 ben3', '日本'], ['nv3 ren2', '女人'], ['xue2 xi2', '学习'], ['chu1 zu1 che1', '出租车'], ['qing3 wen4', '请问']] },
+  en: { ...ESPEAK,
+    help: 'Chuỗi ký hiệu của model, cách nhau bằng dấu cách. Để trống nếu chỉ muốn xem model nghe ra gì.',
+    presets: [["θ ɪ ŋ k", "think"], ["θ ɹ iː", "three"], ["v ɛ ɹ i", "very"], ["w ɜː l d", "world"], ["ʃ iː s ɛ l z", "she sells"], ["v ɪ ʒ ə n", "vision"], ["s t ɹ iː t", "street"], ["θ ɜː ɾ i", "thirty"], ["aɪ h æ v ɐ d ɹ iː m", "I have a dream"], ["p ɪ k ɪ ɾ ʌ p", "pick it up"]] },
+};
+const TONE = /[1245ɜ]$/;
+
+const $ = (id) => document.getElementById(id);
+let ort, session, loaded = null, vocab, idOf, calib = null;
+const log = [];
+const stat = (line) => { log.push(line); $('stats').textContent = log.join('\n'); };
+const cfg = () => LANGS[$('lang').value];
+
+function showLang() {
+  const c = cfg();
+  $('preset').innerHTML = '<option value="">(tự nhập hoặc để trống)</option>' + c.presets.map(([seq, name]) => `<option value="${seq}">${name}: ${seq}</option>`).join('');
+  $('expected').value = '';
+  $('expected-help').textContent = c.help;
+  const ready = loaded === $('lang').value;
+  $('rec').disabled = $('file').disabled = !ready;
+  $('load').disabled = ready;
+}
+$('lang').value = q.get('lang') || 'ja';
+$('lang').onchange = showLang;
+$('preset').onchange = () => { $('expected').value = $('preset').value; };
+if (!navigator.gpu) $('backend').querySelector('[value=webgpu]').disabled = true;
+showLang();
+
+async function fetchCached(url, onProgress) {
+  const cache = 'caches' in window ? await caches.open('kowairo-phoneme-model') : null;
+  let res = await cache?.match(url);
+  const cached = !!res;
+  if (!res) res = await fetch(url);
+  if (!res.ok) throw new Error(`Tải thất bại (${res.status}): ${url}`);
+  if (cached) return { buf: await res.arrayBuffer(), cached };
+  const total = Number(res.headers.get('content-length')) || 0;
+  const reader = res.body.getReader();
+  const chunks = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value); got += value.length;
+    onProgress?.(got, total);
+  }
+  const buf = new Uint8Array(got);
+  let off = 0;
+  for (const c of chunks) { buf.set(c, off); off += c.length; }
+  try { await cache?.put(url, new Response(buf, { headers: { 'content-length': String(got) } })); } catch (e) { stat(`Không lưu được model vào bộ nhớ trình duyệt: ${e.message}`); }
+  return { buf: buf.buffer, cached };
+}
+
+$('load').onclick = async () => {
+  $('load').disabled = true;
+  const lang = $('lang').value, c = cfg(), backend = $('backend').value, base = c.base ?? `${HF}${c.repo}/resolve/main/`, name = c.repo ?? 'model pinyin có thanh điệu';
+  try {
+    $('load-status').textContent = 'Đang tải bộ chạy model…';
+    ort ??= await import(`${ORT_BASE}ort.all.min.mjs`);
+    ort.env.wasm.wasmPaths = ORT_BASE;
+    vocab = Object.entries(await (await fetch(`${base}vocab.json`)).json()).sort((a, b) => a[1] - b[1]).map(([t]) => t);
+    idOf = new Map(vocab.map((t, i) => [t, i]));
+    calib = await fetch(`./calib-${lang}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    $('bar').hidden = false;
+    let t = performance.now();
+    const { buf, cached } = await fetchCached(`${base}${c.file}`, (got, total) => {
+      $('bar').value = total ? got / total : 0;
+      $('load-status').textContent = `Đang tải model: ${(got / 1e6).toFixed(0)}${total ? ` / ${(total / 1e6).toFixed(0)}` : ''} MB`;
+    });
+    const dl = (performance.now() - t) / 1000;
+    $('load-status').textContent = 'Đang nạp model vào bộ nhớ…';
+    t = performance.now();
+    session = await ort.InferenceSession.create(buf, { executionProviders: [backend] });
+    const init = (performance.now() - t) / 1000;
+    $('bar').hidden = true;
+    loaded = lang;
+    $('load-status').textContent = `Sẵn sàng: ${name}, ${backend}.${calib ? '' : ' Chưa có bảng ngưỡng cho ngôn ngữ này, dùng ngưỡng mặc định.'}`;
+    stat(`Model ${name} (${(buf.byteLength / 1e6).toFixed(0)} MB): ${cached ? 'lấy từ bộ nhớ trình duyệt' : 'tải mới'} ${dl.toFixed(1)} s, nạp ${init.toFixed(1)} s, chạy bằng ${backend}.`);
+    stat(`Máy: ${navigator.userAgent}`);
+    document.body.dataset.ready = lang;
+  } catch (e) {
+    $('load-status').textContent = `Lỗi: ${e.message}`;
+  }
+  showLang();
+};
+
+// Expected input to scoring targets: [{ label, ids, threshold }]. `ids` are every symbol that
+// counts as right at that position: the phoneme, variants natives produce, and (Mandarin) the
+// same final with any tone.
+function targets(text) {
+  const c = cfg();
+  const entries = c.kana ? kanaToPhonemes(text) : text.trim().split(/\s+/).filter(Boolean).map((p) => ({ p, alt: [] }));
+  const unknown = [];
+  const out = entries.map(({ p, alt }) => {
+    let info = calib?.phonemes[p];
+    const symbols = new Set([p, ...alt, ...(info?.accept || [])]);
+    if (c.tones && TONE.test(p)) {
+      const stem = p.replace(TONE, '');
+      for (const t of vocab) if (TONE.test(t) && t.replace(TONE, '') === stem) symbols.add(t);
+      info ??= Object.entries(calib?.phonemes || {}).filter(([k]) => TONE.test(k) && k.replace(TONE, '') === stem).map(([, v]) => v).sort((a, b) => b.n - a.n)[0];
+    }
+    const ids = [...symbols].filter((s) => idOf.has(s)).map((s) => idOf.get(s));
+    if (!ids.length) unknown.push(p);
+    return { label: c.tones ? p.replace(TONE, '') : p, ids, threshold: info?.threshold ?? calib?.defaultThreshold ?? 0.3 };
+  });
+  return { out, unknown };
+}
+
+// Mandarin: one card per syllable with three verdicts (initial, final, tone).
+function scoreMandarin(text, logp, frames, V) {
+  const syl = parsePinyin(text), sets = [], rows = [], unknown = [];
+  syl.forEach((s, k) => {
+    const tones = s.error ? [] : [1, 2, 3, 4, 5].filter((t) => idOf.has(`${s.final}${t}`));
+    if (!tones.length || (s.initial && !idOf.has(s.initial))) { unknown.push(s.raw); return; }
+    const row = { s, tones, accepted: acceptedTones(syl, k) };
+    if (s.initial) { row.ini = sets.length; sets.push([idOf.get(s.initial)]); }
+    row.fin = sets.length; sets.push(tones.map((t) => idOf.get(`${s.final}${t}`)));
+    rows.push(row);
+  });
+  if (unknown.length) return `Model không đọc được: ${unknown.join(' ')}`;
+  const r = scorePhonemes(logp, frames, V, sets);
+  if (!r) return 'Bản thu quá ngắn so với mẫu.';
+  const thr = (key) => calib?.segments?.[key]?.threshold ?? calib?.defaultThreshold ?? 0.3;
+  const line = (label, v, extra) => `<small class="${v}">${label}: ${v === 'ok' ? 'đúng' : v === 'wrong' ? extra : 'không rõ'}</small>`;
+  return rows.map((row) => {
+    const ini = row.ini === undefined ? null : verdict(r[row.ini], thr(row.s.initial), calib?.win ?? 0.5);
+    const fin = verdict(r[row.fin], thr(row.s.final), calib?.win ?? 0.5);
+    const shares = Object.fromEntries(row.tones.map((t, i) => [t, r[row.fin].parts[i] / (r[row.fin].score + 1e-9)]));
+    const tone = row.accepted.some((t) => row.tones.includes(t)) ? toneVerdict(shares, row.accepted, calib?.toneOk ?? 0.3, calib?.toneWin ?? 0.5) : { verdict: 'unclear', heard: null };
+    const worst = [ini, fin, tone.verdict].includes('wrong') ? 'wrong' : [ini, fin, tone.verdict].includes('unclear') ? 'unclear' : 'ok';
+    return `<div class="ph ${worst}" data-verdict="${worst}" data-ini="${ini}" data-fin="${fin}" data-tone="${tone.verdict}" data-heard="${tone.heard ?? ''}"><b>${row.s.raw}</b>
+      ${ini ? line('âm đầu', ini, `nghe giống ${vocab[r[row.ini].heard]}`) : ''}${line('vần', fin, `nghe giống ${vocab[r[row.fin].heard]}`)}${line(`thanh ${row.s.tone}`, tone.verdict, `nghe ra thanh ${tone.heard}`)}</div>`;
+  }).join('');
+}
+
+async function decodeTo16k(arrayBuffer) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AC();
+  const decoded = await ctx.decodeAudioData(arrayBuffer);
+  ctx.close();
+  const seconds = Math.min(decoded.duration, MAX_SECONDS);
+  // The Japanese model hears nothing on a clip cut tight to the sound, so pad with silence.
+  const pad = 0.2;
+  const off = new OfflineAudioContext(1, Math.ceil((seconds + 2 * pad) * 16000), 16000);
+  const src = off.createBufferSource();
+  src.buffer = decoded; src.connect(off.destination); src.start(pad, 0, seconds);
+  return (await off.startRendering()).getChannelData(0);
+}
+
+async function analyse(arrayBuffer) {
+  $('out').hidden = false;
+  try {
+    let x = await decodeTo16k(arrayBuffer);
+    if (cfg().normalize) {
+      let mean = 0, sq = 0;
+      for (const v of x) mean += v / x.length;
+      for (const v of x) sq += (v - mean) ** 2 / x.length;
+      x = Float32Array.from(x, (v) => (v - mean) / (Math.sqrt(sq) + 1e-7));
+    }
+    const feed = { [session.inputNames[0]]: new ort.Tensor('float32', x, [1, x.length]) };
+    if (session.inputNames.includes('attention_mask')) feed.attention_mask = new ort.Tensor('int64', new BigInt64Array(x.length).fill(1n), [1, x.length]);
+    const t = performance.now();
+    const out = (await session.run(feed))[session.outputNames[0]];
+    const secs = (performance.now() - t) / 1000;
+    const [, frames, V] = out.dims;
+    const logp = logSoftmaxRows(out.data, frames, V);
+    $('heard').textContent = greedyDecode(logp, frames, V).map((i) => vocab[i]).join(' ') || '(không nghe ra âm nào)';
+    const mandarin = cfg().pinyin && $('expected').value.trim();
+    const { out: want, unknown } = cfg().pinyin ? { out: [], unknown: [] } : targets($('expected').value);
+    $('scored').hidden = !want.length && !mandarin;
+    if (mandarin) {
+      $('phones').innerHTML = scoreMandarin($('expected').value, logp, frames, V);
+    } else if (unknown.length) {
+      $('phones').textContent = `Model không có các ký hiệu: ${unknown.join(' ')}`;
+    } else if (want.length) {
+      const scores = scorePhonemes(logp, frames, V, want.map((w) => w.ids));
+      $('phones').innerHTML = !scores ? 'Bản thu quá ngắn so với mẫu.' : scores.map((p, k) => {
+        const v = verdict(p, want[k].threshold, calib?.win ?? 0.5);
+        const note = v === 'wrong' ? `nghe giống ${vocab[p.heard]}` : v === 'unclear' ? 'không rõ' : 'đúng';
+        return `<div class="ph ${v}" data-verdict="${v}" data-score="${Math.round(p.score * 100)}"><b>${want[k].label}</b>${Math.round(p.score * 100)}<small>${note}</small></div>`;
+      }).join('');
+    }
+    stat(`Audio ${(x.length / 16000).toFixed(1)} s, chạy model ${secs.toFixed(2)} s (bằng ${(secs / (x.length / 16000)).toFixed(2)} lần độ dài audio).`);
+    document.body.dataset.runs = String(Number(document.body.dataset.runs || 0) + 1);
+  } catch (e) {
+    stat(`Lỗi khi chấm: ${e.message}`);
+  }
+}
+
+let media = null;
+$('rec').onclick = async () => {
+  if (media) { media.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const chunks = [];
+    media = new MediaRecorder(stream);
+    media.ondataavailable = (e) => chunks.push(e.data);
+    media.onstop = async () => {
+      stream.getTracks().forEach((tr) => tr.stop());
+      media = null;
+      $('rec').setAttribute('aria-pressed', 'false'); $('rec').textContent = 'Thu âm';
+      analyse(await new Blob(chunks).arrayBuffer());
+    };
+    media.start();
+    $('rec').setAttribute('aria-pressed', 'true'); $('rec').textContent = 'Dừng';
+    setTimeout(() => media?.stop(), MAX_SECONDS * 1000);
+  } catch (e) {
+    stat(`Không mở được micro: ${e.message}`);
+  }
+};
+$('file').onchange = async () => { if ($('file').files[0]) analyse(await $('file').files[0].arrayBuffer()); };
+</script>
+</body>
+</html>

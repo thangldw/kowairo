@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { forcedAlign, greedyDecode, logSoftmaxRows, scorePhonemes, toneVerdict, verdict } from '../src/phoneme/align.js';
+import { acceptedTones, parsePinyin } from '../src/phoneme/pinyin.js';
+import { kanaToPhonemes } from '../src/phoneme/kana.js';
+
+// Builds frames x vocab logits where each frame strongly prefers the given label.
+const V = 5;
+const make = (labels) => {
+  const x = new Float32Array(labels.length * V).fill(-4);
+  labels.forEach((l, t) => { x[t * V + l] = 4; });
+  return logSoftmaxRows(x, labels.length, V);
+};
+const sets = (...ids) => ids.map((id) => (Array.isArray(id) ? id : [id]));
+
+test('phoneme alignment: spans follow the audio and a substituted phoneme is flagged', () => {
+  const said = [0, 1, 1, 0, 2, 2, 2, 0, 3, 0];
+  const logp = make(said);
+  assert.deepEqual(greedyDecode(logp, said.length, V), [1, 2, 3]);
+  assert.deepEqual(forcedAlign(logp, said.length, V, sets(1, 2, 3)), [[1, 3], [4, 7], [8, 9]]);
+  const ok = scorePhonemes(logp, said.length, V, sets(1, 2, 3));
+  assert.ok(ok.every((p) => p.score > 0.9 && verdict(p, 0.5) === 'ok'));
+  // The learner was expected to say 4 in the middle but said 2.
+  const bad = scorePhonemes(logp, said.length, V, sets(1, 4, 3));
+  assert.deepEqual(bad.map((p) => verdict(p, 0.5)), ['ok', 'wrong', 'ok']);
+  assert.equal(bad[1].heard, 2);
+  // If 2 is an accepted variant of 4 at that position, the same take is right.
+  assert.deepEqual(scorePhonemes(logp, said.length, V, sets(1, [4, 2], 3)).map((p) => verdict(p, 0.5)), ['ok', 'ok', 'ok']);
+  // A sound that is simply not there has no competitor: unclear, not wrong.
+  const flat = logSoftmaxRows(new Float32Array(4 * V).map((_, i) => (i % V === 0 ? 4 : 0)), 4, V);
+  assert.equal(verdict(scorePhonemes(flat, 4, V, sets(1))[0], 0.5), 'unclear');
+  // Repeated phonemes need a blank between them; too few frames cannot be aligned.
+  assert.deepEqual(forcedAlign(make([1, 0, 1]), 3, V, sets(1, 1)), [[0, 1], [2, 3]]);
+  assert.equal(forcedAlign(make([1]), 1, V, sets(1, 2)), null);
+});
+
+test('kana to phonemes: special morae, combined sounds, and readings kana cannot decide', () => {
+  const seq = (t) => kanaToPhonemes(t).map((e) => e.p).join(' ');
+  assert.equal(seq('がっこう'), 'g a cl k o u');
+  assert.equal(seq('びょういん'), 'by o u i N');
+  assert.equal(seq('びよういん'), 'b i y o u i N');
+  assert.equal(seq('コーヒー'), 'k o o h i i');
+  assert.equal(seq('しゃちょう'), 'sh a ch o u');
+  assert.equal(seq('つづく'), 'ts u z u k u');
+  assert.equal(seq('ファイル'), 'f a i r u');
+  const gakkou = kanaToPhonemes('がっこう');
+  assert.deepEqual(gakkou[5].alt, ['o', 'U']);           // おう: long o or o-u
+  assert.deepEqual(kanaToPhonemes('せんせい').at(-1).alt, ['e', 'I']);
+  assert.deepEqual(kanaToPhonemes('です')[3].alt, ['U']); // devoiced u is equally right
+  assert.deepEqual(kanaToPhonemes('く')[1].alt, ['U']);
+});
+
+test('pinyin to model symbols, third-tone sandhi, and tone verdicts', () => {
+  const p = parsePinyin('zhong1 guo2, nü3 lve4 yuan2 er4 ai4 de');
+  assert.deepEqual(p.map((s) => [s.initial, s.final, s.tone]), [['zh', 'ong', 1], ['g', 'uo', 2], ['n', 'u:', 3], ['l', 'u:e', 4], [null, 'yuan', 2], [null, 'er', 4], [null, 'ai', 4], ['d', 'e', 5]]);
+  const nihao = parsePinyin('ni3 hao3');
+  assert.deepEqual([acceptedTones(nihao, 0), acceptedTones(nihao, 1)], [[3, 2], [3]]);
+  assert.deepEqual(toneVerdict({ 1: 0.05, 2: 0.9, 3: 0.05 }, [3, 2], 0.3), { verdict: 'ok', heard: null });
+  assert.deepEqual(toneVerdict({ 1: 0.05, 2: 0.9, 3: 0.05 }, [3], 0.3), { verdict: 'wrong', heard: 2 });
+  assert.deepEqual(toneVerdict({ 1: 0.4, 2: 0.35, 3: 0.25 }, [3], 0.3).verdict, 'unclear');
+  // The split of a final's probability over its tones is reported in the order of the accepted ids.
+  const lp = logSoftmaxRows(Float32Array.from([4, 0, 0, 0, 0, 0, 0, 4, 0, 0, 4, 0, 0, 0, 0]), 3, 5);
+  const r = scorePhonemes(lp, 3, 5, [[1, 2, 3]])[0];
+  assert.ok(r.parts[1] > 0.8 && r.parts[0] < 0.1 && Math.abs(r.parts.reduce((a, b) => a + b) - r.score) < 1e-9);
+});
+
+test('Japanese sounds: a missing long vowel is short, a held plain mora is long, a swapped sound is wrong', async () => {
+  const { scoreJapanese, spokenKana } = await import('../src/phoneme/japanese.js');
+  const { kanaToPhonemes: k2p } = await import('../src/phoneme/kana.js');
+  const vocab = ['PAD', 'a', 'i', 'u', 'e', 'o', 'I', 'U', 'k', 'g', 's', 'b', 'N', 'cl', 'sh', 'r', 't'];
+  // Renders phonemes as model frames: each [symbol, frames] is a one-frame spike then blanks.
+  const say = (seq) => {
+    const labels = seq.flatMap(([p, n]) => [vocab.indexOf(p), ...Array(n - 1).fill(0)]);
+    const x = new Float32Array(labels.length * vocab.length).fill(-5);
+    labels.forEach((l, t) => { x[t * vocab.length + l] = 5; });
+    return [logSoftmaxRows(x, labels.length, vocab.length), labels.length, vocab.length, vocab];
+  };
+  const verdicts = (r) => r.morae.map((m) => m.verdict);
+  assert.deepEqual(k2p('おばあさん').map((e) => [e.m, e.kind]), [[0, 'normal'], [1, 'normal'], [1, 'normal'], [2, 'long'], [3, 'normal'], [3, 'normal'], [4, 'N']]);
+  // おばあさん said properly: ば+あ takes two beats.
+  const good = say([['o', 5], ['b', 1], ['a', 4], ['a', 5], ['s', 1], ['a', 4], ['N', 5]]);
+  assert.deepEqual(verdicts(scoreJapanese(...good, 'おばあさん')), ['ok', 'ok', 'ok', 'ok', 'ok']);
+  // Said as おばさん: the long half is not there.
+  const short = say([['o', 5], ['b', 1], ['a', 4], ['s', 1], ['a', 4], ['N', 5]]);
+  assert.equal(verdicts(scoreJapanese(...short, 'おばあさん'))[2], 'short');
+  // おばさん with ば held for two beats.
+  const held = say([['o', 5], ['b', 1], ['a', 11], ['s', 1], ['a', 4], ['N', 5]]);
+  assert.deepEqual(verdicts(scoreJapanese(...held, 'おばさん')), ['ok', 'long', 'ok', 'ok']);
+  // し said where す was asked.
+  const swapped = scoreJapanese(...say([['sh', 1], ['i', 4], ['k', 1], ['i', 4]]), 'すき');
+  assert.equal(swapped.morae[0].verdict, 'wrong');
+  assert.equal(swapped.ok, false);
+  assert.equal(spokenKana({ k: '橋', kana: 'はし', particle: 'が' }), 'はしが');
+  assert.equal(spokenKana({ kind: 'listen', text: '病院', reading: 'びょういん' }), 'びょういん');
+  assert.equal(spokenKana({ kind: 'listen', text: 'さしすせそ', reading: 'sa shi su se so' }), 'さしすせそ');
+  assert.equal(spokenKana({ kind: 'terminal', text: '行きます。' }), null);
+});
+
+test('Mandarin and English sound scoring from model output', async () => {
+  const { markedToNumbered, splitPinyin } = await import('../src/phoneme/pinyin.js');
+  const { scoreMandarin, spokenPinyin } = await import('../src/phoneme/mandarin.js');
+  const { scoreEnglish, spokenPhones } = await import('../src/phoneme/english.js');
+  assert.deepEqual(['zhōng', 'nǚ', 'de', 'lüè', 'ér'].map(markedToNumbered), ['zhong1', 'nv3', 'de5', 'lve4', 'er2']);
+  assert.deepEqual(splitPinyin('Wǒmen jīntiān kāihuì, míngtiān chūfā.'), ['wǒ', 'men', 'jīn', 'tiān', 'kāi', 'huì', 'míng', 'tiān', 'chū', 'fā']);
+  assert.deepEqual(splitPinyin('xièxie nǐ de bāngzhù'), ['xiè', 'xie', 'nǐ', 'de', 'bāng', 'zhù']);
+  assert.deepEqual(spokenPinyin({ py: ['nǐ', 'hǎo'], tones: [2, 3] }).map((t) => t.numbered), ['ni2', 'hao3']);
+  assert.deepEqual(spokenPinyin({ reading: 'Tā shì lǎoshī.' }).map((t) => t.numbered), ['ta1', 'shi4', 'lao3', 'shi1']);
+  const say = (vocab, seq) => {
+    const labels = seq.flatMap((p) => [vocab.indexOf(p), 0, 0]);
+    const x = new Float32Array(labels.length * vocab.length).fill(-5);
+    labels.forEach((l, t) => { x[t * vocab.length + l] = 5; });
+    return [logSoftmaxRows(x, labels.length, vocab.length), labels.length, vocab.length, vocab];
+  };
+  const zh = ['<pad>', 'm', 'a1', 'a2', 'a3', 'a4', 'sh', 's', 'i1', 'i4'];
+  const target = spokenPinyin({ py: ['mā', 'shì'], tones: [1, 4] });
+  assert.equal(scoreMandarin(...say(zh, ['m', 'a1', 'sh', 'i4']), target).ok, true);
+  const bad = scoreMandarin(...say(zh, ['m', 'a3', 's', 'i4']), target).syllables;
+  assert.deepEqual([bad[0].tone, bad[0].heardTone, bad[1].initial, bad[1].tone], ['wrong', 3, 'wrong', 'ok']);
+  assert.ok(bad[0].notes.join().includes('thanh 3') && bad[1].notes.join().includes('âm đầu'));
+  assert.equal(scoreMandarin(...say(zh, ['m', 'a1']), spokenPinyin({ py: ['kǒu'], tones: [3] })), null); // not in this toy inventory
+  // Erhua is scored on the syllable without its r.
+  assert.equal(scoreMandarin(...say(zh, ['m', 'a3']), spokenPinyin({ reading: 'mǎr' })).ok, true);
+  const en = ['<pad>', 'θ', 't', 'ɪ', 'ŋ', 'k', 's'];
+  assert.deepEqual(spokenPhones({ id: 'L:think' }), ['θ', 'ɪ', 'ŋ', 'k']);
+  assert.equal(scoreEnglish(...say(en, ['θ', 'ɪ', 'ŋ', 'k']), ['θ', 'ɪ', 'ŋ', 'k']).ok, true);
+  const tink = scoreEnglish(...say(en, ['t', 'ɪ', 'ŋ', 'k']), ['θ', 'ɪ', 'ŋ', 'k']).sounds;
+  assert.deepEqual([tink[0].verdict, tink[0].heard, tink[1].verdict], ['wrong', 't', 'ok']);
+});

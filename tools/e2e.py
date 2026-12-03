@@ -1,0 +1,362 @@
+"""End-to-end check: serves the app, feeds synthetic takes through Chrome's fake microphone,
+and asserts on the verdict the UI shows. Usage: python3 tools/e2e.py <wav_dir> <shots_dir> [models_root]"""
+import functools, http.server, sys, threading
+from playwright.sync_api import sync_playwright
+
+ROOT = __file__.rsplit('/tools/', 1)[0]
+WAVS, SHOTS = sys.argv[1], sys.argv[2]
+MODELS = sys.argv[3] if len(sys.argv) > 3 else None
+PORT = 8765
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+handler = functools.partial(Quiet, directory=ROOT)
+srv = http.server.ThreadingHTTPServer(('127.0.0.1', PORT), handler)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+BASE = f'http://localhost:{PORT}/'
+
+CASES = [  # wav, route, expected verdict, expected detected pattern
+    ('ja-accent1', '#/ja/b1/0', 'match', '1'),
+    ('ja-accent0', '#/ja/b1/0', 'mismatch', '0'),
+    ('zh-44', '#/zh/b2/4', 'match', '44'),
+    ('en-stress1', '#/en/b1/1', 'match', '1'),
+    ('en-rise', '#/en/a1/1', 'match', 'rise'),      # "You're ready?"
+    ('en-rise', '#/en/a1/0', 'mismatch', 'rise'),   # "You're ready." must fall
+]
+failures = []
+
+with sync_playwright() as p:
+    for wav, route, verdict, detected in CASES:
+        b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=[
+            '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream',
+            f'--use-file-for-fake-audio-capture={WAVS}/{wav}.wav%noloop', '--autoplay-policy=no-user-gesture-required'])
+        ctx = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2,
+                            color_scheme='dark' if wav == 'zh-44' else 'light')
+        page = ctx.new_page()
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+        page.goto(BASE + route)
+        page.wait_for_selector('#rec')
+        if wav == 'ja-accent1':
+            page.screenshot(path=f'{SHOTS}/practice-before.png')
+        page.click('#rec')
+        page.wait_for_selector('#result[data-verdict]', timeout=15000)
+        got = page.get_attribute('#result', 'data-verdict'), page.get_attribute('#result', 'data-detected')
+        text = page.inner_text('#result h2')
+        fix = page.locator('.fix li').count()
+        units = page.locator('.units li').count(); bad = page.locator('.units li.u-bad').count(); gauge = page.locator('.gauge').count()
+        if got[0] == 'mismatch' and page.locator('#contrast').count():
+            page.click('#contrast')
+        page.click('.detail summary')
+        detail = page.inner_text('.detail').replace('\n', ' | ')
+        page.screenshot(path=f"{SHOTS}/{wav}-{route.split('/')[2]}-{route.split('/')[3]}.png", full_page=True)
+        ok = got == (verdict, detected) and not errors and (fix >= 2) == (verdict != 'match') and (('/a1/' in route) or (gauge == 1 and units >= 2 and (bad > 0) == (verdict == 'mismatch')))
+        print(f"{'PASS' if ok else 'FAIL'} {wav} {route}: verdict={got[0]} detected={got[1]} title={text!r} fix_steps={fix} unit_rows={units} flagged={bad} gauge={gauge}")
+        print(f'     {detail}')
+        if not ok:
+            failures.append((wav, got, errors))
+        b.close()
+
+    def launch(wav):
+        b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=[
+            '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream',
+            f'--use-file-for-fake-audio-capture={WAVS}/{wav}.wav%noloop', '--autoplay-policy=no-user-gesture-required'])
+        page = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2).new_page()
+        errs = []
+        page.on('pageerror', lambda e: errs.append(str(e)))
+        page.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
+        return b, page, errs
+
+    # First launch asks for one language, remembers it, and the menu switches it later.
+    b, page, errs = launch('ja-accent1')
+    page.goto(BASE)
+    page.wait_for_selector('.lang-pick')
+    choices = page.locator('.lang-pick a').count()
+    page.screenshot(path=f'{SHOTS}/welcome.png')
+    page.click('.lang-pick a:nth-child(2)')
+    page.wait_for_selector('.today')
+    first = page.inner_text('.masthead h1')
+    tabs = page.locator('.lang-tabs').count()
+    page.goto('about:blank'); page.goto(BASE)
+    page.wait_for_selector('.today')
+    remembered = page.inner_text('.masthead h1')
+    page.click('#menu summary')
+    page.screenshot(path=f'{SHOTS}/menu.png')
+    page.click('.menu-items a[href="#/en"]')
+    page.wait_for_function("document.querySelector('.masthead h1')?.textContent === 'English'")
+    page.goto('about:blank'); page.goto(BASE + '#/today/0'); page.goto(BASE)
+    page.wait_for_selector('.today')
+    switched = page.inner_text('.masthead h1')
+    ok = choices == 3 and first == '中文' and tabs == 0 and remembered == '中文' and switched == 'English' and not errs
+    print(f"{'PASS' if ok else 'FAIL'} language choice: {choices} options on first launch; picked {first}; after reload {remembered}; after menu switch and reload {switched} {errs}")
+    if not ok: failures.append(('lang', errs))
+    b.close()
+
+    # Ear training in all three languages, and the corrective steps for each.
+    for route in ['#/ja/b1/1', '#/zh/i1/2', '#/en/i1/0']:
+        b, page, errs = launch('ja-accent1')
+        page.goto(BASE + route)
+        page.click('#ear')
+        page.wait_for_selector('[data-ear-id]')
+        labels = [x.strip() for x in page.locator('[data-ear-id]').all_inner_texts()]
+        page.click('[data-ear-id] >> nth=0')
+        page.wait_for_selector('#result[data-ear]')
+        outcome = page.get_attribute('#result', 'data-ear'); note = page.inner_text('#result .hint')
+        page.screenshot(path=f"{SHOTS}/ear-{route.split('/')[1]}.png")
+        page.click('#ear-next'); page.wait_for_selector('#result:not([data-ear])')
+        page.click('#ear-stop')
+        ok = len(labels) == 3 and len(set(labels)) == 3 and outcome in ('right', 'wrong') and '1 lượt' in note and not errs
+        print(f"{'PASS' if ok else 'FAIL'} ear training {route}: choices {labels}; answer was {outcome} {errs}")
+        if not ok: failures.append(('ear', route, errs))
+        b.close()
+
+    # Quick check: even sample of skills, then a ranked profile that the home screen keeps.
+    b, page, errs = launch('ja-accent1')
+    page.goto(BASE + '#/ja')
+    page.click('.profile a')
+    page.wait_for_selector('#rec')
+    head = page.inner_text('.bar-title'); total = page.inner_text('.bar-pos span')
+    page.click('#rec')
+    page.wait_for_function("location.hash === '#/ja/check/1'", timeout=20000)
+    page.wait_for_selector('#rec'); page.click('#rec')   # same audio on a word with another accent: a miss
+    page.wait_for_selector('#result[data-verdict]', timeout=20000)
+    page.goto(BASE + '#/ja/check/done')
+    page.wait_for_selector('#done .skills')
+    rows = [x.replace('\n', ' ') for x in page.locator('#done .skills li').all_inner_texts()]
+    page.screenshot(path=f'{SHOTS}/check-done.png')
+    page.goto(BASE + '#/ja'); page.wait_for_selector('.profile .skills')
+    kept = page.locator('.profile .skills li').count()
+    page.screenshot(path=f'{SHOTS}/home-profile.png')
+    ok = head.startswith('Kiểm tra nhanh') and total == '1/12' and len(rows) == 2 and kept == 2 and not errs
+    print(f"{'PASS' if ok else 'FAIL'} quick check: {total}; profile {rows}; kept on home: {kept} {errs}")
+    if not ok: failures.append(('check', errs))
+    b.close()
+
+    # Daily session: one tap per item, auto-advance on a correct take, summary and streak at the end.
+    b, page, errs = launch('ja-accent1')
+    page.goto(BASE + '#/ja')
+    card = page.inner_text('.today-title')
+    page.click('.today')
+    page.wait_for_selector('#rec')
+    total = page.inner_text('.bar-pos span')
+    page.goto(BASE + '#/ja/today/3')  # the first three are self-rated entry-level drills
+    page.wait_for_selector('#rec')
+    page.click('#rec')
+    page.wait_for_function("location.hash === '#/ja/today/4'", timeout=20000)
+    page.goto(BASE + '#/ja/today/done')
+    page.wait_for_selector('#done')
+    summary = page.inner_text('#done h1') + ' / ' + page.inner_text('#done p')
+    page.goto(BASE + '#/ja')
+    page.wait_for_selector('.today')
+    after = page.inner_text('.today-title') + ' / ' + page.inner_text('.today-sub')
+    marks = (page.locator('.day.on').count(), page.inner_text('.memory-key').replace('\n', ' '))
+    page.screenshot(path=f'{SHOTS}/home-today.png', full_page=True)
+    page.goto(BASE + '#/ja/b1'); page.wait_for_selector('.lesson-items'); dots = page.locator('.lesson-items .mem-known').count() + page.locator('.mem-key .mem-known').count(); page.screenshot(path=f'{SHOTS}/lesson-memory.png')
+    page.goto(BASE + '#/ja'); page.wait_for_selector('.today')
+    ok = card == 'Luyện buổi hôm nay' and total == '1/10' and '1 trên 1' in summary and 'Luyện thêm' in after and '1 ngày' in after and marks[0] == 1 and '1 đã đúng' in marks[1] and dots == 2 and not errs
+    print(f"{'PASS' if ok else 'FAIL'} daily session: {total}; auto-advanced after a correct take; {summary} | {after} | days marked {marks[0]}, {marks[1]} {errs}")
+    if not ok: failures.append(('today', errs))
+    b.close()
+
+    # Self-rated sound drill: record, then rate.
+    b, page, errs = launch('en-stress1')
+    page.goto(BASE + '#/en/b2/0')
+    page.click('#rec')
+    page.wait_for_selector('#result[data-verdict=self]', timeout=15000)
+    page.click('[data-rate=match]')
+    page.wait_for_selector('#result[data-verdict=match]')
+    page.goto(BASE + '#/en/b2')
+    page.wait_for_selector('.lesson-items')
+    passed = page.locator('.lesson-items .mem-known').count()
+    page.screenshot(path=f'{SHOTS}/lesson-en-b2.png', full_page=True)
+    ok = passed == 1 and not errs
+    print(f"{'PASS' if ok else 'FAIL'} listen drill: self-rating saved, lesson list shows {passed} passed {errs}")
+    if not ok: failures.append(('listen', errs))
+    b.close()
+
+    # Shadowing: load a reference file, speak phrase 1 in another voice.
+    b, page, errs = launch('shadow-take')
+    page.goto(BASE + '#/shadow')
+    page.set_input_files('#shadow-file', f'{WAVS}/shadow-ref.wav')
+    page.wait_for_selector('.chips button', timeout=15000)
+    chips = page.locator('.chips:not(.steps):not(.playback) button').count()
+    rec_locked = page.is_disabled('#rec')
+    # Slowed playback must take longer than the phrase itself, and loop mode must keep going until stopped.
+    page.click('[data-rate="0.6"]')
+    dur = page.evaluate("""async () => { const t = performance.now(); document.getElementById('ref-play').click();
+        await new Promise(r => { const iv = setInterval(() => { if (document.querySelector('#ref-play span').textContent === 'Nghe mẫu') { clearInterval(iv); r(); } }, 20); });
+        return (performance.now() - t) / 1000; }""")
+    page.click('#loop')
+    page.click('#ref-play'); page.wait_for_timeout(3200)
+    looping = page.inner_text('#ref-play span') == 'Dừng'
+    page.click('#ref-play')
+    stopped = page.inner_text('#ref-play span') == 'Nghe mẫu'
+    page.click('[data-rate="1"]')
+    page.click('[data-step="3"]')
+    page.click('#rec')
+    page.wait_for_selector('#result[data-verdict=compared]', timeout=20000)
+    text = page.inner_text('.measures').replace('\n', ' | ')
+    page.click('.detail summary') if page.locator('.detail summary').count() else None
+    page.screenshot(path=f'{SHOTS}/shadow.png', full_page=True)
+    ok = chips == 3 and rec_locked and 2.0 < dur < 3.2 and looping and stopped and 'Khớp với mẫu' in text and not errs
+    print(f"{'PASS' if ok else 'FAIL'} shadowing: {chips} phrases; 1.4 s phrase at 0.6x played {dur:.2f} s; loop running={looping} stops={stopped}; {text} {errs}")
+    if not ok: failures.append(('shadow', errs))
+    b.close()
+
+    # Entry level, level goals and the level-up test.
+    b, page, errs = launch('ja-accent1')
+    for lang, unit in (('ja', 'f2'), ('zh', 'f2'), ('en', 'f1')):
+        page.goto(BASE + f'#/{lang}')
+        page.wait_for_selector('.level-goal')
+        goals, tests = page.locator('.level-goal').count(), page.locator('.level-test').count()
+        first = page.inner_text('.level h2')
+        page.screenshot(path=f'{SHOTS}/levels-{lang}.png', full_page=True)
+        page.goto(BASE + f'#/{lang}/{unit}/1')
+        page.wait_for_selector('#rec')
+        note = page.inner_text('.word-note')
+        page.screenshot(path=f'{SHOTS}/foundation-{lang}.png', full_page=True)
+        ok = goals == 4 and tests >= 2 and first == 'Nhập môn' and len(note) > 10
+        print(f"{'PASS' if ok else 'FAIL'} {lang} levels: goals={goals} tests={tests} first={first!r} note={note[:40]!r}")
+        if not ok:
+            failures.append(('levels', lang))
+    page.goto(BASE + '#/ja/test-beginner/0')
+    page.wait_for_selector('#rec')
+    title, count = page.inner_text('.bar-title'), page.inner_text('.bar-pos')
+    page.click('#rec')
+    page.wait_for_selector('.verdict, #result h2', timeout=15000)
+    page.screenshot(path=f'{SHOTS}/level-test.png', full_page=True)
+    page.goto(BASE + '#/ja/test-beginner/done')
+    page.wait_for_selector('#done h1')
+    done = page.inner_text('#done')
+    page.screenshot(path=f'{SHOTS}/level-test-done.png', full_page=True)
+    page.evaluate("""() => { const d = JSON.parse(localStorage.getItem('kowairo.progress.v1'));
+        d.levels = { ja: { beginner: { day: '2026-12-01', right: 9, total: 10 } } }; localStorage.setItem('kowairo.progress.v1', JSON.stringify(d)); }""")
+    page.goto(BASE + '#/ja')
+    page.wait_for_selector('.level-test.passed')
+    badge = page.inner_text('.level-test.passed')
+    page.screenshot(path=f'{SHOTS}/levels-passed.png', full_page=True)
+    ok = 'Kiểm tra lên cấp Cơ bản' in title and '1/10' in count and 'trên 10' in done and 'Đã đạt' in badge and '9/10' in badge and not errs
+    print(f"{'PASS' if ok else 'FAIL'} level test: title={title!r} pos={count!r} done={done[:60]!r} badge={badge[:50]!r} errors={errs}")
+    if not ok:
+        failures.append(('level-test',))
+    b.close()
+
+    # Sentence drills: emphasis and phrasing screens render, record and give a verdict.
+    b, page, errs = launch('en-stress1')
+    seen = []
+    for route in ('#/en/a6/1', '#/ja/a5/1', '#/zh/a5/2'):
+        page.goto(BASE + route); page.wait_for_selector('#rec'); page.reload(); page.wait_for_selector('#rec')
+        shown = page.inner_text('.word-pattern')
+        page.click('#rec')
+        page.wait_for_selector('#result h2', timeout=20000)
+        seen.append((route, shown[:28], page.inner_text('#result h2')))
+        page.screenshot(path=f"{SHOTS}/sentence-{route.split('/')[1]}.png", full_page=True)
+    ok = len(seen) == 3 and 'Nhấn' in seen[0][1] and 'Ngắt 1 chỗ' in seen[1][1] and all(t[2] for t in seen) and not errs
+    print(f"{'PASS' if ok else 'FAIL'} sentence drills: {seen} {errs}")
+    if not ok: failures.append(('sentence', errs))
+    b.close()
+
+    # Free speaking: a delivery report from a real spoken clip. Mouth diagrams. Ear training on sound pairs.
+    b, page, errs = launch('free-en')
+    page.goto(BASE + '#/en'); page.wait_for_selector('a[href="#/free"]'); page.click('a[href="#/free"]')
+    page.wait_for_selector('#free #rec'); page.reload(); page.wait_for_selector('#free #rec')
+    prompt = page.inner_text('.word-main')
+    page.click('#rec')
+    page.wait_for_selector('#free-report', timeout=40000)
+    rows = [(e.get_attribute('class'), e.inner_text().split('\n')[1][:44]) for e in page.locator('.free-rows li').all()]
+    head = page.inner_text('#free-report h2')
+    page.screenshot(path=f'{SHOTS}/free.png', full_page=True)
+    diagrams = {}
+    for route in ('#/en/b4/0', '#/zh/f2/8', '#/ja/f2/7'):
+        page.goto(BASE + route); page.wait_for_selector('#rec')
+        diagrams[route] = page.locator('.mouth svg').count()
+        page.screenshot(path=f"{SHOTS}/mouth-{route.split('/')[1]}.png")
+    ok = len(rows) == 4 and head and all(v == 1 for v in diagrams.values()) and not errs
+    print(f"{'PASS' if ok else 'FAIL'} free speaking: {prompt!r} -> {head!r} {rows}; mouth diagrams {diagrams} {errs}")
+    if not ok: failures.append(('free', errs))
+    b.close()
+    b = p.chromium.launch(executable_path='/usr/bin/google-chrome')
+    page = b.new_context(viewport={'width': 390, 'height': 844}).new_page(); errs = []
+    page.on('pageerror', lambda e: errs.append(str(e)))
+    # Headless Chrome has no voices: stand in a silent one so the quiz can run.
+    page.add_init_script("""Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => [{ lang: 'en-US', name: 'test' }], speak: (u) => { window.__said = u.text; }, cancel() {}, addEventListener() {} } });
+        window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };""")
+    page.goto(BASE + '#/en/b4/0'); page.wait_for_selector('#ear')
+    page.click('#ear'); page.wait_for_selector('[data-ear-id]')
+    page.wait_for_function('window.__said')
+    said = page.evaluate('window.__said'); options = [e.inner_text() for e in page.locator('[data-ear-id]').all()]
+    page.locator('[data-ear-id]', has_text=said).first.click()
+    page.wait_for_selector('#result[data-ear=right]')
+    ok = len(options) == 2 and said in ' '.join(options) and not errs
+    print(f"{'PASS' if ok else 'FAIL'} ear training on sounds: said {said!r}, options {options} {errs}")
+    if not ok: failures.append(('ear-sounds', errs))
+    b.close()
+
+    # Per-sound scoring (needs local copies of the model and runtime: pass their root as a third argument).
+    if MODELS:
+        class Cors(Quiet):
+            def end_headers(self):
+                self.send_header('Access-Control-Allow-Origin', '*'); super().end_headers()
+        msrv = http.server.ThreadingHTTPServer(('127.0.0.1', PORT + 1), functools.partial(Cors, directory=MODELS))
+        threading.Thread(target=msrv.serve_forever, daemon=True).start()
+        M = f'http://localhost:{PORT + 1}/'
+        Q = f'?ort={M}ort/&hf={M}hf/&zh={M}zhm/'
+        # A native speaker's clip of one app word per language: asked for that word, then for another.
+        for lang, wav, mb, right, other in (('ja', 'ja-ashita0', '63', 'i3/7', 'f1/9'), ('en', 'en-word', '197', 'i1/1', 'i1/0'), ('zh', 'zh-word', '241', 'i1/4', 'i1/0')):
+            b, page, errs = launch(wav)
+            page.goto(BASE + Q + f'#/{lang}')
+            page.wait_for_selector('#sounds-toggle')
+            offer = page.inner_text('#sounds-toggle')
+            page.click('#sounds-toggle')
+            page.wait_for_selector('#sounds-card[data-on=true]', timeout=180000)
+            got = {}
+            for name, route in (('right', right), ('other', other)):
+                page.goto(BASE + Q + f'#/{lang}/{route}')
+                page.wait_for_selector('#rec')
+                page.reload(); page.wait_for_selector('#rec')                     # restarts the fake microphone file
+                asked = page.inner_text('.word-main').strip().replace('\n', '')
+                page.click('#rec')
+                page.wait_for_selector('#sounds[data-status=done], #sounds[data-status=short], #sounds[data-status=error]', timeout=90000)
+                got[name] = (asked, [(e.inner_text().split('\n')[0], e.get_attribute('data-verdict')) for e in page.locator('.snd').all()])
+                got[name + '_verdict'] = page.get_attribute('#result', 'data-verdict')
+                page.screenshot(path=f'{SHOTS}/sounds-{lang}-{name}.png', full_page=True)
+            # English: a native word still gets an occasional 'unclear' (about 4% of native phonemes do), so allow one.
+            rv = [v for _, v in got['right'][1]]
+            ok = mb in offer and rv and 'wrong' not in rv and rv.count('unclear') <= (1 if lang == 'en' else 0) and sum(v == 'wrong' for _, v in got['other'][1]) >= (2 if lang != 'ja' else 0) and any(v != 'ok' for _, v in got['other'][1]) and not errs
+            # Mandarin tones and English stress: the main verdict now comes from the model too.
+            if lang == 'zh': ok = ok and got['right_verdict'] == 'match' and got['other_verdict'] != 'match'
+            if lang == 'en': ok = ok and got['right_verdict'] == 'match'
+            print(f"{'PASS' if ok else 'FAIL'} per-sound scoring {lang}: offer={offer!r} right {got['right']} verdict {got['right_verdict']} | other {got['other']} verdict {got['other_verdict']} {errs}")
+            if not ok: failures.append(('sounds', lang, errs))
+            b.close()
+        msrv.shutdown()
+
+    # Installability and offline behaviour.
+    b = p.chromium.launch(executable_path='/usr/bin/google-chrome')
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2)
+    page = ctx.new_page()
+    page.goto(BASE)
+    page.evaluate('navigator.serviceWorker.ready.then(() => true)')
+    page.wait_for_function('navigator.serviceWorker.controller !== null', timeout=10000)
+    manifest = page.evaluate("fetch(document.querySelector('link[rel=manifest]').href).then(r => r.json())")
+    cached = page.evaluate("caches.keys().then(ks => caches.open(ks[0])).then(c => c.keys()).then(k => k.length)")
+    page.screenshot(path=f'{SHOTS}/home.png', full_page=True)
+    ctx.set_offline(True)
+    page.goto(BASE + '#/zh/i2/0')
+    page.reload()
+    page.wait_for_selector('#rec', timeout=10000)
+    offline_ok = page.inner_text('.word-main').strip() != ''
+    page.screenshot(path=f'{SHOTS}/offline-zh.png', full_page=True)
+    ctx.set_offline(False)
+    page.goto(BASE + '#/ja/a1/1')
+    page.wait_for_selector('#rec')
+    page.screenshot(path=f'{SHOTS}/ja-ending.png', full_page=True)
+    print(f"{'PASS' if offline_ok else 'FAIL'} offline reload renders practice screen; manifest icons={len(manifest['icons'])} display={manifest['display']} cached_entries={cached}")
+    if not offline_ok:
+        failures.append(('offline',))
+    b.close()
+
+srv.shutdown()
+sys.exit(1 if failures else 0)

@@ -1,0 +1,167 @@
+# Kowairo
+
+Installable, offline-capable web app: a four-level pronunciation course (foundation, beginner, intermediate,
+advanced) for Japanese, Mandarin and English, plus a shadowing tool. UI and explanations are in Vietnamese
+and target Vietnamese speakers.
+
+| Drill kind | Scored by | Used for |
+| --- | --- | --- |
+| `prosody` (default) | closed-set contour classification | JP pitch accent, Mandarin tones, English word stress |
+| `terminal` | direction of the final pitch movement | statement vs question endings (EN, JA) |
+| `listen` | the learner (record, replay, self-rate) | consonants, vowels, mora length, linking, work phrases |
+| shadowing | pace, pitch range, pauses, intonation shape vs a reference recording | any audio the learner loads or records |
+
+No backend, no build step, no dependencies. Audio is analysed in the browser and never leaves the device;
+shadowing references are held in memory only.
+
+## Run
+
+```sh
+npm start          # python3 -m http.server 8080, then open http://localhost:8080
+npm test           # 47 unit tests, Node >= 20
+```
+
+The microphone needs a secure context: `localhost` or HTTPS. All paths are relative, so the folder can be
+served from a sub-path (GitHub Pages, Cloudflare Pages) as is.
+
+End-to-end check with Chrome's fake microphone (needs Python Playwright and Google Chrome):
+
+```sh
+node tools/make-test-wavs.mjs /tmp/kowairo-wavs
+mkdir -p /tmp/kowairo-shots && python3 tools/e2e.py /tmp/kowairo-wavs /tmp/kowairo-shots
+```
+
+## How a take is scored
+
+1. `src/audio/recorder.js` captures raw PCM through an AudioWorklet with echo cancellation, noise
+   suppression and auto gain requested off, and releases the microphone after each take.
+2. `src/dsp/quality.js` rejects takes that are clipped, too quiet, unvoiced or too noisy. Rejected takes
+   get no verdict.
+3. `src/dsp/pitch.js` runs YIN at 16 kHz; `src/dsp/contour.js` converts to semitones, repairs octave
+   slips, bridges consonant gaps and normalises to 64 points with the speaker's mean removed.
+4. `src/scoring/langs.js` builds a target contour for every pattern the word could be confused with;
+   `src/scoring/score.js` fits each one with banded DTW (pitch height + slope, plus loudness for English),
+   allowing the speaker's own range and register.
+5. Verdict: `match` if the expected pattern fits best, `mismatch` only if another pattern fits clearly
+   better, otherwise `uncertain`. A monotone take is always `uncertain`.
+
+Tunable constants live in `PARAMS` (`src/scoring/score.js`) and `QUALITY` (`src/dsp/quality.js`).
+
+## Known limits
+
+- **Not validated on human speech.** Tests use synthetic voices (`test/helpers/produce.js`) whose shapes
+  are defined independently of the scorer's templates. They prove the pipeline is consistent, not that
+  it agrees with native raters. `PARAMS.band` and `PARAMS.slopeWeight` were chosen on that synthetic set.
+- **Segmental drills are self-rated.** Consonants, vowels and mora length (long vowels, っ) are taught and
+  practised but not machine-scored; that needs a phoneme-level acoustic model and forced alignment.
+- **No bundled reference audio.** Shadowing needs a file the learner supplies or records. Respect the
+  rights of whoever is on the recording; the app never stores or redistributes it.
+- **Templates are textbook citation forms.** Isolated words only; no sentence intonation, no English
+  secondary stress, no speaker register (a low-falling third tone and a weak fourth tone can be confused
+  on a single syllable).
+- **"Đọc mẫu" uses the device's TTS voice**, which can get pitch accent or heteronym stress wrong.
+  "Giai điệu" plays the target contour as a tone and is correct by construction.
+- Accent labels follow standard dictionaries from memory; have a native speaker review `src/data/` before
+  shipping.
+
+## Layout
+
+```
+index.html  styles.css  manifest.webmanifest  sw.js  icons/
+src/app.js            UI and routing
+src/audio/            recorder, worklet, endpointing, playback
+src/dsp/              pitch, contour, DTW, quality gate, resampler
+src/scoring/          language drivers, templates, verdict logic
+src/data/             course content: levels -> units (concept + drills) per language
+src/ui/               chart, prosody notation
+test/  tools/         unit tests, e2e and asset scripts
+```
+
+Adding or removing a file under `src/` or `icons/` requires updating `ASSETS` in `sw.js` and bumping
+`VERSION`; `test/data.test.js` fails if the list is stale.
+
+## Levels
+
+Each level has a stated goal (`goal` in `src/data`). `foundation` (in `src/data/foundation.js`) covers the
+sound inventory itself: kana rows, pinyin initials and finals, the English alphabet, clusters and
+basic linking. Its drills are self-rated. Levels with machine-scored items end in a level-up test
+(`#/<lang>/test-<level>/0`): 10 scored items spread over the level's units, 80% to pass, a
+different draw each day.
+
+## Per-phoneme scoring prototype
+
+`proto/phoneme.html` is a standalone page, not linked from the app. It downloads a CTC phoneme
+recogniser from Hugging Face and runs it in the browser with onnxruntime-web:
+
+- Japanese: air-air/japanese-hubert-base-phoneme-ctc-v4-ONNX (63 MB, OpenJTalk phonemes); the
+  target is typed in kana (`proto/kana.js`).
+- English: onnx-community/wav2vec2-lv-60-espeak-cv-ft-ONNX (197 MB, espeak symbols).
+- Mandarin: a pinyin-with-tone recogniser (initials, and finals that carry the tone), converted
+  from snu-nia-12/wav2vec2-large-xlsr-53_nia12_phone-pinyin_chinese with `tools/zh-model/`
+  (fairseq checkpoint -> transformers -> ONNX -> 4-bit, 241 MB). It is not hosted anywhere: put
+  `model_q4.onnx` and `vocab.json` in `proto/models/zh/`. The source repository states no licence,
+  so do not publish the converted file without clearing that. The target is typed as pinyin with
+  tone numbers (`proto/pinyin.js`); each syllable gets a verdict for initial, final and tone.
+  Calibration and measurements: `tools/phoneme-calibrate-zh.py`.
+
+`proto/align.js` force-aligns the expected phonemes and gives each one of three verdicts: ok,
+wrong (another sound clearly took its place) or unclear. `proto/calib-<lang>.json` holds, per
+phoneme, the accepted variants and a threshold set so that about 5% of native tokens fall below
+it. They are produced from FLEURS dev speech by `tools/phoneme-infer.py` and
+`tools/phoneme-calibrate.py` (needs onnxruntime, phonemizer + espeakng-loader, pyopenjtalk-plus,
+ffmpeg), which also print the false-alarm rate on held-out native speech and the detection rate
+for substituted phonemes.
+
+Serve the project root and open `/proto/phoneme.html`. `?hf=<base>&ort=<base>` point it at local
+copies of the models and the runtime.
+
+## Added on top of word-level prosody
+
+- Per-sound scoring in the app (opt-in per language on the home screen): `src/phoneme/` loads the
+  model on request. English (197 MB, from Hugging Face) marks each phoneme; expected phonemes are
+  in `src/phoneme/en-phones.js`. Mandarin (241 MB) marks initial, final and tone per syllable; its
+  model is read from `models/zh/` next to `index.html` (unzip `kowairo-zh-model.zip` in the project
+  root). Japanese (63 MB) marks each mora ok / wrong (heard as another sound) /
+  unclear / short (a long vowel, っ or ん is missing or too brief) / long. Mora timing rules come
+  from native speech (`tools/mora-timing.py`). The result is shown next to the pitch verdict and
+  does not change scores or scheduling.
+- Sentence drills (`src/scoring/sentence.js`, `src/data/sentences.js`): `focus` (which part of the
+  sentence carries the emphasis; Japanese and English) and `chunk` (number of pauses; all three
+  languages). Thresholds are reasoned and unit-tested on synthetic contours only.
+- Free speaking (`#/free`, `src/ui/free-screen.js`, `src/scoring/voice.js`): pace, pausing, pitch
+  range and loudness control against native read-speech ranges (`tools/voice-norms.mjs`). The pace
+  figure is a loudness-peak count that undercounts syllables; it is only comparable to the norms
+  produced by the same count. Content and grammar are not checked.
+- Ear training on sound contrasts: for sound drills in a contrast set, the device voice says one
+  member and the learner picks it. Needs a system voice for the language.
+- Mouth diagrams (`src/ui/mouth.js`, `src/data/mouth-map.js`): schematic side views for the sounds
+  that need them.
+
+`python3 tools/e2e.py <wav_dir> <shots_dir> [models_root]`: the optional third argument is a folder
+holding `ort/` (onnxruntime-web dist) and `hf/<repo>/resolve/main/...` copies of the models; with
+it the per-sound scenario runs too.
+
+## What real recordings say about the scorers
+
+`tools/prosody-bench.mjs` (contour-only scorer) and `tools/prosody-bench2.mjs` (with the phoneme
+model's alignment) run the app's code on recorded words; `tools/prosody-bench-manifest.py` and
+`tools/prosody-bench-logp.py` prepare them. Findings so far:
+
+- The contour-only scorer, which passes every synthetic test, is weak on real speech: about 50%
+  of English stresses on 517 isolated native words (25% of them called wrong), 13% of Mandarin
+  two-syllable tone patterns and 36% of Japanese accent phrases cut from read sentences.
+- English stress with the model (`src/phoneme/prosody.js`, weights from `tools/stress-features.mjs`
+  + a logistic fit): 74% in cross-validation on those 517 words, 87% on the app's own words said
+  by two synthetic voices; 7% of native words called wrong at the chosen margin.
+- Mandarin tones with the pinyin model: 86% of native syllables in read sentences.
+- With per-sound scoring on, the app therefore takes the tone verdict (Mandarin) and the stress
+  verdict (English) from the model. Japanese pitch accent has no validated scorer yet: isolated
+  native recordings with known accent are still missing.
+- Pitch tracker against Praat (`tools/pitch-dump.mjs`, `tools/pitch-vs-praat.py`): the voicing
+  threshold was raised from 0.3 to 0.45, which finds 87-97% of voiced frames instead of 65-91%.
+- Browser memory per model (Chrome, private memory): Japanese about 0.45 GB, English 1.1 GB,
+  Mandarin 1.2 GB once loaded, with peaks about 0.1-0.25 GB higher while loading.
+
+## macOS app (Electron)
+
+`desktop/` wraps the web app in a Mac app. `main.js` serves the files over a secure `kowairo://` scheme (cross-origin isolated, so onnxruntime runs multi-threaded) and allows only the microphone. The three models are read from `~/Library/Application Support/Kowairo/{hf,models/zh}`, or from the app bundle's `web/` if built with models. `engine.js` detects the non-http scheme (`LOCAL`) and skips Cache Storage. Build: copy `main.js` + `package.json` into an `app/` folder, then run `build.sh` (needs `@electron/packager`, `electron`, and `../phon/root/{ort,hf,zhm}`); output is unsigned, so `Cai-dat.command` clears quarantine and ad-hoc signs it on the Mac.

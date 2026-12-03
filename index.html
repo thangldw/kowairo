@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Kowairo</title>
+  <meta name="description" content="Luyện cao độ tiếng Nhật, thanh điệu tiếng Trung và trọng âm tiếng Anh. Thu âm, xem đường cao độ của bạn so với mẫu.">
+  <meta name="theme-color" content="#EDF2F0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0F1719" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Kowairo">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app"></div>
+  <noscript>Kowairo cần JavaScript để thu âm và phân tích giọng nói.</noscript>
+  <script>
+    // Browsers refuse to load ES modules (and the microphone) from file://, which leaves a blank page.
+    if (location.protocol === 'file:') {
+      document.getElementById('app').innerHTML =
+        '<main class="home"><header class="masthead"><h1>Kowairo</h1>' +
+        '<p>App chưa chạy vì đang được mở trực tiếp từ file. Trình duyệt chỉ cho phép tải app và dùng micro qua http.</p></header>' +
+        '<div class="note"><p>Mở terminal trong thư mục này và chạy một trong các lệnh sau:</p>' +
+        '<p><code>python3 -m http.server 8080</code> (macOS, Linux)<br><code>py -m http.server 8080</code> (Windows)<br><code>npx serve -l 8080</code> (có Node.js)</p>' +
+        '<p>Sau đó mở <code>http://localhost:8080</code>.</p></div></main>';
+    }
+  </script>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

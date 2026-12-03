@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { kindOf, LANGS, LESSONS } from '../src/data/index.js';
+import { isHeavyTail, splitMorae } from '../src/lang/kana.js';
+import { DRIVERS } from '../src/scoring/langs.js';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const all = (lang) => LESSONS[lang].groups.flatMap((g) => g.items);
+const items = (lang) => all(lang).filter((it) => kindOf(it) === 'prosody');
+
+test('mora splitting', () => {
+  assert.deepEqual(splitMorae('とうきょう'), ['と', 'う', 'きょ', 'う']);
+  assert.deepEqual(splitMorae('がっこう'), ['が', 'っ', 'こ', 'う']);
+  assert.deepEqual(splitMorae('コーヒー'), ['コ', 'ー', 'ヒ', 'ー']);
+  assert.deepEqual(splitMorae('ちゅうごく'), ['ちゅ', 'う', 'ご', 'く']);
+  assert.equal(isHeavyTail(splitMorae('とうきょう'), 1), true);
+  assert.equal(isHeavyTail(splitMorae('かう'), 1), false);
+  assert.equal(isHeavyTail(splitMorae('せんせい'), 3), true);
+});
+
+test('item ids are unique and every expected pattern is among its candidates', () => {
+  for (const lang of LANGS) {
+    const seen = new Set();
+    for (const it of all(lang)) {
+      assert.ok(!seen.has(it.id), `duplicate id ${it.id}`);
+      seen.add(it.id);
+      assert.ok(it.vi, `${it.id}: no gloss`);
+    }
+    for (const it of items(lang)) {
+      const d = DRIVERS[lang];
+      const ids = d.candidateIds(it);
+      assert.ok(ids.includes(d.expectedId(it)), `${it.id}: expected pattern not a candidate`);
+      assert.ok(ids.length >= 2, `${it.id}: nothing to confuse it with`);
+      assert.ok(it.vi, `${it.id}: no gloss`);
+    }
+  }
+});
+
+test('course structure: four levels per language, unique unit ids, one drill kind per unit', () => {
+  for (const lang of LANGS) {
+    assert.deepEqual(LESSONS[lang].levels.map((l) => l.id), ['foundation', 'beginner', 'intermediate', 'advanced']);
+    for (const l of LESSONS[lang].levels) assert.ok(l.goal?.length > 20, `${lang}/${l.id}: no goal`);
+    const ids = LESSONS[lang].groups.map((g) => g.id);
+    assert.equal(new Set(ids).size, ids.length, `${lang}: duplicate unit id`);
+    for (const g of LESSONS[lang].groups) {
+      assert.ok(g.concept.length && g.items.length, `${lang}/${g.id}: empty unit`);
+      assert.equal(new Set(g.items.map(kindOf)).size, 1, `${lang}/${g.id}: mixed drill kinds`);
+      for (const it of g.items) {
+        if (it.kind === 'terminal') assert.ok((it.mode === 'register' ? ['base', 'raised'] : ['rise', 'fall']).includes(it.expect), it.id);
+        if (it.mode === 'register') assert.ok(g.items.some((o) => o.set === it.set && o.expect !== it.expect), `${it.id}: no paired sentence`);
+        if (it.kind) assert.ok(it.text, it.id);
+      }
+    }
+  }
+});
+
+test('every wrong pattern of every scored item has concrete correction steps', () => {
+  for (const lang of LANGS) {
+    const d = DRIVERS[lang];
+    for (const it of items(lang)) {
+      const exp = d.expectedId(it);
+      for (const det of d.candidateIds(it)) {
+        if (det === exp) continue;
+        const steps = d.fix(it, exp, det);
+        assert.ok(steps.length >= 2, `${it.id} ${det}: too few steps`);
+        for (const t of steps) assert.ok(t.length > 20 && !/undefined|NaN|「」/.test(t), `${it.id} ${det}: ${t}`);
+      }
+    }
+  }
+});
+
+test('Japanese accents are structurally valid', () => {
+  for (const it of items('ja')) {
+    const m = splitMorae(it.kana);
+    assert.ok(it.accent >= 0 && it.accent <= m.length, it.id);
+    if (!it.particle) assert.ok(it.accent < m.length, `${it.id}: odaka needs a particle`);
+    if (it.accent > 0) assert.ok(!isHeavyTail(m, it.accent - 1), `${it.id}: accent on a special mora`);
+  }
+});
+
+test('Mandarin and English items are structurally valid', () => {
+  for (const it of items('zh')) {
+    assert.equal([...it.hanzi].length, it.tones.length, it.id);
+    assert.equal(it.py.length, it.tones.length, it.id);
+    assert.ok(it.tones.every((t) => t >= 0 && t <= 4), it.id);
+    assert.notEqual(it.tones[0], 0, it.id);
+  }
+  for (const it of items('en')) {
+    assert.ok(it.stress >= 0 && it.stress < it.syllables.length, it.id);
+    assert.equal(it.syllables.join('').toLowerCase(), it.word.toLowerCase(), it.id);
+  }
+});
+
+test('service worker precache list matches the files on disk', () => {
+  const walk = (dir) => readdirSync(dir).filter((f) => !f.startsWith('.')).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? walk(p) : [relative(ROOT, p)];
+  });
+  const onDisk = ['index.html', 'styles.css', 'manifest.webmanifest', ...walk(join(ROOT, 'src')), ...walk(join(ROOT, 'icons'))].sort();
+  const sw = readFileSync(join(ROOT, 'sw.js'), 'utf8');
+  const listed = [...sw.matchAll(/'([^']+\.(?:js|css|html|png|webmanifest))'/g)].map((m) => m[1]).sort();
+  assert.deepEqual(listed, onDisk);
+});
+
+test('mouth diagrams: every mapped id exists, every key has a drawing', async () => {
+  const { MOUTH_OF } = await import('../src/data/mouth-map.js');
+  const { MOUTH, mouthSvg } = await import('../src/ui/mouth.js');
+  for (const lang of LANGS) {
+    const ids = new Set(all(lang).map((it) => it.id));
+    for (const [id, key] of Object.entries(MOUTH_OF[lang])) {
+      assert.ok(ids.has(id), `${lang}: no item ${id}`);
+      assert.ok(MOUTH[key], `${lang}: no drawing ${key}`);
+    }
+    assert.ok(all(lang).filter((it) => it.mouth).length >= 10, `${lang}: too few diagrams`);
+  }
+  for (const key of Object.keys(MOUTH)) assert.ok(mouthSvg(key).includes('<svg') && !/NaN|undefined/.test(mouthSvg(key)), key);
+});

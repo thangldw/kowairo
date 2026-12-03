@@ -1,0 +1,1097 @@
+import { Player } from './audio/player.js';
+import { Recorder, looksLikeBluetooth } from './audio/recorder.js';
+import { kindOf, LANGS, LESSONS, LEVELS } from './data/index.js';
+import { N_POINTS } from './dsp/contour.js';
+import { resample } from './dsp/resample.js';
+import { isDownloaded, loadEngine, LOCAL, MODELS, removeModel, supports } from './phoneme/engine.js';
+import { trackPitch } from './dsp/pitch.js';
+import { scoreEnglish, scoreStress, spokenPhones } from './phoneme/english.js';
+import { scoreJapanese, spokenKana } from './phoneme/japanese.js';
+import { scoreMandarin, spokenPinyin } from './phoneme/mandarin.js';
+import { partEdges } from './scoring/sentence.js';
+import { leaveFree, renderFree } from './ui/free-screen.js';
+import { mouthSvg } from './ui/mouth.js';
+import { analyze } from './scoring/analyze.js';
+import { DRIVERS } from './scoring/langs.js';
+import { pitchItem } from './scoring/listen-pitch.js';
+import { alignForDisplay, unitDeviations } from './scoring/score.js';
+import { buildTemplate } from './scoring/template.js';
+import { addDays, buildCheck, buildLevelTest, buildQueue, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
+import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today } from './store.js';
+import { drawChart } from './ui/chart.js';
+import { ICON, QUALITY_TEXT, micErrorText } from './ui/common.js';
+import { compactHtml, esc, headText, shortLabel, ttsText, wordHtml } from './ui/notation.js';
+import { leaveShadow, renderShadow, repaintShadow } from './ui/shadow-screen.js';
+
+const $app = document.getElementById('app');
+const recorder = new Recorder();
+const player = new Player();
+
+let plan = null;     // today's queue: { lang, day, queue, results: {itemId: first verdict}, retried: Set }
+let autoTimer = 0;
+const registerRef = {}; // ending level of each statement said this session, keyed by lang:set
+
+const state = { screen: 'home', lang: 'ja', session: null, group: null, idx: 0, phase: 'idle', outcome: null, take: null, error: null, rated: null, ear: null, sounds: null };
+
+// iPhone/iPad in a browser tab (not yet installed). iPadOS reports itself as a Mac with touch.
+const IOS_BROWSER = (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+  && !navigator.standalone;
+
+const KIND_NOTE = {
+  prosody: 'App chấm tự động: so đường cao độ của bạn với mọi mẫu có thể có của từ.',
+  terminal: 'App chấm tự động hướng lên hoặc xuống của giọng ở cuối câu.',
+  focus: 'App chấm tự động: tìm phần câu mà giọng bạn lên cao và mạnh nhất. Giọng đọc mẫu của máy không nhấn được, nên hãy tự nhấn theo phần được tô.',
+  chunk: 'App chấm tự động số chỗ bạn ngắt trong câu. Mỗi chỗ ngắt cần lặng khoảng một phần tư giây.',
+  listen: 'App chưa chấm được các âm này. Bạn thu âm, nghe lại, so với giọng mẫu rồi tự đánh giá.',
+};
+const htmlLang = (l) => (l === 'zh' ? 'zh-CN' : l);
+
+// ---------- routing ----------
+
+function parseHash() {
+  const [lang, groupId, idx] = location.hash.replace(/^#\/?/, '').split('/');
+  if (lang === 'welcome') { state.screen = 'welcome'; state.group = null; state.session = null; return; }
+  if (lang === 'shadow' || lang === 'free') { state.screen = lang; state.group = null; state.lang = getLang() || state.lang; return; }
+  // A language in the URL is an explicit choice and is remembered; otherwise use the stored one.
+  if (LANGS.includes(lang)) saveLang(lang);
+  const chosen = getLang();
+  state.session = null;
+  if (!chosen) { state.screen = 'welcome'; state.group = null; return; }
+  state.lang = chosen;
+  const testLevel = groupId?.startsWith('test-') ? LESSONS[state.lang].levels.find((l) => `test-${l.id}` === groupId) : null;
+  if (groupId === 'today' || groupId === 'check' || testLevel) {
+    if (!plan || plan.mode !== groupId || plan.lang !== state.lang || plan.day !== today()) {
+      const d = DRIVERS[state.lang], lesson = LESSONS[state.lang];
+      const keysOf = (item) => d.skillResults(item, d.expectedId(item), d.expectedId(item)).map((r) => r.key);
+      const weak = weakestSkill(getSkills(state.lang));
+      const queue = testLevel ? buildLevelTest(testLevel, today())
+        : groupId === 'check' ? buildCheck(lesson, keysOf)
+        : buildQueue(lesson, getProgress(state.lang), today(), undefined, weak ? (item) => !item.kind && keysOf(item).includes(weak) : null);
+      plan = { mode: groupId, lang: state.lang, day: today(), queue, results: {}, retried: new Set(), skills: {}, weak, level: testLevel };
+    }
+    if (idx === 'done' || !plan.queue.length) { state.screen = 'done'; state.group = null; return; }
+    const pos = Math.min(plan.queue.length - 1, Math.max(0, Number(idx) || 0));
+    state.session = { pos };
+    state.group = LESSONS[state.lang].groups.find((g) => g.id === plan.queue[pos].unitId);
+    state.idx = plan.queue[pos].idx;
+    state.screen = 'practice';
+    return;
+  }
+  state.group = LESSONS[state.lang].groups.find((g) => g.id === groupId) || null;
+  state.screen = !state.group ? 'home' : idx === undefined || idx === '' ? 'lesson' : 'practice';
+  state.idx = state.group ? Math.min(state.group.items.length - 1, Math.max(0, Number(idx) || 0)) : 0;
+}
+
+function route() {
+  clearTimeout(autoTimer);
+  recorder.release();
+  player.stop();
+  leaveShadow();
+  leaveFree();
+  parseHash();
+  Object.assign(state, { phase: 'idle', outcome: null, take: null, error: null, rated: null, ear: null, sounds: null });
+  if (state.screen === 'shadow') renderShadow($app, { recorder, player, backHref: `#/${state.lang}` });
+  else if (state.screen === 'free') renderFree($app, { recorder, player, lang: state.lang, ttsLang: DRIVERS[state.lang].ttsLang, backHref: `#/${state.lang}` });
+  else if (state.screen === 'practice') renderPractice();
+  else if (state.screen === 'done') renderDone();
+  else if (state.screen === 'welcome') renderWelcome();
+  else if (state.screen === 'lesson') renderLesson();
+  else renderHome();
+  window.scrollTo(0, 0);
+}
+
+const practiceHref = (lang, groupId, idx) => `#/${lang}/${groupId}/${idx}`;
+
+// ---------- memory state ----------
+
+// Where an item stands in memory: 'new', 'learning' (tried, not right yet), 'known' (got it
+// right, still reviewed often) or 'solid' (review interval of six days or more).
+function memoryState(p) {
+  if (!p) return 'new';
+  if (!p.passed) return 'learning';
+  return p.interval >= 6 ? 'solid' : 'known';
+}
+const MEMORY_LABEL = { new: 'chưa học', learning: 'đang luyện', known: 'đã đúng', solid: 'đã vững' };
+
+function memoryStats(lang) {
+  const progress = getProgress(lang), day = today();
+  const stats = { new: 0, learning: 0, known: 0, solid: 0, due: 0, total: 0 };
+  for (const g of LESSONS[lang].groups) {
+    for (const it of g.items) {
+      const p = progress[it.id];
+      stats[memoryState(p)]++;
+      stats.total++;
+      if (p?.due && p.due <= day) stats.due++;
+    }
+  }
+  return stats;
+}
+
+function statsHtml(lang) {
+  const st = memoryStats(lang), log = getLog(), day = today();
+  const days = Array.from({ length: 14 }, (_, i) => addDays(day, i - 13));
+  const active = days.filter((d) => log[d]).length;
+  const pct = (n) => (100 * n) / st.total;
+  return `
+    <section class="stats" aria-label="Tiến độ ghi nhớ">
+      <div class="memory-bar" role="img" aria-label="${st.solid} mục đã vững, ${st.known} đã đúng, ${st.learning} đang luyện, trên ${st.total} mục">
+        <span class="m-solid" style="width:${pct(st.solid)}%"></span><span class="m-known" style="width:${pct(st.known)}%"></span><span class="m-learning" style="width:${pct(st.learning)}%"></span>
+      </div>
+      <p class="memory-key">
+        <span><b>${st.solid}</b> đã vững</span><span><b>${st.known}</b> đã đúng</span><span><b>${st.learning}</b> đang luyện</span><span><b>${st.new}</b> chưa học</span>
+      </p>
+      <div class="days" role="img" aria-label="Luyện ${active} trong 14 ngày gần đây">
+        ${days.map((d) => `<span class="day${log[d] ? ' on' : ''}${d === day ? ' now' : ''}"></span>`).join('')}
+      </div>
+      <p class="days-note">${active ? `Luyện ${active} trong 14 ngày gần đây.` : 'Mỗi ngày luyện sẽ tô một ô ở đây.'}</p>
+    </section>`;
+}
+
+// Weakness profile on the home screen, with the entry point to the quick check.
+function profileHtml(lang) {
+  const skills = getSkills(lang), has = Object.keys(skills).length > 0;
+  return `
+    <section class="profile">
+      <div class="profile-head"><h2>${has ? 'Điểm mạnh, điểm yếu' : 'Bạn yếu ở đâu?'}</h2><a class="start alt small" href="#/${lang}/check/0">${has ? 'Kiểm tra lại' : 'Kiểm tra nhanh 2 phút'}</a></div>
+      ${has ? skillBars(skills, weakestSkill(skills)) : '<p>Đọc 12 từ, app xếp hạng kiểu cao độ nào bạn hay sai nhất rồi ưu tiên luyện kiểu đó.</p>'}
+    </section>`;
+}
+
+// Opt-in per-sound scoring: one model download per language, then it runs on the device.
+function soundsCardHtml(lang) {
+  if (!supports(lang)) return '';
+  const on = getSoundScoring(lang), mb = MODELS[lang].megabytes;
+  return `
+    <section class="profile sounds-card" id="sounds-card" data-on="${on}">
+      <div class="profile-head"><h2>Chấm từng âm</h2>
+        <button type="button" class="start alt small" id="sounds-toggle">${on ? 'Tắt' : (LOCAL ? 'Bật' : `Bật (tải ${mb} MB)`)}</button></div>
+      <p id="sounds-status">${on
+        ? `Đang bật. Sau mỗi lần thu, app chỉ ra ${lang === 'ja' ? 'âm nào nghe thành âm khác và nhịp nào bị thiếu hoặc kéo dài' : lang === 'zh' ? 'âm đầu, vần và thanh nào nghe thành cái khác' : 'âm nào nghe thành âm khác'}. Kết quả này chưa tính vào điểm.`
+        : LOCAL
+          ? `Model nhận dạng âm đã có sẵn trong app (${mb} MB), chạy ngay trên máy; bản thu không rời khỏi máy. Lần bật đầu mất vài giây để nạp.`
+          : MODELS[lang].base
+          ? `Cần file model tiếng Trung (${mb} MB) đặt trong thư mục models/zh cạnh app. Model chạy ngay trên máy; bản thu không rời khỏi máy.`
+          : `App tải một model nhận dạng âm (${mb} MB, một lần, nên dùng Wi-Fi) rồi chạy ngay trên máy; bản thu không rời khỏi máy.`}</p>
+      <progress id="sounds-bar" value="0" max="1" hidden></progress>
+    </section>`;
+}
+
+function wireSoundsCard() {
+  const btn = document.getElementById('sounds-toggle'), lang = state.lang;
+  if (!btn) return;
+  btn.addEventListener('click', async () => {
+    const status = document.getElementById('sounds-status'), bar = document.getElementById('sounds-bar');
+    if (getSoundScoring(lang)) {
+      saveSoundScoring(lang, false);
+      await removeModel(lang);
+      return renderHome();
+    }
+    btn.disabled = true; bar.hidden = false;
+    status.textContent = 'Đang tải model…';
+    try {
+      await loadEngine(lang, (got, total) => { bar.value = total ? got / total : 0; status.textContent = `Đang tải model: ${Math.round(got / 1e6)}${total ? ` / ${Math.round(total / 1e6)}` : ''} MB`; });
+      saveSoundScoring(lang, true);
+      if (state.screen === 'home' && state.lang === lang) renderHome();
+    } catch (e) {
+      btn.disabled = false; bar.hidden = true;
+      status.textContent = `Không tải được model (${e.message}). Kiểm tra mạng rồi thử lại.`;
+    }
+  });
+}
+
+// ---------- home ----------
+
+function unitRow(lang, unit, progress) {
+  const done = unit.items.filter((it) => progress[it.id]?.passed).length;
+  return `
+    <a class="group" href="#/${lang}/${unit.id}">
+      <span class="group-text">
+        <span class="group-title">${esc(unit.title)}</span>
+        <span class="group-desc">${esc(unit.desc)}</span>
+      </span>
+      <span class="group-count" aria-label="Đã đạt ${done} trên ${unit.items.length} mục">
+        <span class="group-bar"><span style="width:${(100 * done) / unit.items.length}%"></span></span>
+        ${done}/${unit.items.length}
+      </span>
+    </a>`;
+}
+
+function renderHome() {
+  const lesson = LESSONS[state.lang];
+  const progress = getProgress(state.lang);
+  const streak = getStreak();
+  const due = memoryStats(state.lang).due;
+  const others = LANGS.filter((l) => l !== state.lang).map((l) => `
+    <a href="#/${l}" role="menuitem"><span lang="${htmlLang(l)}">${esc(LESSONS[l].name)}</span><small>${esc(LESSONS[l].focus)}</small></a>`).join('');
+  const passes = getLevelPasses(state.lang);
+  const testRow = (level) => {
+    if (!buildLevelTest(level, today(), 1).length) return '';
+    const p = passes[level.id];
+    return `
+      <a class="group level-test${p ? ' passed' : ''}" href="#/${state.lang}/test-${level.id}/0">
+        <span class="group-text">
+          <span class="group-title">Kiểm tra lên cấp</span>
+          <span class="group-desc">${p ? `Đã đạt ngày ${esc(p.day)}, đúng ${p.right}/${p.total}. Có thể thi lại.` : `10 mục app tự chấm, lấy đều từ các bài của cấp này. Đạt khi đúng từ ${Math.round(LEVEL_PASS * 100)}%.`}</span>
+        </span>
+        <span class="group-count">${p ? 'Đã đạt' : 'Chưa thi'}</span>
+      </a>`;
+  };
+  const levels = lesson.levels.map((level) => `
+    <section class="level">
+      <h2>${esc(levelTitle(level.id))}</h2>
+      <p class="level-goal">${esc(level.goal)}</p>
+      <div class="groups">${level.units.map((u) => unitRow(state.lang, u, progress)).join('')}${testRow(level)}</div>
+    </section>`).join('');
+  $app.innerHTML = `
+    <main class="home">
+      <div class="home-side">
+      <header class="masthead with-menu">
+        <div>
+          <h1 lang="${htmlLang(state.lang)}">${esc(lesson.name)}</h1>
+          <p>Kowairo: ${esc(lesson.focus.toLowerCase())}.</p>
+        </div>
+        <details class="menu" id="menu">
+          <summary>Đổi ngôn ngữ</summary>
+          <div class="menu-items" role="menu">${others}</div>
+        </details>
+      </header>
+      <a class="today" href="#/${state.lang}/today/0">
+        <span class="today-title">${streak.doneToday ? 'Luyện thêm một buổi' : 'Luyện buổi hôm nay'}</span>
+        <span class="today-sub">Khoảng 5 phút, app tự chọn bài. ${due ? `Có ${due} mục đến hạn ôn. ` : ''}${streak.streak ? `Bạn đã luyện ${streak.streak} ngày liên tiếp.` : 'Chỉ cần bấm và đọc theo.'}</span>
+      </a>
+      ${statsHtml(state.lang)}
+      ${profileHtml(state.lang)}
+      ${soundsCardHtml(state.lang)}
+      </div>
+      <div class="home-main">
+      ${levels}
+      <section class="level">
+        <h2>Shadowing và nói tự do</h2>
+        <div class="groups">
+          <a class="group" href="#/shadow">
+            <span class="group-text">
+              <span class="group-title">Nói theo một người bạn muốn học</span>
+              <span class="group-desc">Nạp audio của người mẫu, nói theo từng câu và so nhịp, ngữ điệu, độ lên xuống.</span>
+            </span>
+          </a>
+          <a class="group" href="#/free">
+            <span class="group-text">
+              <span class="group-title">Nói tự do</span>
+              <span class="group-desc">Trả lời một câu hỏi bằng lời của bạn. App đo tốc độ, ngắt nghỉ, độ lên xuống và âm lượng.</span>
+            </span>
+          </a>
+        </div>
+      </section>
+      <details class="note">
+        <summary>App này chấm gì và chưa chấm gì</summary>
+        <p>App tự chấm cao độ: chỗ hạ giọng trong tiếng Nhật, thanh điệu trong tiếng Trung, trọng âm từ và hướng giọng cuối câu trong tiếng Anh. Khi hai mẫu quá gần nhau, app không kết luận thay vì báo sai.</p>
+        <p>App chưa tự chấm phụ âm, nguyên âm và độ dài âm; các bài đó bạn tự đánh giá bằng cách nghe lại. Giọng đọc mẫu là giọng máy của thiết bị, có thể sai cao độ ở một số từ; nút Giai điệu luôn phát đúng đường cao độ cần đạt.</p>
+      </details>
+      <details class="note">
+        <summary>Thu âm sao cho chuẩn</summary>
+        <p>Dùng micro của máy, giữ cách miệng một gang tay, ở chỗ yên tĩnh. Tai nghe Bluetooth nén âm thanh rất mạnh khi bật micro, nên tháo ra khi luyện.</p>
+        <p>Âm thanh được phân tích ngay trên máy và không gửi đi đâu. App chạy được khi không có mạng.</p>
+      </details>
+      <p class="install"><button type="button" id="install-btn" hidden>Cài Kowairo vào máy</button>${IOS_BROWSER ? '<span class="menu-note">Để cài vào iPhone hoặc iPad: mở trang này bằng Safari, bấm nút Chia sẻ, rồi chọn "Thêm vào Màn hình chính".</span>' : ''}</p>
+      </div>
+    </main>`;
+  wireInstall();
+  wireSoundsCard();
+  // Close the menu when a click lands outside it.
+  $app.querySelector('.home').addEventListener('click', (e) => {
+    const menu = document.getElementById('menu');
+    if (menu.open && !menu.contains(e.target)) menu.open = false;
+  });
+}
+
+// First launch (or "Chọn lại ngôn ngữ"): pick the one language to practise.
+function renderWelcome() {
+  const current = getLang();
+  $app.innerHTML = `
+    <main class="home welcome">
+      <header class="masthead">
+        <h1>Kowairo</h1>
+        <p>Bạn muốn luyện tiếng nào? App sẽ chỉ hiện giáo trình của tiếng đó. Đổi lại được bất cứ lúc nào trong Menu.</p>
+      </header>
+      <nav class="lang-pick" aria-label="Chọn ngôn ngữ luyện tập">
+        ${LANGS.map((l) => `
+          <a class="lang-tab" href="#/${l}" ${l === current ? 'aria-current="true"' : ''}>
+            <span class="lang-name" lang="${htmlLang(l)}">${esc(LESSONS[l].name)}</span>
+            <span class="lang-focus">${esc(LESSONS[l].focus)}</span>
+          </a>`).join('')}
+      </nav>
+    </main>`;
+}
+
+// ---------- lesson intro ----------
+
+// Small drawing of the pitch movement an item asks for.
+function sparkline(lang, item) {
+  if (item.kind === 'listen' || item.kind === 'focus' || item.kind === 'chunk') return '';
+  if (item.kind === 'terminal') {
+    const up = item.expect === 'rise' || item.expect === 'raised';
+    return `<svg class="spark" viewBox="0 0 100 36" aria-hidden="true"><path d="M6 20 H62 L94 ${up ? 6 : 32}" /></svg>`;
+  }
+  const d = DRIVERS[lang];
+  const tpl = buildTemplate(d.units(item, d.expectedId(item)), 40, d.smoothing);
+  const y = (st) => (18 - Math.max(-5.5, Math.min(5.5, st)) * 2.7).toFixed(1);
+  const pts = Array.from(tpl.st, (st, i) => `${(4 + (i * 92) / 39).toFixed(1)},${y(st)}`).join(' ');
+  const ticks = tpl.edges.slice(1).map(([e]) => `<line x1="${(4 + e * 92).toFixed(1)}" y1="3" x2="${(4 + e * 92).toFixed(1)}" y2="33" />`).join('');
+  return `<svg class="spark" viewBox="0 0 100 36" aria-hidden="true">${ticks}<polyline points="${pts}" /></svg>`;
+}
+
+function itemCard(lang, group, item, idx, progress) {
+  const mem = memoryState(progress[item.id]);
+  const long = item.kind && [...item.text].length > (lang === 'en' ? 12 : 5);
+  return `
+    <a class="card${long ? ' wide' : ''}" href="${practiceHref(lang, group.id, idx)}">
+      <span class="card-top"><span class="mem mem-${mem}" title="${MEMORY_LABEL[mem]}"></span><span class="card-vi">${esc(item.vi)}</span></span>
+      <span class="card-head${long ? ' long' : ''}" lang="${htmlLang(lang)}">${esc(headText(lang, item))}</span>
+      <span class="card-read" lang="${htmlLang(lang)}">${compactHtml(lang, item)}</span>
+      ${sparkline(lang, item)}
+    </a>`;
+}
+
+function renderLesson() {
+  const { lang, group } = state;
+  const level = LESSONS[lang].levels.find((l) => l.units.includes(group));
+  const progress = getProgress(lang);
+  const firstOpen = Math.max(0, group.items.findIndex((it) => !progress[it.id]?.passed));
+  const done = group.items.filter((it) => progress[it.id]?.passed).length;
+  const kind = kindOf(group.items[0]);
+  // Items that are easy to confuse with each other are shown side by side as one block.
+  const blocks = [];
+  group.items.forEach((it, i) => {
+    const last = blocks[blocks.length - 1];
+    if (it.set && last?.set === it.set) last.items.push([it, i]);
+    else blocks.push({ set: it.set, items: [[it, i]] });
+  });
+  const cards = blocks.map((bl) => (bl.set && bl.items.length > 1
+    ? `<div class="card-set" style="--n:${bl.items.length}">${bl.items.map(([it, i]) => itemCard(lang, group, it, i, progress)).join('')}</div>`
+    : bl.items.map(([it, i]) => itemCard(lang, group, it, i, progress)).join(''))).join('');
+  const [lead, ...rest] = group.concept;
+  $app.innerHTML = `
+    <div class="practice">
+      <header class="bar">
+        <a class="bar-back" href="#/${lang}" aria-label="Về danh sách bài">${ICON.prev}</a>
+        <span class="bar-title">${esc(LESSONS[lang].name)}, ${esc(LEVELS.find((l) => l.id === level.id).title.toLowerCase())}</span>
+        <span></span>
+      </header>
+      <main class="lesson">
+        <div class="lesson-head">
+          <div class="lesson-text">
+            <h1>${esc(group.title)}</h1>
+            <p class="lead">${esc(lead)}</p>
+          </div>
+          <div class="lesson-text lesson-more">${rest.map((p) => `<p>${esc(p)}</p>`).join('')}</div>
+          <aside class="lesson-go">
+            <p class="go-count"><b>${done}</b> trên ${group.items.length} mục đã đúng</p>
+            <div class="memory-bar"><span class="m-solid" style="width:${(100 * done) / group.items.length}%"></span></div>
+            <a class="start" href="${practiceHref(lang, group.id, firstOpen)}">${done === group.items.length ? 'Luyện lại' : firstOpen > 0 ? 'Luyện tiếp' : 'Bắt đầu luyện'}</a>
+            <p class="lesson-kind">${KIND_NOTE[kind]}</p>
+          </aside>
+        </div>
+        <div class="lesson-list-head">
+          <h2>${group.items.length} mục trong bài</h2>
+          <p class="mem-key"><span><span class="mem mem-new"></span>chưa học</span><span><span class="mem mem-learning"></span>đang luyện</span><span><span class="mem mem-known"></span>đã đúng</span><span><span class="mem mem-solid"></span>đã vững</span></p>
+        </div>
+        <div class="cards lesson-items">${cards}</div>
+      </main>
+    </div>`;
+}
+
+// ---------- practice ----------
+
+const currentItem = () => state.group.items[state.idx];
+
+// The item whose melody is drawn and hummed: the item itself, or a sound drill's pitch pattern.
+const modelItem = () => (kindOf(currentItem()) === 'prosody' ? currentItem() : pitchItem(state.lang, currentItem()));
+
+function expectedTemplate() {
+  const d = DRIVERS[state.lang], item = modelItem();
+  return buildTemplate(d.units(item, d.expectedId(item)), N_POINTS, d.smoothing);
+}
+
+function renderPractice() {
+  const { lang, group, idx } = state;
+  const item = currentItem();
+  const d = DRIVERS[lang];
+  const kind = kindOf(item);
+  const sess = state.session;
+  const count = sess ? plan.queue.length : group.items.length;
+  const pos = sess ? sess.pos : idx;
+  const last = pos === count - 1;
+  const at = (i) => (sess ? `#/${lang}/${plan.mode}/${i}` : practiceHref(lang, group.id, i));
+  const nextHref = last ? (sess ? `#/${lang}/${plan.mode}/done` : `#/${lang}`) : at(pos + 1);
+  const siblings = item.set && !sess
+    ? group.items.map((it, i) => ({ it, i })).filter(({ it }) => it.set === item.set && it.id !== item.id)
+    : [];
+  const hasVoice = !!player.voiceFor(d.ttsLang);
+  const model = modelItem();
+  $app.innerHTML = `
+    <div class="practice" data-lang="${lang}">
+      <header class="bar">
+        <a class="bar-back" href="${sess ? `#/${lang}` : `#/${lang}/${group.id}`}" aria-label="${sess ? 'Về trang chính' : 'Về bài học'}">${ICON.prev}</a>
+        <span class="bar-title">${sess ? `${modeTitle()}: ${esc(group.title)}` : esc(group.title)}</span>
+        <span class="bar-pos">
+          <a class="bar-step" href="${at(pos - 1)}" aria-label="Mục trước" ${pos === 0 ? 'aria-disabled="true" tabindex="-1"' : ''}>${ICON.prev}</a>
+          <span>${pos + 1}/${count}</span>
+          <a class="bar-step" href="${at(pos + 1)}" aria-label="Mục sau" ${last ? 'aria-disabled="true" tabindex="-1"' : ''}>${ICON.next}</a>
+        </span>
+      </header>
+      ${sess ? `<div class="session-bar" aria-hidden="true">${plan.queue.map((e, i) => {
+        const id = LESSONS[lang].groups.find((g) => g.id === e.unitId).items[e.idx].id;
+        const v = i < pos ? plan.results[id] : null;
+        return `<span class="${i === pos ? 'cur' : v === 'match' ? 'ok' : v ? 'miss' : ''}"></span>`;
+      }).join('')}</div>` : ''}
+      <main>
+        <section class="word">
+          ${wordHtml(lang, item, kind === 'listen' ? model : null)}
+          <p class="word-gloss">${esc(item.vi)}</p>
+          ${item.note ? `<p class="word-note">${esc(item.note)}</p>` : ''}
+          ${item.mouth ? mouthSvg(item.mouth) : ''}
+          ${kind === 'prosody' ? '<p class="word-ear"><button type="button" id="ear">Luyện tai: nghe và chọn mẫu</button></p>' : canEarSounds(item) ? '<p class="word-ear"><button type="button" id="ear">Luyện tai: nghe và chọn từ</button></p>' : ''}
+          ${siblings.length ? `<p class="word-set">${kind === 'prosody' ? 'Dễ nhầm với' : 'So sánh với'} ${siblings.map(({ it, i }) => `<a href="${practiceHref(lang, group.id, i)}" lang="${htmlLang(lang)}">${esc(shortLabel(lang, it))}</a>`).join(' ')}</p>` : ''}
+        </section>
+        <section class="staff">
+          <canvas id="chart" role="img" aria-label="Đường cao độ mẫu và đường cao độ của bạn"></canvas>
+          <p class="legend">${kind === 'listen' && !model ? '' : '<span class="key key-model">Mẫu</span>'}<span class="key key-you">Giọng bạn</span></p>
+        </section>
+        <section class="result" id="result" aria-live="polite"></section>
+        <section class="sounds" id="sounds" aria-live="polite"></section>
+      </main>
+      <footer class="actions">
+        <button type="button" class="act" id="tts" ${hasVoice ? '' : 'disabled'} title="${hasVoice ? '' : 'Thiết bị này không có giọng đọc cho ngôn ngữ này'}">${ICON.speaker}<span>Đọc mẫu</span></button>
+        <button type="button" class="act" id="hum" ${model ? '' : 'disabled'}>${ICON.melody}<span>Giai điệu</span></button>
+        <button type="button" class="rec" id="rec" aria-pressed="false"><span class="rec-core"></span><span class="rec-label">Thu âm</span></button>
+        <button type="button" class="act" id="replay" disabled>${ICON.replay}<span>Nghe lại</span></button>
+        <a class="act" id="next" href="${nextHref}">${ICON.next}<span>${last ? 'Xong' : 'Mục sau'}</span></a>
+      </footer>
+    </div>`;
+  document.getElementById('tts').onclick = () => player.speak(ttsText(lang, item), d.ttsLang);
+  document.getElementById('hum').onclick = () => {
+    const tpl = expectedTemplate();
+    player.hum(tpl.raw, tpl.totalDur * d.unitSec, Math.min(300, Math.max(90, getVoiceHz() || 150)));
+  };
+  document.getElementById('rec').onclick = toggleRecord;
+  if (document.getElementById('ear')) document.getElementById('ear').onclick = startEar;
+  document.getElementById('replay').onclick = () => state.take && player.playSamples(state.take.samples, state.take.sampleRate);
+  paintChart();
+  paintResult();
+}
+
+function paintChart() {
+  if (state.screen === 'shadow') return repaintShadow();
+  const canvas = document.getElementById('chart');
+  if (!canvas || state.screen !== 'practice') return;
+  const item = currentItem(), kind = kindOf(item);
+  const out = state.outcome, user = out?.contour || undefined;
+  if (kind === 'listen') {
+    if (!modelItem()) return drawChart(canvas, { edges: [], labels: [], user });
+    const tpl = expectedTemplate();
+    if (!out?.pitch) return drawChart(canvas, { target: tpl.st, edges: tpl.edges, labels: tpl.labels, user });
+    const { target, edges } = alignForDisplay(out.pitch.expected, N_POINTS);
+    return drawChart(canvas, { target, edges, labels: tpl.labels, user });
+  }
+  if (kind === 'focus') return drawChart(canvas, { edges: partEdges(item), labels: item.parts, user });
+  if (kind === 'chunk') return drawChart(canvas, { edges: [], labels: [], user });
+  if (kind === 'terminal') {
+    return drawChart(canvas, { edges: [], labels: [], user, tail: { from: out?.result?.tailFrom ?? 0.75, dir: item.mode === 'register' ? null : item.expect } });
+  }
+  const tpl = expectedTemplate();
+  if (out?.result) {
+    const { target, edges } = alignForDisplay(out.result.expected, N_POINTS);
+    drawChart(canvas, { target, edges, labels: tpl.labels, user });
+  } else {
+    drawChart(canvas, { target: tpl.st, edges: tpl.edges, labels: tpl.labels });
+  }
+}
+
+const CHECK = '<svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none"/></svg>';
+const DIR = { rise: 'đi lên', fall: 'đi xuống' };
+
+function verdictText(out, item) {
+  const r = out.result, d = DRIVERS[state.lang];
+  if (r.mode === 'register') {
+    if (r.expectedId === 'base') return ['Đã ghi câu kể làm mốc', 'Giờ chuyển sang câu hỏi cùng chữ và nói cao hơn ở cuối câu.'];
+    if (r.needsBase) return ['Cần đọc câu kể trước', 'App so câu hỏi với chính câu kể của bạn. Bấm vào câu kể ở mục "So sánh với", thu âm nó, rồi quay lại đây.'];
+    if (r.verdict === 'match') return ['Nghe ra câu hỏi', `Cuối câu hỏi của bạn cao hơn câu kể ${r.raise.toFixed(1)} st.`];
+    if (r.verdict === 'mismatch') return ['Chưa nghe ra câu hỏi', 'Cuối câu của bạn cao ngang câu kể, nên nghe vẫn như đang khẳng định.'];
+    return ['Chưa đủ rõ', `Cuối câu mới cao hơn câu kể ${r.raise.toFixed(1)} st. Nâng giọng rõ hơn ở một hai chữ cuối.`];
+  }
+  if (r.mode === 'focus') {
+    const part = (id) => `「${esc(item.parts[Number(id)])}」`;
+    if (r.verdict === 'match') return ['Nhấn đúng chỗ', `Giọng bạn nổi rõ nhất ở ${part(r.expectedId)}, hơn phần kế tiếp ${r.lead.toFixed(1)} st.`];
+    if (r.verdict === 'mismatch') return ['Nhấn lệch chỗ', `Giọng bạn nổi nhất ở ${part(r.detectedId)}, trong khi ý chính của câu này nằm ở ${part(r.expectedId)}.`];
+    return ['Chưa nghe ra chỗ nhấn', `Không phần nào nổi hẳn lên. Phần cần nhấn là ${part(r.expectedId)}.`];
+  }
+  if (r.mode === 'chunk') {
+    if (r.verdict === 'match') return ['Ngắt đúng', r.pauses ? `Bạn ngắt ${r.pauses} chỗ, đúng số chỗ cần ngắt.` : 'Bạn nói liền một hơi, đúng như câu yêu cầu.'];
+    return ['Chưa đúng chỗ ngắt', `App nghe thấy ${r.pauses} chỗ ngắt, câu này cần ${item.pauses}.`];
+  }
+  if (r.kind === 'terminal') {
+    if (r.verdict === 'match') {
+      return ['Đúng hướng', `Cuối câu giọng bạn ${DIR[r.expectedId]} ${(r.expectedId === 'rise' ? r.up : r.down).toFixed(1)} st.`];
+    }
+    if (r.verdict === 'mismatch') {
+      return ['Chưa đúng', r.expectedId === 'rise'
+        ? 'Cuối câu giọng bạn đang đi xuống. Câu này là câu hỏi: nâng giọng lên ở từ cuối.'
+        : 'Cuối câu giọng bạn đang đi lên, nghe như đang hỏi lại. Hạ giọng dứt khoát ở từ cuối.'];
+    }
+    return ['Chưa rõ lên hay xuống', 'Cuối câu giọng bạn gần như đi ngang. Làm rõ hướng lên hoặc xuống ở từ cuối rồi thu lại.'];
+  }
+  if (r.verdict === 'match') return ['Đúng mẫu', `Cao độ của bạn khớp với ${esc(d.patternName(item, r.expectedId))}.`];
+  if (r.verdict === 'mismatch') return ['Chưa đúng', esc(d.feedback(item, r.expectedId, r.detectedId))];
+  if (r.flat) return ['Giọng gần như không lên xuống', 'Nói lại và lên xuống giọng rõ hơn để app nghe ra mẫu.'];
+  return ['Chưa đủ rõ để kết luận', 'Đường cao độ của bạn nằm giữa hai mẫu. Nói chậm và rõ hơn một chút rồi thu lại.'];
+}
+
+// For sound drills: how the take's pitch compared with the model, when that was measured.
+function pitchNote(out) {
+  const p = out.pitch, d = DRIVERS[state.lang], model = modelItem();
+  if (!p || !model) return '';
+  if (p.verdict === 'match') return '<p class="pitch-note ok">Cao độ: khớp với mẫu.</p>';
+  if (p.verdict === 'mismatch') return `<p class="pitch-note bad">Cao độ chưa khớp. ${esc(d.feedback(model, p.expectedId, p.detectedId))}</p>`;
+  return p.verdict === null ? `<p class="pitch-note">Cao độ: độ khớp với đường mẫu ${p.score}/100.</p>` : '';
+}
+
+// Steps for getting it right next time, shown whenever a take was not a match.
+function fixSteps(out, item) {
+  const r = out.result, d = DRIVERS[state.lang];
+  if (!r) return state.group.concept;
+  if (r.mode === 'register') {
+    if (r.needsBase) return ['Mở câu kể cùng chữ và thu âm nó trước.', 'Quay lại câu hỏi này và thu âm lại.'];
+    return [
+      'Giữ nguyên thanh điệu của từng chữ. Chỉ nâng cả giọng lên cao hơn ở một hai chữ cuối.',
+      'Đừng biến chữ cuối thành thanh 2: thanh 4 vẫn rơi và thanh 1 vẫn bằng, nhưng bắt đầu từ cao hơn hẳn so với câu kể.',
+      'Đọc câu kể rồi đọc ngay câu hỏi, liền nhau, để tai nghe ra chỗ khác.',
+    ];
+  }
+  if (r.mode === 'focus') {
+    return ['Đọc cả câu bằng giọng đều trước. Sau đó chỉ thay đổi một thứ: đẩy phần được tô lên cao hơn và chậm lại một chút.',
+      'Hạ nhỏ các phần đứng sau chỗ nhấn. Người nghe nhận ra chỗ nhấn nhờ phần còn lại lùi xuống.',
+      'Phóng đại gấp đôi mức bạn thấy tự nhiên. Khi app nhận ra thì thu nhỏ dần.'];
+  }
+  if (r.mode === 'chunk') {
+    return Number(r.detectedId) < Number(r.expectedId)
+      ? ['Tại mỗi dấu /, dừng hẳn và đếm thầm "một" rồi mới nói tiếp.', 'Hạ giọng nhẹ ngay trước chỗ ngắt để người nghe biết một cụm vừa xong.']
+      : ['Lấy hơi trước khi nói, rồi nói trọn từng cụm trong một hơi.', 'Chỉ dừng ở dấu /. Nếu vấp giữa cụm, đọc chậm lại cả cụm thay vì dừng.'];
+  }
+  if (r.kind === 'terminal') {
+    return r.expectedId === 'rise'
+      ? ['Đọc cả câu bình thường, đến từ cuối thì nâng giọng lên như đang chờ câu trả lời.', 'Phóng đại: cho từ cuối cao hơn hẳn phần còn lại của câu. Khi đã đúng thì thu nhỏ lại.']
+      : ['Đến từ cuối, thả giọng xuống mức thấp nhất rồi dừng hẳn, như khi nói xong một ý chắc chắn.', 'Đừng kéo dài hay nhấc giọng ở âm cuối. Thử gật đầu xuống đúng lúc nói từ cuối.'];
+  }
+  if (r.verdict === 'uncertain' && r.flat) {
+    return ['Bấm Giai điệu, ngân nga theo bằng "la la la" trước khi nói thành từ.', 'Nói lại với giọng lên xuống gấp đôi bình thường. Nghe quá lố cũng được; khi app nhận ra mẫu thì thu nhỏ dần.'];
+  }
+  if (r.verdict === 'uncertain') {
+    return ['Bấm Giai điệu để nghe lại đường cao độ cần đạt.', ...d.fix(item, r.expectedId, r.detectedId).slice(0, 2)];
+  }
+  return d.fix(item, r.expectedId, r.detectedId);
+}
+
+function fixHtml(out, item) {
+  const r = out.result;
+  const contrast = r && !r.kind && r.verdict === 'mismatch'
+    ? '<p><button type="button" class="contrast" id="contrast">Nghe giai điệu: bạn vừa nói, rồi mẫu đúng</button></p>' : '';
+  return `<div class="fix"><h3>Cách sửa</h3><ol>${fixSteps(out, item).map((t) => `<li>${esc(t)}</li>`).join('')}</ol>${contrast}</div>`;
+}
+
+function wireContrast(out, item) {
+  const btn = document.getElementById('contrast');
+  if (!btn) return;
+  btn.onclick = () => {
+    const d = DRIVERS[state.lang];
+    const tpl = (id) => buildTemplate(d.units(item, id), N_POINTS, d.smoothing);
+    const said = tpl(out.result.detectedId), want = tpl(out.result.expectedId);
+    player.humSequence([said.raw, want.raw], want.totalDur * d.unitSec, Math.min(300, Math.max(90, getVoiceHz() || 150)));
+  };
+}
+
+// Score dial plus one row per mora / syllable: what it should be, and what was heard there.
+const OFF_ST = 2; // deviation from the fitted model beyond which a unit is flagged when the pattern itself is right
+
+function gaugeHtml(score, verdict) {
+  const len = 157; // length of the half-circle path below
+  return `<svg class="gauge g-${verdict}" viewBox="0 0 120 70" role="img" aria-label="Độ khớp với mẫu ${score} trên 100">
+    <path class="g-track" d="M10 62 A50 50 0 0 1 110 62" /><path class="g-fill" d="M10 62 A50 50 0 0 1 110 62" stroke-dasharray="${(len * score) / 100} ${len}" />
+    <text x="60" y="58" text-anchor="middle">${score}</text></svg>`;
+}
+
+function unitRows(out, item) {
+  const r = out.result, d = DRIVERS[state.lang];
+  const { target, edges } = alignForDisplay(r.expected, N_POINTS);
+  const dev = unitDeviations(out.contour, target, edges);
+  // A firm mismatch is explained by the pattern that was heard; otherwise by measured distance.
+  const states = d.unitStates(item, r.expectedId, r.verdict === 'mismatch' ? r.detectedId : r.expectedId);
+  return states.map((u, i) => {
+    let cls = 'ok', text = `Đúng: ${u.want}`;
+    if (!u.ok) { cls = 'bad'; text = `Bạn đọc ${u.said}, cần ${u.want}`; }
+    else if (r.verdict !== 'match' && Math.abs(dev[i]) >= OFF_ST) { cls = 'warn'; text = `${dev[i] > 0 ? 'Cao' : 'Thấp'} hơn mẫu ${Math.abs(dev[i]).toFixed(1)} st, cần ${u.want}`; }
+    return { ...u, cls, text };
+  });
+}
+
+function breakdownHtml(out, item) {
+  const rows = unitRows(out, item);
+  return `
+    <div class="said" lang="${htmlLang(state.lang)}" aria-hidden="true">${rows.map((u) => `<span class="u-${u.cls}">${esc(u.label)}</span>`).join('')}</div>
+    <ul class="units">${rows.map((u) => `
+      <li class="u-${u.cls}"><span class="unit-chip" lang="${htmlLang(state.lang)}">${esc(u.label)}${u.sub ? `<small>${esc(u.sub)}</small>` : ''}</span><span class="unit-text">${esc(u.text)}</span></li>`).join('')}
+    </ul>`;
+}
+
+function detailHtml(out, item) {
+  const r = out.result, d = DRIVERS[state.lang];
+  const q = out.quality.metrics, info = out.info || {};
+  const flag = (v) => (v === undefined ? 'không rõ' : v ? 'bật' : 'tắt');
+  const table = r && !r.kind
+    ? `<table><thead><tr><th>Mẫu</th><th>Sai lệch (st)</th><th>Biên độ</th></tr></thead><tbody>${r.ranked.slice(0, 5).map((c) => `<tr><td>${esc(d.patternName(item, c.id))}</td><td>${c.rmse.toFixed(2)}</td><td>${c.scale.toFixed(2)}</td></tr>`).join('')}</tbody></table>` : '';
+  return `
+    <details class="detail">
+      <summary>Chi tiết bản thu</summary>
+      ${table}
+      <p>Giọng bạn khoảng ${Math.round(out.contour.medianHz)} Hz, dao động ${out.contour.rangeSt.toFixed(1)} st. Tín hiệu trên nền ${q.snrDb.toFixed(0)} dB, đỉnh ${q.peak.toFixed(2)}.</p>
+      <p>Micro: ${esc(info.label || 'không rõ tên')}, ${info.sampleRate || '?'} Hz. Khử vọng ${flag(info.echoCancellation)}, lọc ồn ${flag(info.noiseSuppression)}, tự chỉnh âm lượng ${flag(info.autoGainControl)}.</p>
+    </details>`;
+}
+
+// ---------- ear training ----------
+// Hearing the difference comes before producing it: the app hums one of the patterns this
+// word could have and the learner says which one it was.
+
+function earTemplate(id) {
+  const d = DRIVERS[state.lang];
+  return buildTemplate(d.units(currentItem(), id), N_POINTS, d.smoothing);
+}
+
+// Sound drills that belong to a contrast set (r/l, つ/す, zh/j ...) get a listening quiz too: the
+// device's voice says one member of the set and the learner picks which one it was.
+const soundSet = (item) => (item.kind === 'listen' && item.set ? state.group.items.filter((it) => it.set === item.set) : []);
+const canEarSounds = (item) => soundSet(item).length >= 2 && !!player.voiceFor(DRIVERS[state.lang].ttsLang);
+const earLabel = (item, id) => {
+  if (item.kind !== 'listen') return DRIVERS[state.lang].patternName(item, id);
+  const it = soundSet(item).find((o) => o.id === id);
+  return it.reading && it.reading !== it.text ? `${it.text} ${it.reading}` : it.text;
+};
+
+function earOptions(item) {
+  if (item.kind === 'listen') return soundSet(item).map((it) => it.id).sort(() => Math.random() - 0.5);
+  const d = DRIVERS[state.lang], exp = d.expectedId(item);
+  const distance = (id) => [...id].filter((c, i) => c !== exp[i]).length;
+  const others = d.candidateIds(item).filter((id) => id !== exp)
+    .map((id) => ({ id, key: distance(id) + Math.random() }))
+    .sort((a, b) => a.key - b.key).slice(0, 2).map((o) => o.id);
+  return [exp, ...others].sort(() => Math.random() - 0.5);
+}
+
+function playEar() {
+  if (currentItem().kind === 'listen') {
+    const it = soundSet(currentItem()).find((o) => o.id === state.ear.answer);
+    return player.speak(ttsText(state.lang, it), DRIVERS[state.lang].ttsLang);
+  }
+  const d = DRIVERS[state.lang], tpl = earTemplate(state.ear.answer);
+  player.hum(tpl.raw, tpl.totalDur * d.unitSec, Math.min(300, Math.max(90, getVoiceHz() || 150)));
+}
+
+function startEar() {
+  if (state.phase !== 'idle') return;
+  const prev = state.ear;
+  const options = prev?.options || earOptions(currentItem());
+  state.ear = { options, answer: options[Math.floor(Math.random() * options.length)], picked: null, right: prev?.right || 0, total: prev?.total || 0 };
+  paintResult();
+  playEar();
+}
+
+function paintEar(el) {
+  const d = DRIVERS[state.lang], item = currentItem(), ear = state.ear;
+  const done = ear.picked !== null;
+  if (done) el.dataset.ear = ear.picked === ear.answer ? 'right' : 'wrong';
+  el.innerHTML = `
+    <h2>${!done ? (item.kind === 'listen' ? 'Bạn vừa nghe từ nào?' : 'Bạn vừa nghe mẫu nào?') : ear.picked === ear.answer ? `${CHECK}Nghe đúng` : 'Chưa đúng'}</h2>
+    <p class="rate ear-options">${ear.options.map((id) => `
+      <button type="button" data-ear-id="${id}" ${done ? 'disabled' : ''} class="${done && id === ear.answer ? 'is-answer' : done && id === ear.picked ? 'is-wrong' : ''}" lang="${htmlLang(state.lang)}">${esc(earLabel(item, id))}</button>`).join('')}</p>
+    <p class="hint">${done
+      ? `Đó là ${esc(earLabel(item, ear.answer))}${item.kind === 'listen' ? '' : ear.answer === d.expectedId(item) ? ', mẫu đúng của từ này' : ', không phải mẫu của từ này'}. Nghe đúng ${ear.right} trên ${ear.total} lượt.`
+      : item.kind === 'listen' ? 'Máy đọc một trong các từ dưới đây bằng giọng đọc có sẵn của thiết bị. Chọn từ bạn nghe được.' : 'App ngân một giai điệu không lời. Chọn mẫu khớp với nó.'}</p>
+    <p class="rate"><button type="button" id="ear-again">Nghe lại</button>${done ? '<button type="button" id="ear-next">Lượt khác</button>' : ''}<button type="button" id="ear-stop">Thôi, để tôi đọc</button></p>`;
+  el.querySelectorAll('[data-ear-id]').forEach((b) => {
+    b.onclick = () => {
+      ear.picked = b.dataset.earId;
+      ear.total++;
+      if (ear.picked === ear.answer) { ear.right++; player.chime(); }
+      paintResult();
+    };
+  });
+  document.getElementById('ear-again').onclick = playEar;
+  document.getElementById('ear-stop').onclick = () => { state.ear = null; player.stop(); paintResult(); };
+  if (done) document.getElementById('ear-next').onclick = startEar;
+}
+
+// How far the verdict can be trusted, measured on real recordings (tools/prosody-bench*.mjs).
+function reliabilityNote(r) {
+  if (r.kind) return '';
+  if (r.source === 'model') return '<p class="reliability">Chấm bằng model nhận dạng âm.</p>';
+  const lang = state.lang;
+  if (lang === 'ja') return '<p class="reliability">Phần chấm kiểu cao độ này chưa được kiểm chứng trên giọng người thật. Hãy coi kết quả là gợi ý và so thêm bằng tai với giọng mẫu.</p>';
+  if (supports(lang)) return `<p class="reliability">Kết quả này chỉ dựa trên đường cao độ và hay sai với giọng thật. Bật "Chấm từng âm" ở trang chính để app chấm ${lang === 'zh' ? 'thanh điệu' : 'trọng âm'} bằng model, chính xác hơn nhiều.</p>`;
+  return '';
+}
+
+function paintResult() {
+  const el = document.getElementById('result');
+  if (!el) return;
+  const rec = document.getElementById('rec');
+  rec.setAttribute('aria-pressed', String(state.phase === 'recording'));
+  rec.dataset.phase = state.phase;
+  rec.querySelector('.rec-label').textContent = state.phase === 'recording' ? 'Dừng' : state.phase === 'analyzing' ? 'Đang chấm' : 'Thu âm';
+  rec.disabled = state.phase === 'analyzing';
+  document.getElementById('replay').disabled = !state.take || state.phase !== 'idle';
+  el.removeAttribute('data-verdict');
+  el.removeAttribute('data-ear');
+
+  const item = currentItem(), kind = kindOf(item);
+  if (state.error) { el.innerHTML = `<h2>Không mở được micro</h2><p>${esc(state.error)}</p>`; return; }
+  if (state.ear && state.phase === 'idle' && !state.error) return paintEar(el);
+  if (state.phase === 'recording') { el.innerHTML = '<p class="hint">Đang nghe. Đọc một lần, app tự dừng khi bạn im lặng.</p>'; return; }
+  if (state.phase === 'analyzing') { el.innerHTML = '<p class="hint">Đang chấm…</p>'; return; }
+  const out = state.outcome;
+  if (!out) {
+    el.innerHTML = `<p class="hint">${kind === 'prosody' ? 'Nghe giai điệu, rồi bấm Thu âm và đọc từ này.' : 'Nghe đọc mẫu, rồi bấm Thu âm và đọc theo.'}</p>`;
+    return;
+  }
+  const micNote = out.info && looksLikeBluetooth(out.info.label)
+    ? '<p class="caution">Bạn đang thu bằng tai nghe Bluetooth. Âm thanh bị nén mạnh, kết quả kém tin cậy; hãy dùng micro của máy.</p>' : '';
+  if (out.quality.blocking.length) {
+    el.dataset.verdict = 'blocked';
+    el.innerHTML = `<h2>Chưa dùng được bản thu này</h2>${out.quality.blocking.map((k) => `<p>${QUALITY_TEXT[k]}</p>`).join('')}${micNote}`;
+    return;
+  }
+  const noisy = out.quality.warnings.includes('noisy') ? '<p class="caution">Xung quanh hơi ồn, kết quả có thể kém chính xác.</p>' : '';
+
+  if (kind === 'listen') {
+    el.dataset.verdict = state.rated || 'self';
+    el.innerHTML = `
+      <h2>${state.rated === 'match' ? 'Đã ghi nhận: giống mẫu' : state.rated === 'mismatch' ? 'Đã ghi nhận: cần luyện thêm' : 'Nghe lại và tự đánh giá'}</h2>
+      <p>App chưa chấm được âm này. Bấm Nghe lại, so với Đọc mẫu, rồi chọn.</p>
+      ${pitchNote(out)}
+      <p class="rate">
+        <button type="button" data-rate="match" ${state.rated === 'match' ? 'aria-pressed="true"' : ''}>Giống mẫu</button>
+        <button type="button" data-rate="mismatch" ${state.rated === 'mismatch' ? 'aria-pressed="true"' : ''}>Chưa giống</button>
+      </p>
+      ${state.rated === 'mismatch' ? fixHtml(out, item) : ''}
+      ${noisy}${micNote}${detailHtml(out, item)}`;
+    el.querySelectorAll('[data-rate]').forEach((b) => {
+      b.onclick = () => {
+        state.rated = b.dataset.rate;
+        saveAttempt(state.lang, item.id, state.rated, 0);
+        paintResult();
+        sessionStep(item, state.rated);
+      };
+    });
+    return;
+  }
+
+  const r = out.result;
+  el.dataset.verdict = r.verdict;
+  el.dataset.detected = r.detectedId;
+  const [title, body] = verdictText(out, item);
+  const scored = !r.kind;
+  el.innerHTML = `${scored ? `<div class="verdict">${gaugeHtml(r.score, r.verdict)}<div><h2>${r.verdict === 'match' ? CHECK : ''}${title}</h2><p>${body}</p>${reliabilityNote(r)}</div></div>${breakdownHtml(out, item)}` : `<h2>${r.verdict === 'match' ? CHECK : ''}${title}</h2><p>${body}</p>`}${r.verdict === 'match' ? '' : fixHtml(out, item)}${noisy}${micNote}${detailHtml(out, item)}`;
+  wireContrast(out, item);
+}
+
+async function toggleRecord() {
+  if (state.phase === 'recording') return finishRecording();
+  if (state.phase !== 'idle') return;
+  player.stop();
+  state.error = null;
+  const long = kindOf(currentItem()) !== 'prosody';
+  try {
+    await recorder.start({
+      onLevel: (rms) => document.getElementById('rec')?.style.setProperty('--level', Math.min(1, rms * 8).toFixed(3)),
+      onAutoStop: finishRecording,
+      // Sentences contain short pauses; wait a little longer before deciding the take is over.
+      endpoint: long ? { silenceMs: 1100, maxMs: 12000 } : undefined,
+    });
+  } catch (err) {
+    state.error = micErrorText(err);
+    paintResult();
+    return;
+  }
+  Object.assign(state, { phase: 'recording', outcome: null, rated: null, ear: null, sounds: null });
+  paintChart();
+  paintResult();
+}
+
+async function finishRecording() {
+  if (state.phase !== 'recording') return;
+  state.phase = 'analyzing';
+  paintResult();
+  const item = currentItem(), lang = state.lang;
+  const take = await recorder.stop();
+  if (!take || state.screen !== 'practice' || item !== currentItem()) return;
+  // Let the "analyzing" state paint before the synchronous DSP work.
+  await new Promise((r) => setTimeout(r, 30));
+  const refKey = `${lang}:${item.set}`;
+  const out = analyze(take.samples, take.sampleRate, item, lang, registerRef[refKey]);
+  // With per-sound scoring on, the model also hears the take before the verdict is shown: for
+  // Mandarin tones and English stress its reading replaces the contour-only one (see below).
+  await scoreSounds(item, take, out);
+  if (state.screen !== 'practice' || item !== currentItem()) return;
+  if (out.result?.mode === 'register' && item.expect === 'base') registerRef[refKey] = out.result.level;
+  state.take = take;
+  state.outcome = { ...out, info: take.info };
+  state.phase = 'idle';
+  if (out.contour) saveVoiceHz(out.contour.medianHz);
+  if (out.result) saveAttempt(lang, item.id, out.result.verdict, out.result.score);
+  if (out.result && !out.result.kind && out.result.verdict !== 'uncertain') {
+    // An undecided take says nothing reliable about the skill, so only firm verdicts are tallied.
+    const skills = DRIVERS[lang].skillResults(item, out.result.expectedId, out.result.detectedId);
+    saveSkills(lang, skills);
+    if (state.session) for (const r of skills) { const s = (plan.skills[r.key] ||= { label: r.label, right: 0, total: 0 }); s.total++; if (r.ok) s.right++; }
+  }
+  paintChart();
+  paintResult();
+  paintSounds();
+  if (out.result?.verdict === 'match') player.chime();
+  if (out.result) sessionStep(item, out.result.verdict);
+}
+
+// Per-sound feedback, when the learner has turned it on. The sound chips are advisory. Two
+// prosody verdicts, though, are taken from the model because it is measurably better there than
+// the contour-only scorer (tools/prosody-bench*.mjs): Mandarin tones (86% of native syllables
+// recognised in running speech; the contour scorer got 13% of two-syllable words) and English
+// word stress (87% of the app's words said by synthetic voices, 75% of 517 native recordings;
+// the contour scorer got about 55% and 50%). Japanese accent stays with the contour scorer:
+// no method has been validated for it yet.
+const MORA_NOTE = { short: 'thiếu nhịp', long: 'kéo dài quá', unclear: 'không rõ' };
+// Per language: what the item asks for, and how the model's output becomes chips to show.
+const SOUNDS = {
+  ja: {
+    target: spokenKana,
+    score: (o, vocab, kana) => {
+      const r = scoreJapanese(o.logp, o.frames, o.vocabSize, vocab, kana);
+      return r && r.morae.map((m) => ({ shown: m.kana, verdict: m.verdict, note: m.verdict === 'ok' ? '' : m.verdict === 'wrong' ? `nghe giống ${m.heard}` : MORA_NOTE[m.verdict] }));
+    },
+    hint: 'Ô vàng ở trường âm, っ hay ん nghĩa là nhịp đó chưa đủ dài.',
+  },
+  zh: {
+    target: spokenPinyin,
+    score: (o, vocab, target, ctx) => {
+      const r = scoreMandarin(o.logp, o.frames, o.vocabSize, vocab, target);
+      if (r && ctx.prosody) {
+        const t = r.syllables.map((x) => x.tone);
+        // A syllable whose final was heard as another sound has no tone to judge: leave the take undecided.
+        const other = r.syllables.some((x) => x.final === 'wrong');
+        ctx.assist = { verdict: t.includes('wrong') ? 'mismatch' : other || t.includes('unclear') ? 'uncertain' : 'match',
+          detectedId: r.syllables.map((x, k) => (ctx.item.tones[k] === 0 ? 0 : x.tone === 'wrong' ? x.heardTone : ctx.item.tones[k])).join('') };
+      }
+      return r && r.syllables.map((x) => ({ shown: x.shown, verdict: x.verdict, note: x.notes.join(', ') }));
+    },
+    hint: 'Mỗi ô là một âm tiết: app xét âm đầu, vần và thanh riêng.',
+  },
+  en: {
+    target: spokenPhones,
+    score: (o, vocab, phones, ctx) => {
+      const st = ctx.prosody && scoreStress(o.logp, o.frames, o.vocabSize, vocab, phones, trackPitch(ctx.samples, 16000), ctx.item);
+      if (st) ctx.assist = { verdict: st.verdict, detectedId: String(st.detected) };
+      const r = scoreEnglish(o.logp, o.frames, o.vocabSize, vocab, phones);
+      // If most sounds were heard as something else, a different word was said: stress is undecided.
+      if (ctx.assist && r && r.sounds.filter((x) => x.verdict === 'wrong').length * 2 >= r.sounds.length) ctx.assist.verdict = 'uncertain';
+      return r && r.sounds.map((x) => ({ shown: x.shown, verdict: x.verdict, note: x.verdict === 'wrong' ? `nghe giống ${x.heard}` : x.verdict === 'unclear' ? 'không rõ' : '' }));
+    },
+    hint: 'Mỗi ô là một âm theo ký hiệu phiên âm.',
+  },
+};
+const MAX_CHIPS = 16; // longer than this (a sentence): show only the sounds that need attention
+
+async function scoreSounds(item, take, out) {
+  const lang = state.lang, target = SOUNDS[lang]?.target(item);
+  state.sounds = null;
+  if (!target || !supports(lang) || !getSoundScoring(lang)) return;
+  const mine = (state.sounds = { status: 'loading' });
+  try {
+    const engine = await loadEngine(lang);
+    const samples = resample(take.samples, take.sampleRate, 16000);
+    const ctx = { item, samples, prosody: !!out.result && !out.result.kind, assist: null };
+    const chips = SOUNDS[lang].score(await engine.run(samples), engine.vocab, target, ctx);
+    Object.assign(mine, chips ? { status: 'done', chips, lang } : { status: 'short' });
+    if (ctx.assist) applyAssist(out.result, ctx.assist);
+  } catch (e) {
+    Object.assign(mine, { status: 'error', message: e.message });
+  }
+}
+
+// Replaces the contour scorer's verdict with the model's. The similarity gauge still comes from
+// the contour fit, so it is kept inside the band that goes with the new verdict.
+function applyAssist(result, assist) {
+  const band = { match: [80, 100], uncertain: [45, 65], mismatch: [0, 40] }[assist.verdict];
+  if (!result.ranked.some((c) => c.id === assist.detectedId)) assist = { ...assist, detectedId: result.expectedId };
+  Object.assign(result, { verdict: assist.verdict, detectedId: assist.verdict === 'match' ? result.expectedId : assist.detectedId,
+    score: Math.min(band[1], Math.max(band[0], result.score)), source: 'model', flat: false });
+  // A wrong tone the pattern list cannot name (a neutral tone heard) is reported as undecided.
+  if (result.verdict === 'mismatch' && result.detectedId === result.expectedId) result.verdict = 'uncertain';
+}
+
+function paintSounds() {
+  const el = document.getElementById('sounds'), s = state.sounds;
+  if (!el) return;
+  el.dataset.status = s?.status || '';
+  if (!s) { el.innerHTML = ''; return; }
+  if (s.status === 'loading') { el.innerHTML = '<p class="hint">Đang chấm từng âm…</p>'; return; }
+  if (s.status === 'error') { el.innerHTML = `<p class="hint">Chưa chấm được từng âm (${esc(s.message)}).</p>`; return; }
+  if (s.status === 'short') { el.innerHTML = '<p class="hint">Chưa chấm được từng âm cho bản thu này: bản thu quá ngắn hoặc có âm model không biết.</p>'; return; }
+  const bad = s.chips.filter((c) => c.verdict !== 'ok'), long = s.chips.length > MAX_CHIPS;
+  const shown = long ? bad : s.chips;
+  el.innerHTML = `
+    <h3>Từng âm${long ? `: ${s.chips.length - bad.length}/${s.chips.length} đúng` : ''}</h3>
+    <div class="snds" lang="${htmlLang(s.lang)}">${shown.map((c) => `
+      <span class="snd snd-${c.verdict}" data-verdict="${c.verdict}"><b>${esc(c.shown)}</b><small lang="vi">${esc(c.note)}</small></span>`).join('')}</div>
+    <p class="hint">${bad.length ? `Đọc lại và chú ý các ô được đánh dấu. ${SOUNDS[s.lang].hint}` : 'Model nghe đủ và đúng mọi âm.'}</p>`;
+}
+
+// In a daily session: a correct take moves on by itself; a miss is queued once more at the end.
+function sessionStep(item, verdict) {
+  if (!state.session) return;
+  plan.results[item.id] ??= verdict;
+  if (verdict === 'match') {
+    const href = document.getElementById('next').getAttribute('href');
+    autoTimer = setTimeout(() => { location.hash = href; }, 1500);
+  } else if (plan.mode === 'today' && !plan.retried.has(item.id)) {
+    plan.retried.add(item.id);
+    plan.queue.push({ ...plan.queue[state.session.pos], retry: true });
+    const next = document.getElementById('next');
+    next.setAttribute('href', `#/${state.lang}/${plan.mode}/${state.session.pos + 1}`);
+    next.querySelector('span').textContent = 'Mục sau';
+  }
+}
+
+const levelTitle = (id) => LEVELS.find((l) => l.id === id).title;
+const modeTitle = () => (plan.level ? `Kiểm tra lên cấp ${levelTitle(plan.level.id)}` : plan.mode === 'check' ? 'Kiểm tra nhanh' : 'Buổi hôm nay');
+
+function renderTestDone() {
+  const lang = state.lang, level = plan.level, title = levelTitle(level.id);
+  const { right, total, passed } = levelResult(plan.results, plan.queue.length);
+  const answered = Object.keys(plan.results).length;
+  if (answered) markDayDone();
+  if (passed) saveLevelPass(lang, level.id, right, total);
+  const need = Math.ceil(total * LEVEL_PASS);
+  const weak = weakestSkill(plan.skills, 2);
+  const up = LESSONS[lang].levels[LESSONS[lang].levels.indexOf(level) + 1];
+  const body = !answered
+    ? '<h1>Chưa có kết quả</h1><p>Bạn chưa thu âm mục nào đủ rõ để chấm. Làm lại bài kiểm tra ở chỗ yên tĩnh hơn.</p>'
+    : `<h1>${passed ? `Đạt cấp ${esc(title)}` : 'Chưa đạt'}</h1>
+       <div class="memory-bar big" role="img" aria-label="${right} đúng trên ${total}"><span class="${passed ? 'm-solid' : 'm-learning'}" style="width:${(100 * right) / total}%"></span></div>
+       <p>Đúng ngay lần đầu ${right} trên ${total} mục. Mức đạt là ${need} trên ${total}.</p>
+       <p>${passed
+          ? (up ? `Bạn có thể chuyển sang cấp ${esc(levelTitle(up.id))}. Các mục của cấp này vẫn được nhắc ôn theo lịch.` : 'Đây là cấp cao nhất. Bước tiếp theo là Shadowing với giọng người bạn muốn học.')
+          : `${weak ? `Yếu nhất trong bài này: ${esc(plan.skills[weak].label)}. ` : ''}Luyện thêm các bài của cấp này rồi thi lại vào hôm khác; mỗi ngày đề sẽ chọn các mục khác nhau.`}</p>
+       ${skillBars(plan.skills, passed ? null : weak)}`;
+  plan = null;
+  $app.innerHTML = `
+    <div class="practice">
+      <header class="bar"><a class="bar-back" href="#/${lang}" aria-label="Về trang chính">${ICON.prev}</a><span class="bar-title">Kiểm tra lên cấp ${esc(title)}</span><span></span></header>
+      <main class="lesson" id="done" data-passed="${passed}">${body}
+        <a class="start" href="#/${lang}">Về trang chính</a>
+      </main>
+    </div>`;
+}
+
+function skillBars(skills, weak) {
+  const rows = Object.entries(skills).sort(([, a], [, b]) => a.right / a.total - b.right / b.total);
+  return `<ul class="skills">${rows.map(([key, s]) => `
+    <li class="${key === weak ? 'weak' : ''}"><span class="skill-name">${esc(s.label)}</span>
+      <span class="memory-bar"><span class="${s.right / s.total < 0.8 ? 'm-learning' : 'm-solid'}" style="width:${Math.max(4, (100 * s.right) / s.total)}%"></span></span>
+      <span class="skill-num">${s.right}/${s.total}</span></li>`).join('')}</ul>`;
+}
+
+function renderCheckDone() {
+  const lang = state.lang, tried = Object.keys(plan.skills).length;
+  if (Object.keys(plan.results).length) markDayDone();
+  const weak = weakestSkill(plan.skills, 2);
+  const body = !tried
+    ? '<h1>Chưa có kết quả</h1><p>Bạn chưa thu âm mục nào đủ rõ để chấm. Làm lại bài kiểm tra ở chỗ yên tĩnh hơn.</p>'
+    : `<h1>Kết quả kiểm tra</h1>
+       <p>${weak ? `Yếu nhất hiện giờ: ${esc(plan.skills[weak].label)}. Buổi hôm nay sẽ đưa các từ thuộc kiểu này lên trước.` : 'Chưa thấy kiểu nào yếu hẳn. Buổi hôm nay đi tiếp theo thứ tự giáo trình.'}</p>
+       ${skillBars(plan.skills, weak)}
+       <p class="lesson-kind">Mỗi kiểu chỉ có vài lượt đọc nên đây là ước lượng ban đầu. Hồ sơ này tự cập nhật theo mọi lần bạn luyện.</p>`;
+  plan = null;
+  $app.innerHTML = `
+    <div class="practice">
+      <header class="bar"><a class="bar-back" href="#/${lang}" aria-label="Về trang chính">${ICON.prev}</a><span class="bar-title">Kiểm tra nhanh</span><span></span></header>
+      <main class="lesson" id="done">${body}
+        <a class="start" href="#/${lang}/today/0">Luyện buổi hôm nay</a>
+        <a class="start alt" href="#/${lang}">Về trang chính</a>
+      </main>
+    </div>`;
+}
+
+function renderDone() {
+  if (plan.level) return renderTestDone();
+  if (plan.mode === 'check') return renderCheckDone();
+  const lang = state.lang;
+  const first = Object.values(plan.results);
+  const right = first.filter((v) => v === 'match').length;
+  if (first.length) markDayDone();
+  const streak = getStreak();
+  const again = plan.queue.filter((e) => e.retry).map((e) => LESSONS[lang].groups.find((g) => g.id === e.unitId).items[e.idx]);
+  const body = !first.length
+    ? '<h1>Hôm nay chưa có gì để luyện</h1><p>Bạn đã đi hết các mục và chưa có mục nào đến hạn ôn. Quay lại vào ngày mai, hoặc luyện Shadowing.</p>'
+    : `<h1>Xong buổi hôm nay</h1>
+       <div class="memory-bar big" role="img" aria-label="${right} đúng trên ${first.length}"><span class="m-solid" style="width:${(100 * right) / first.length}%"></span></div>
+       <p>Đúng ngay lần đầu ${right} trên ${first.length} mục. ${streak.streak > 1 ? `Bạn đã luyện ${streak.streak} ngày liên tiếp.` : 'Ngày mai quay lại là bắt đầu thành chuỗi.'}</p>
+       ${again.length ? `<p>App sẽ nhắc lại các mục này vào ngày mai: <span lang="${htmlLang(lang)}">${again.map((it) => esc(shortLabel(lang, it))).join(', ')}</span>.</p>` : '<p>Không có mục nào phải làm lại.</p>'}`;
+  plan = null; // the next session is planned from the updated history
+  $app.innerHTML = `
+    <div class="practice">
+      <header class="bar"><a class="bar-back" href="#/${lang}" aria-label="Về trang chính">${ICON.prev}</a><span class="bar-title">Buổi hôm nay</span><span></span></header>
+      <main class="lesson" id="done">${body}
+        <a class="start" href="#/${lang}">Về trang chính</a>
+        <a class="start alt" href="#/${lang}/today/0">Luyện thêm một buổi</a>
+      </main>
+    </div>`;
+}
+
+// ---------- install, lifecycle ----------
+
+let installEvent = null;
+function wireInstall() {
+  const btn = document.getElementById('install-btn');
+  if (!btn || !installEvent) return;
+  btn.hidden = false;
+  btn.onclick = async () => {
+    installEvent.prompt();
+    await installEvent.userChoice;
+    installEvent = null;
+    btn.hidden = true;
+  };
+}
+
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; wireInstall(); });
+window.addEventListener('hashchange', route);
+window.addEventListener('resize', paintChart);
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintChart);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  if (state.screen === 'shadow') { leaveShadow(); repaintShadow(); return; }
+  if (state.phase === 'recording') { recorder.release(); state.phase = 'idle'; paintResult(); }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && state.screen === 'practice' && !e.target.closest('button, a, summary')) { e.preventDefault(); toggleRecord(); }
+});
+if ('speechSynthesis' in window) {
+  // Voices load late on some browsers; refresh the "Đọc mẫu" button once they arrive.
+  speechSynthesis.addEventListener?.('voiceschanged', () => {
+    const btn = document.getElementById('tts');
+    if (btn && state.screen === 'practice') {
+      const ok = !!player.voiceFor(DRIVERS[state.lang].ttsLang);
+      btn.disabled = !ok;
+      btn.title = ok ? '' : 'Thiết bị này không có giọng đọc cho ngôn ngữ này';
+    }
+  });
+}
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js');
+
+route();
