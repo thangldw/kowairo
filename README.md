@@ -164,6 +164,15 @@ model's alignment) run the app's code on recorded words; `tools/prosody-bench-ma
   vowels, `tools/en-vowel-duration.py`), and an energy-based nPVI does not separate the languages
   (native FLEURS medians: English 46, Japanese 50, Mandarin 50, where English should be clearly
   higher). Neither is in the app. Timing against a reference is still covered by shadowing (DTW).
+- Japanese pitch accent on real speech (`tools/ja-accent-bench.mjs`, `tools/ja-accent-bench2.mjs`, 188
+  JSUT phrases with hand H/L labels per mora, DynamicSuperb/JapanesePitchAccentRecognition_JSUT-basic5000Phrase,
+  one female speaker). The contour scorer: 46% match, 42% of native phrases called a mismatch. The
+  model path (`src/scoring/ja-accent.js`): the phoneme model places each mora, the pitch tracker gives
+  its height, and a step model fitted on the labels ranks the candidate accents. Real speech drops
+  late (after an accented first mora the pitch holds and falls into the third), which the textbook
+  templates miss. Cross-validated: labelled pattern ranked first 70% (heiban 87%, atamadaka 79%,
+  nakadaka 47%); with the margin used, 8% of natives come out as a mismatch and 10% of wrong patterns
+  pass. Used when per-sound scoring is on, like Mandarin tones and English stress.
 - Mandarin minimal pairs on native speech (`tools/zh-pairs.py`): j/q/x against zh/ch/sh and z/c/s
   and an/ang are already caught at 93-99% by the per-sound thresholds; in/ing is the weak pair
   (69% and 40%) and the model does not separate it better with a pair rule. For en/eng comparing the

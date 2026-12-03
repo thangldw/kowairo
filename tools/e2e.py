@@ -334,6 +334,22 @@ with sync_playwright() as p:
             print(f"{'PASS' if ok else 'FAIL'} per-sound scoring {lang}: offer={offer!r} right {got['right']} verdict {got['right_verdict']} | other {got['other']} verdict {got['other_verdict']} {errs}")
             if not ok: failures.append(('sounds', lang, errs))
             b.close()
+        # Japanese accent from the model: a native あめを said high-low-low (JSUT phrase_116), asked
+        # as 雨が (accent 1, the pattern said) and as 飴が (accent 0, a different pattern).
+        b, page, errs = launch('ja-ame-hll')
+        page.goto(BASE + Q + '#/ja'); page.wait_for_selector('#sounds-toggle')
+        page.click('#sounds-toggle'); page.wait_for_selector('#sounds-card[data-on=true]', timeout=180000)
+        acc = {}
+        for name, route in (('ame', 'b1/3'), ('candy', 'b1/4')):
+            page.goto(BASE + Q + '#/ja/' + route); page.wait_for_selector('#rec')
+            page.reload(); page.wait_for_selector('#rec')
+            page.click('#rec')
+            page.wait_for_selector('#sounds[data-status=done], #sounds[data-status=short], #sounds[data-status=error]', timeout=90000)
+            acc[name] = (page.get_attribute('#result', 'data-verdict'), 'model' in page.inner_text('#result'))
+        ok = acc['ame'] == ('match', True) and acc['candy'][0] != 'match' and acc['candy'][1] and not errs
+        print(f"{'PASS' if ok else 'FAIL'} Japanese accent from the model: 雨が {acc['ame']}, 飴が {acc['candy']} {errs}")
+        if not ok: failures.append(('ja-accent-model', errs))
+        b.close()
         msrv.shutdown()
 
     # Installability and offline behaviour.

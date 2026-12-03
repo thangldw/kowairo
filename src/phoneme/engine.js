@@ -10,7 +10,7 @@ const HF = q.get('hf') || 'https://huggingface.co/';
 const CACHE = 'kowairo-phoneme-model';
 // Desktop app: models ship inside it and Cache Storage does not exist for its custom scheme.
 export const LOCAL = !/^https?:$/.test(globalThis.location?.protocol || 'https:');
-const PAD_SEC = 0.2; // the Japanese model hears nothing on a clip cut tight to the sound
+export const PAD_SEC = 0.2; // the Japanese model hears nothing on a clip cut tight to the sound
 
 // `base` marks a model that is not published anywhere: it is read from a folder next to the app
 // (see README, "Mandarin model"). The others come from Hugging Face.

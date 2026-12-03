@@ -3,7 +3,7 @@ import { Recorder, looksLikeBluetooth } from './audio/recorder.js';
 import { kindOf, LANGS, LESSONS, LEVELS } from './data/index.js';
 import { N_POINTS } from './dsp/contour.js';
 import { resample } from './dsp/resample.js';
-import { isDownloaded, loadEngine, LOCAL, MODELS, removeModel, supports } from './phoneme/engine.js';
+import { isDownloaded, loadEngine, LOCAL, MODELS, PAD_SEC, removeModel, supports } from './phoneme/engine.js';
 import { trackPitch } from './dsp/pitch.js';
 import { scoreEnglish, scoreStress, spokenPhones } from './phoneme/english.js';
 import { scoreJapanese, spokenKana } from './phoneme/japanese.js';
@@ -13,9 +13,11 @@ import { leaveFree, renderFree } from './ui/free-screen.js';
 import { mouthSvg } from './ui/mouth.js';
 import { analyze } from './scoring/analyze.js';
 import { DRIVERS } from './scoring/langs.js';
+import { splitMorae } from './lang/kana.js';
 import { pitchItem } from './scoring/listen-pitch.js';
 import { alignForDisplay, unitDeviations } from './scoring/score.js';
 import { buildTemplate } from './scoring/template.js';
+import { assessAccent } from './scoring/ja-accent.js';
 import { addDays, buildCheck, buildLevelTest, buildQueue, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
 import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup } from './store.js';
 import { drawChart } from './ui/chart.js';
@@ -765,8 +767,7 @@ function reliabilityNote(r) {
   if (r.kind) return '';
   if (r.source === 'model') return '<p class="reliability">Chấm bằng model nhận dạng âm.</p>';
   const lang = state.lang;
-  if (lang === 'ja') return '<p class="reliability">Phần chấm kiểu cao độ này chưa được kiểm chứng trên giọng người thật. Hãy coi kết quả là gợi ý và so thêm bằng tai với giọng mẫu.</p>';
-  if (supports(lang)) return `<p class="reliability">Kết quả này chỉ dựa trên đường cao độ và hay sai với giọng thật. Bật "Chấm từng âm" ở trang chính để app chấm ${lang === 'zh' ? 'thanh điệu' : 'trọng âm'} bằng model, chính xác hơn nhiều.</p>`;
+  if (supports(lang)) return `<p class="reliability">Kết quả này chỉ dựa trên đường cao độ và hay sai với giọng thật. Bật "Chấm từng âm" ở trang chính để app chấm ${lang === 'zh' ? 'thanh điệu' : lang === 'ja' ? 'kiểu cao độ' : 'trọng âm'} bằng model, chính xác hơn nhiều.</p>`;
   return '';
 }
 
@@ -911,8 +912,12 @@ const MORA_NOTE = { short: 'thiếu nhịp', long: 'kéo dài quá', unclear: 'k
 const SOUNDS = {
   ja: {
     target: spokenKana,
-    score: (o, vocab, kana) => {
+    score: (o, vocab, kana, ctx) => {
       const r = scoreJapanese(o.logp, o.frames, o.vocabSize, vocab, kana);
+      if (r && ctx.prosody && r.morae.length === splitMorae(kana).length) {
+        const a = assessAccent(ctx.samples, r.morae.map((m) => m.onset - PAD_SEC), DRIVERS.ja.candidateIds(ctx.item), DRIVERS.ja.expectedId(ctx.item));
+        if (a) ctx.assist = a;
+      }
       return r && r.morae.map((m) => ({ shown: m.kana, verdict: m.verdict, note: m.verdict === 'ok' ? '' : m.verdict === 'wrong' ? `nghe giống ${m.heard}` : MORA_NOTE[m.verdict] }));
     },
     hint: 'Ô vàng ở trường âm, っ hay ん nghĩa là nhịp đó chưa đủ dài.',

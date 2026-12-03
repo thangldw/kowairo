@@ -109,3 +109,15 @@ test('per-unit deviation is small for a correct take and has one value per unit'
   assert.equal(dev.length, n);
   assert.ok(dev.every((v) => Math.abs(v) < 2), `deviations ${dev.map((v) => v.toFixed(2))}`);
 });
+
+test('Japanese accent from mora pitches: late drop after an accented first mora still reads as atamadaka', async () => {
+  const { boundaryTypes, rankAccentsByModel, STEP_MODEL } = await import('../src/scoring/ja-accent.js');
+  assert.deepEqual(boundaryTypes(4, 1), ['HL0', 'LL1', 'LL']);
+  assert.deepEqual(boundaryTypes(4, 0), ['LH0', 'HH', 'HH']);
+  assert.deepEqual(boundaryTypes(5, 3), ['LH0', 'HH', 'HL', 'LL1']);
+  const ids = ['0', '1', '2', '3'];
+  assert.equal(rankAccentsByModel([5, 5, 1, -2], ids, STEP_MODEL)[0].id, '1');
+  assert.equal(rankAccentsByModel([0, 3, 3.3, 3.5], ids, STEP_MODEL)[0].id, '0');
+  assert.equal(rankAccentsByModel([0, 3, 0, -3], ids, STEP_MODEL)[0].id, '2');
+  assert.equal(rankAccentsByModel([null, null, 2, null], ids, STEP_MODEL), null);
+});
