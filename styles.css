@@ -1049,3 +1049,17 @@ button, a, summary, label { touch-action: manipulation; }
 .free-transcript { margin: 1rem 0; }
 .free-transcript h3 { margin: 0 0 0.3rem; font-size: 1rem; }
 .free-transcript p[lang] { font-size: 1.1rem; line-height: 1.6; margin: 0 0 0.3rem; }
+
+.weak-sounds { margin: 1.5rem 0; }
+.weak-sounds h2 { font-size: 1.15rem; margin: 0 0 0.5rem; }
+.weak-sounds ul { list-style: none; margin: 0; padding: 0; }
+.weak-sounds li { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "label go" "rate go"; gap: 0 0.75rem; align-items: center; padding: 0.55rem 0; border-top: 1px solid var(--line); }
+.ws-label { grid-area: label; font-weight: 600; }
+.ws-rate { grid-area: rate; color: var(--muted); font-size: 0.88rem; }
+.weak-sounds .start { grid-area: go; }
+
+.weeks { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.35rem; height: 5.5rem; align-items: end; margin-top: 1rem; }
+.week { display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; height: 100%; text-align: center; }
+.week-bar { display: flex; flex-direction: column; justify-content: flex-end; background: color-mix(in srgb, var(--model) 22%, var(--bg)); border-radius: 0.25rem 0.25rem 0 0; overflow: hidden; }
+.week-ok { background: var(--model); }
+.week small { font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 1em; }

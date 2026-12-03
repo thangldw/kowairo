@@ -19,9 +19,10 @@ import { pitchItem } from './scoring/listen-pitch.js';
 import { alignForDisplay, unitDeviations } from './scoring/score.js';
 import { buildTemplate } from './scoring/template.js';
 import { assessAccent } from './scoring/ja-accent.js';
+import { soundKeysOf, soundLabel, soundResults, weakSounds } from './scoring/sound-profile.js';
 import { nPVI, vowelOnsets } from './scoring/rhythm.js';
-import { addDays, buildCheck, buildLevelTest, buildQueue, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
-import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup } from './store.js';
+import { addDays, buildCheck, buildLevelTest, buildQueue, buildSoundDrill, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
+import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily } from './store.js';
 import { drawChart } from './ui/chart.js';
 import { ICON, QUALITY_TEXT, micErrorText } from './ui/common.js';
 import { compactHtml, esc, headText, shortLabel, ttsText, wordHtml } from './ui/notation.js';
@@ -63,15 +64,22 @@ function parseHash() {
   if (!chosen) { state.screen = 'welcome'; state.group = null; return; }
   state.lang = chosen;
   const testLevel = groupId?.startsWith('test-') ? LESSONS[state.lang].levels.find((l) => `test-${l.id}` === groupId) : null;
-  if (groupId === 'today' || groupId === 'check' || testLevel) {
+  const soundKey = groupId?.startsWith('snd~') ? decodeURIComponent(groupId.slice(4)) : null;
+  if (groupId === 'today' || groupId === 'check' || testLevel || soundKey) {
     if (!plan || plan.mode !== groupId || plan.lang !== state.lang || plan.day !== today()) {
       const d = DRIVERS[state.lang], lesson = LESSONS[state.lang];
       const keysOf = (item) => d.skillResults(item, d.expectedId(item), d.expectedId(item)).map((r) => r.key);
       const weak = weakestSkill(getSkills(state.lang));
+      // Items that train a weak sound are pulled forward too, when per-sound scoring has found some.
+      const lang = state.lang, weakKeys = getSoundScoring(lang) ? weakSounds(getSoundTally(lang)).map((w) => w.key) : [];
+      const prefer = weak || weakKeys.length
+        ? (item) => (weak && !item.kind && keysOf(item).includes(weak)) || (weakKeys.length > 0 && soundKeysOf(lang, item).some((k) => weakKeys.includes(k)))
+        : null;
       const queue = testLevel ? buildLevelTest(testLevel, today())
         : groupId === 'check' ? buildCheck(lesson, keysOf)
-        : buildQueue(lesson, getProgress(state.lang), today(), undefined, weak ? (item) => !item.kind && keysOf(item).includes(weak) : null);
-      plan = { mode: groupId, lang: state.lang, day: today(), queue, results: {}, retried: new Set(), skills: {}, weak, level: testLevel };
+        : soundKey ? buildSoundDrill(lesson, (item) => soundKeysOf(lang, item).includes(soundKey), today() + soundKey)
+        : buildQueue(lesson, getProgress(lang), today(), undefined, prefer);
+      plan = { mode: groupId, lang, day: today(), queue, results: {}, retried: new Set(), skills: {}, weak, level: testLevel, sound: soundKey };
     }
     if (idx === 'done' || !plan.queue.length) { state.screen = 'done'; state.group = null; return; }
     const pos = Math.min(plan.queue.length - 1, Math.max(0, Number(idx) || 0));
@@ -138,6 +146,18 @@ function memoryStats(lang) {
   return stats;
 }
 
+// Last 8 weeks: how many takes, and the share app judged right. Shown once there are two weeks.
+function weeksHtml(lang) {
+  const weeks = weeklyTotals(getDaily(lang), today());
+  if (weeks.filter((w) => w.takes).length < 2) return '';
+  const top = Math.max(...weeks.map((w) => w.takes));
+  return `<div class="weeks" role="img" aria-label="Tỉ lệ đúng theo tuần, 8 tuần gần đây">${weeks.map((w) => `
+    <span class="week" title="Tuần từ ${w.start}: ${w.takes} lượt, đúng ${w.takes ? Math.round((100 * w.right) / w.takes) : 0}%">
+      <span class="week-bar" style="height:${w.takes ? Math.max(8, (100 * w.takes) / top) : 0}%"><span class="week-ok" style="height:${w.takes ? (100 * w.right) / w.takes : 0}%"></span></span>
+      <small>${w.takes ? `${Math.round((100 * w.right) / w.takes)}%` : ''}</small></span>`).join('')}</div>
+    <p class="days-note">Theo tuần: cột cao là số lượt luyện, phần tô đậm là phần app chấm đúng.</p>`;
+}
+
 function statsHtml(lang) {
   const st = memoryStats(lang), log = getLog(), day = today();
   const days = Array.from({ length: 14 }, (_, i) => addDays(day, i - 13));
@@ -155,6 +175,7 @@ function statsHtml(lang) {
         ${days.map((d) => `<span class="day${log[d] ? ' on' : ''}${d === day ? ' now' : ''}"></span>`).join('')}
       </div>
       <p class="days-note">${active ? `Luyện ${active} trong 14 ngày gần đây.` : 'Mỗi ngày luyện sẽ tô một ô ở đây.'}</p>
+      ${weeksHtml(lang)}
     </section>`;
 }
 
@@ -177,7 +198,7 @@ function soundsCardHtml(lang) {
       <div class="profile-head"><h2>Chấm từng âm</h2>
         <button type="button" class="start alt small" id="sounds-toggle">${on ? 'Tắt' : (LOCAL ? 'Bật' : `Bật (tải ${mb} MB)`)}</button></div>
       <p id="sounds-status">${on
-        ? `Đang bật. Sau mỗi lần thu, app chỉ ra ${lang === 'ja' ? 'âm nào nghe thành âm khác và nhịp nào bị thiếu hoặc kéo dài' : lang === 'zh' ? 'âm đầu, vần và thanh nào nghe thành cái khác' : 'âm nào nghe thành âm khác'}. Kết quả này chưa tính vào điểm.`
+        ? `Đang bật. Sau mỗi lần thu, app chỉ ra ${lang === 'ja' ? 'âm nào nghe thành âm khác và nhịp nào bị thiếu hoặc kéo dài' : lang === 'zh' ? 'âm đầu, vần và thanh nào nghe thành cái khác' : 'âm nào nghe thành âm khác'}. Các âm bạn hay sai được ghi lại và ưu tiên trong buổi luyện hằng ngày.`
         : LOCAL
           ? `Model nhận dạng âm đã có sẵn trong app (${mb} MB), chạy ngay trên máy; bản thu không rời khỏi máy. Lần bật đầu mất vài giây để nạp.`
           : MODELS[lang].base
@@ -250,6 +271,18 @@ function wireBackup() {
   });
 }
 
+// The sounds per-sound scoring most often finds wrong, each with a drill on the items that contain it.
+function weakSoundsHtml(lang) {
+  if (!supports(lang) || !getSoundScoring(lang)) return '';
+  const weak = weakSounds(getSoundTally(lang));
+  if (!weak.length) return '<section class="weak-sounds"><h2>Âm bạn hay sai</h2><p class="hint">Sau vài buổi có chấm từng âm, app sẽ liệt kê ở đây những âm bạn hay đọc sai và lồng chúng vào buổi luyện hằng ngày.</p></section>';
+  return `<section class="weak-sounds"><h2>Âm bạn hay sai</h2>
+    <ul>${weak.map((w) => `<li><span class="ws-label" lang="${htmlLang(lang)}">${esc(soundLabel(lang, w.key))}</span>
+      <span class="ws-rate">sai ${w.wrong}/${w.n} lần gần đây</span>
+      <a class="start alt small" href="#/${lang}/snd~${encodeURIComponent(w.key)}/0">Luyện</a></li>`).join('')}</ul>
+    <p class="hint">Buổi luyện hằng ngày cũng ưu tiên các từ chứa những âm này.</p></section>`;
+}
+
 function renderHome() {
   const lesson = LESSONS[state.lang];
   const progress = getProgress(state.lang);
@@ -296,6 +329,7 @@ function renderHome() {
       ${statsHtml(state.lang)}
       ${profileHtml(state.lang)}
       ${soundsCardHtml(state.lang)}
+      ${weakSoundsHtml(state.lang)}
       </div>
       <div class="home-main">
       ${levels}
@@ -936,6 +970,7 @@ const SOUNDS = {
         // No usable pitch on enough morae: undecided, rather than falling back to the contour templates.
         ctx.assist = a || { verdict: 'uncertain', detectedId: DRIVERS.ja.expectedId(ctx.item) };
       }
+      if (ctx) ctx.results = soundResults('ja', r);
       return r && r.morae.map((m) => ({ shown: m.kana, verdict: m.verdict, note: m.verdict === 'ok' ? '' : m.verdict === 'wrong' ? `nghe giống ${m.heard}` : MORA_NOTE[m.verdict] }));
     },
     hint: 'Ô vàng ở trường âm, っ hay ん nghĩa là nhịp đó chưa đủ dài.',
@@ -951,6 +986,7 @@ const SOUNDS = {
         ctx.assist = { verdict: t.includes('wrong') ? 'mismatch' : other || t.includes('unclear') ? 'uncertain' : 'match',
           detectedId: r.syllables.map((x, k) => (ctx.item.tones[k] === 0 ? 0 : x.tone === 'wrong' ? x.heardTone : ctx.item.tones[k])).join('') };
       }
+      if (ctx) ctx.results = soundResults('zh', r);
       return r && r.syllables.map((x) => ({ shown: x.shown, verdict: x.verdict, note: x.notes.join(', ') }));
     },
     hint: 'Mỗi ô là một âm tiết: app xét âm đầu, vần và thanh riêng.',
@@ -963,6 +999,7 @@ const SOUNDS = {
       const r = scoreEnglish(o.logp, o.frames, o.vocabSize, vocab, phones);
       // If most sounds were heard as something else, a different word was said: stress is undecided.
       if (ctx.assist && r && r.sounds.filter((x) => x.verdict === 'wrong').length * 2 >= r.sounds.length) ctx.assist.verdict = 'uncertain';
+      if (ctx) ctx.results = soundResults('en', r);
       return r && r.sounds.map((x) => ({ shown: x.shown, verdict: x.verdict, note: x.verdict === 'wrong' ? `nghe giống ${x.heard}` : x.verdict === 'unclear' ? 'không rõ' : '' }));
     },
     hint: 'Mỗi ô là một âm theo ký hiệu phiên âm.',
@@ -975,7 +1012,10 @@ const MAX_CHIPS = 16; // longer than this (a sentence): show only the sounds tha
 async function scoreSpoken(lang, x, reading) {
   const engine = await loadEngine(lang);
   const target = lang === 'zh' ? reading.map((n) => ({ shown: n, numbered: n })) : reading;
-  return SOUNDS[lang].score(await engine.run(x), engine.vocab, target, { prosody: false }) || null;
+  const ctx = { prosody: false };
+  const chips = SOUNDS[lang].score(await engine.run(x), engine.vocab, target, ctx) || null;
+  saveSoundResults(lang, ctx.results);
+  return chips;
 }
 
 async function scoreSounds(item, take, out) {
@@ -991,6 +1031,7 @@ async function scoreSounds(item, take, out) {
     const ctx = { item: judged === out.pitch ? pitchItem(lang, item) : item, samples, prosody: !!judged, assist: null };
     const chips = SOUNDS[lang].score(await engine.run(samples), engine.vocab, target, ctx);
     Object.assign(mine, chips ? { status: 'done', chips, lang } : { status: 'short' });
+    saveSoundResults(lang, ctx.results);
     if (ctx.assist && judged) applyAssist(judged, ctx.assist);
   } catch (e) {
     Object.assign(mine, { status: 'error', message: e.message });
@@ -1107,9 +1148,22 @@ function renderDone() {
   const lang = state.lang;
   const first = Object.values(plan.results);
   const right = first.filter((v) => v === 'match').length;
-  if (first.length) markDayDone();
+  if (first.length && !plan.sound) markDayDone();
   const streak = getStreak();
   const again = plan.queue.filter((e) => e.retry).map((e) => LESSONS[lang].groups.find((g) => g.id === e.unitId).items[e.idx]);
+  if (plan.sound) {
+    const label = soundLabel(lang, plan.sound), weakNow = weakSounds(getSoundTally(lang)).find((w) => w.key === plan.sound);
+    plan = null;
+    $app.innerHTML = `
+      <div class="practice">
+        <header class="bar"><a class="bar-back" href="#/${lang}" aria-label="Về trang chính">${ICON.prev}</a><span class="bar-title">Luyện ${esc(label)}</span><span></span></header>
+        <main class="lesson" id="done"><h1>Xong bài luyện ${esc(label)}</h1>
+          <p>Đúng ngay lần đầu ${right} trên ${first.length} mục.${weakNow ? ` Trong ${weakNow.n} lần gần nhất, model nghe ra âm này chưa đúng ${weakNow.wrong} lần.` : ' Âm này không còn nằm trong nhóm bạn hay sai.'}</p>
+          <a class="start" href="#/${lang}">Về trang chính</a>
+        </main>
+      </div>`;
+    return;
+  }
   const body = !first.length
     ? '<h1>Hôm nay chưa có gì để luyện</h1><p>Bạn đã đi hết các mục và chưa có mục nào đến hạn ôn. Quay lại vào ngày mai, hoặc luyện Shadowing.</p>'
     : `<h1>Xong buổi hôm nay</h1>

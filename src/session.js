@@ -113,3 +113,28 @@ export function nextStreak(days, today) {
   if (days?.last === today) return days;
   return { last: today, streak: days?.last === addDays(today, -1) ? days.streak + 1 : 1 };
 }
+
+// A drill on one sound: the items that contain it, spread over the course, starting at a different
+// point each day so repeat drills do not replay the same words first.
+export function buildSoundDrill(lesson, has, seed = '', size = SESSION_SIZE) {
+  const all = [];
+  for (const unit of lesson.groups) unit.items.forEach((item, idx) => { if (has(item)) all.push({ unitId: unit.id, idx, review: false }); });
+  if (all.length <= size) return all;
+  let h = 0;
+  for (const c of String(seed)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const step = all.length / size, start = h % all.length;
+  return Array.from({ length: size }, (_, k) => all[(start + Math.floor(k * step)) % all.length]);
+}
+
+// Weekly totals for the last `n` weeks (Monday to Sunday), oldest first:
+// [{ start: 'YYYY-MM-DD', takes, right }], from daily [takes, right] pairs.
+export function weeklyTotals(daily, today, n = 8) {
+  const d = new Date(`${today}T12:00:00`), back = (d.getDay() + 6) % 7; // days since Monday
+  const monday = addDays(today, -back);
+  return Array.from({ length: n }, (_, i) => {
+    const start = addDays(monday, -7 * (n - 1 - i));
+    let takes = 0, right = 0;
+    for (let k = 0; k < 7; k++) { const v = daily[addDays(start, k)]; if (v) { takes += v[0]; right += v[1]; } }
+    return { start, takes, right };
+  });
+}

@@ -4,6 +4,8 @@ import { nextSchedule, nextStreak } from './session.js';
 
 const KEY = 'kowairo.progress.v1';
 const OLD_KEY = 'intona.progress.v1'; // the app's working name before release; read once so early progress carries over
+import { addResults } from './scoring/sound-profile.js';
+
 export const today = () => new Date().toLocaleDateString('sv'); // YYYY-MM-DD in local time
 
 function read() {
@@ -32,6 +34,10 @@ export function saveAttempt(lang, itemId, verdict, score) {
   if (p.last !== today()) Object.assign(p, nextSchedule(p, verdict, today()), { last: today() });
   const log = (data.log ||= {});
   log[today()] = (log[today()] || 0) + 1;
+  // Per language and day: [takes, takes judged right], for the weekly progress view.
+  const daily = ((data.daily ||= {})[lang] ||= {});
+  const d = (daily[today()] ||= [0, 0]);
+  d[0]++; if (verdict === 'match') d[1]++;
   write(data);
 }
 
@@ -72,6 +78,10 @@ export function saveLang(lang) {
 }
 
 // Attempts per day, keyed by YYYY-MM-DD, across all languages.
+export function getDaily(lang) {
+  return read().daily?.[lang] || {};
+}
+
 export function getLog() {
   return read().log || {};
 }
@@ -89,6 +99,18 @@ export function saveSkills(lang, results) {
     s.total++;
     if (r.ok) s.right++;
   }
+  write(data);
+}
+
+// Per-sound outcomes over time: { key: { h: '1011…' } } (see scoring/sound-profile.js).
+export function getSoundTally(lang) {
+  return read().sounds?.[lang] || {};
+}
+
+export function saveSoundResults(lang, results) {
+  if (!results?.length) return;
+  const data = read();
+  (data.sounds ||= {})[lang] = addResults(data.sounds[lang] || {}, results);
   write(data);
 }
 

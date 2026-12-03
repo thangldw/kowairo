@@ -306,3 +306,36 @@ test('free speaking: delivery measures and the advice they lead to', async () =>
   assert.equal(voiceReport(new Float32Array(sr), sr), null);
   for (const lang of ['ja', 'zh', 'en']) assert.ok(PROMPTS[lang].length >= 5 && NORMS[lang].rate[0] < NORMS[lang].rate[1]);
 });
+
+test('sound profile: keys from scoring match keys of items, weak sounds rank by recent errors', async () => {
+  const sp = await import('../src/scoring/sound-profile.js');
+  const { LESSONS } = await import('../src/data/index.js');
+  const { buildSoundDrill } = await import('../src/session.js');
+  assert.deepEqual(sp.soundResults('ja', { morae: [{ kana: 'ト', kind: 'normal', verdict: 'ok' }, { kana: 'ー', kind: 'long', verdict: 'short' }] }), [{ key: 'と', ok: true }, { key: 'ー', ok: false }]);
+  assert.deepEqual(sp.soundResults('zh', { syllables: [{ parts: { initial: 'zh', final: 'ong', tone: 1 }, initial: 'wrong', final: 'ok', tone: 'ok' }, { parts: { initial: 'd', final: 'e', tone: 5 }, initial: 'ok', final: 'ok', tone: 'ok' }] }).map((r) => `${r.key}${r.ok ? '+' : '-'}`), ['i:zh-', 'f:ong+', 't:1+', 'i:d+', 'f:e+']);
+  assert.deepEqual(sp.soundResults('en', { sounds: [{ shown: 'θ', verdict: 'wrong' }] }), [{ key: 'θ', ok: false }]);
+  // Every language: some items contain each kind of key.
+  const all = (lang) => LESSONS[lang].groups.flatMap((g) => g.items).flatMap((it) => sp.soundKeysOf(lang, it));
+  const ja = all('ja'), zh = all('zh'), en = all('en');
+  assert.ok(ja.includes('っ') && ja.includes('ー') && ja.includes('ん') && ja.includes('つ'));
+  assert.ok(zh.includes('i:zh') && zh.includes('f:eng') && zh.includes('t:3'));
+  assert.ok(en.includes('θ') && en.includes('ɹ'));
+  let t = {};
+  t = sp.addResults(t, Array.from({ length: 8 }, (_, i) => ({ key: 'θ', ok: i % 2 === 0 })));
+  t = sp.addResults(t, Array.from({ length: 8 }, () => ({ key: 's', ok: true })));
+  t = sp.addResults(t, [{ key: 'ɹ', ok: false }]);
+  assert.deepEqual(sp.weakSounds(t).map((w) => w.key), ['θ']);              // ɹ: too few; s: never wrong
+  t = sp.addResults(t, Array.from({ length: 40 }, () => ({ key: 'θ', ok: true })));
+  assert.equal(t['θ'].h.length, sp.HISTORY);
+  assert.deepEqual(sp.weakSounds(t), []);                                  // recovered: old misses roll out
+  const drill = buildSoundDrill(LESSONS.zh, (it) => sp.soundKeysOf('zh', it).includes('t:3'), '2026-12-04');
+  assert.equal(drill.length, 10);
+  assert.equal(new Set(drill.map((d) => `${d.unitId}/${d.idx}`)).size, 10);
+});
+
+test('weekly totals run Monday to Sunday, oldest first', async () => {
+  const { weeklyTotals } = await import('../src/session.js');
+  const w = weeklyTotals({ '2026-12-01': [5, 3], '2026-11-30': [2, 2], '2026-11-29': [4, 1] }, '2026-12-04', 3);
+  assert.deepEqual(w.map((x) => x.start), ['2026-11-16', '2026-11-23', '2026-11-30']);
+  assert.deepEqual(w.map((x) => [x.takes, x.right]), [[0, 0], [4, 1], [7, 5]]);
+});

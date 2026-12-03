@@ -58,7 +58,7 @@ export function scoreMandarin(logp, frames, vocabSize, vocab, target) {
     if (tv.verdict === 'wrong') notes.push(`nghe ra thanh ${tv.heard === 5 ? 'nhẹ' : tv.heard}`); else if (tv.verdict === 'unclear') notes.push('thanh không rõ');
     const all = [ini, fin, tv.verdict];
     const toneHeard = Number(Object.keys(shares).sort((x, y) => shares[y] - shares[x])[0]);
-    return { shown: row.shown, initial: ini, final: fin, tone: tv.verdict, heardTone: tv.heard ?? null, toneHeard, verdict: all.includes('wrong') ? 'wrong' : all.includes('unclear') ? 'unclear' : 'ok', notes };
+    return { shown: row.shown, parts: { initial: row.s.initial || null, final: row.s.final, tone: row.s.tone }, initial: ini, final: fin, tone: tv.verdict, heardTone: tv.heard ?? null, toneHeard, verdict: all.includes('wrong') ? 'wrong' : all.includes('unclear') ? 'unclear' : 'ok', notes };
   });
   return { syllables, ok: syllables.every((x) => x.verdict === 'ok') };
 }

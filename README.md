@@ -18,7 +18,7 @@ shadowing references are held in memory only.
 
 ```sh
 npm start          # python3 -m http.server 8080, then open http://localhost:8080
-npm test           # 51 unit tests, Node >= 20
+npm test           # 54 unit tests, Node >= 20
 ```
 
 The microphone needs a secure context: `localhost` or HTTPS. All paths are relative, so the folder can be
@@ -197,6 +197,11 @@ model's alignment) run the app's code on recorded words; `tools/prosody-bench-ma
   the learner's own API key, kept on the device and out of the progress backup. Only the transcript
   is sent. Claude returns its reply, one correction of the learner's sentence, and for Japanese and
   Mandarin the reading of that sentence, which the phoneme model then scores sound by sound.
+- Personal path: every per-sound result is kept per sound (last 30 outcomes; `src/scoring/sound-profile.js`).
+  Sounds wrong in at least a quarter of recent tries (with at least six tries) are listed on the home
+  screen with a drill on the items that contain them, and the daily session pulls those items forward
+  along with the weakest pitch skill. Weekly totals (takes, share judged right) show from the second
+  week on.
 - Browser memory per model (Chrome, private memory): Japanese about 0.45 GB, English 1.1 GB,
   Mandarin 1.2 GB once loaded, with peaks about 0.1-0.25 GB higher while loading.
 
