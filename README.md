@@ -164,6 +164,12 @@ model's alignment) run the app's code on recorded words; `tools/prosody-bench-ma
   vowels, `tools/en-vowel-duration.py`), and an energy-based nPVI does not separate the languages
   (native FLEURS medians: English 46, Japanese 50, Mandarin 50, where English should be clearly
   higher). Neither is in the app. Timing against a reference is still covered by shadowing (DTW).
+- English rhythm that does work (`tools/rhythm-bench.py`): the nPVI of gaps between vowel onsets
+  where the phoneme model hears them (greedy decoding, no transcript) is 28.5-46.9 for native English
+  (10th-90th percentile) against medians of 27-28 for native Japanese and Mandarin; AUC 0.84. Below 28
+  catches 51% of the syllable-timed speech at 9% English false alarms. It is a row in English free
+  speaking when per-sound scoring is on (`src/scoring/rhythm.js`). Not yet measured on Vietnamese
+  learners, which is the case it is meant for.
 - Japanese pitch accent on real speech (`tools/ja-accent-bench.mjs`, `tools/ja-accent-bench2.mjs`, 188
   JSUT phrases with hand H/L labels per mora, DynamicSuperb/JapanesePitchAccentRecognition_JSUT-basic5000Phrase,
   one female speaker). The contour scorer: 46% match, 42% of native phrases called a mismatch. The

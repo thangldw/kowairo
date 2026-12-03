@@ -121,3 +121,22 @@ test('Japanese accent from mora pitches: late drop after an accented first mora 
   assert.equal(rankAccentsByModel([0, 3, 0, -3], ids, STEP_MODEL)[0].id, '2');
   assert.equal(rankAccentsByModel([null, null, 2, null], ids, STEP_MODEL), null);
 });
+
+test('English rhythm: vowel onsets from greedy decoding and their pairwise variability', async () => {
+  const { vowelOnsets, nPVI, EN_RHYTHM } = await import('../src/scoring/rhythm.js');
+  const { judgeRhythm } = await import('../src/ui/free-screen.js');
+  const vocab = ['<pad>', 't', 'ə', 'æ'];
+  // frames: t ə _ _ t æ ... ; vowels start at frames 1 and 5.
+  const seq = [1, 2, 0, 0, 1, 3, 3, 0];
+  const logp = new Float32Array(seq.length * 4).fill(-9);
+  seq.forEach((v, t) => { logp[t * 4 + v] = 0; });
+  assert.deepEqual(vowelOnsets(logp, seq.length, 4, vocab).map((x) => +x.toFixed(2)), [0.02, 0.1]);
+  const even = Array.from({ length: 12 }, (_, i) => i * 0.2);
+  assert.ok(nPVI(even) < 1e-9);
+  const uneven = [0]; for (let i = 0; i < 12; i++) uneven.push(uneven.at(-1) + (i % 2 ? 0.1 : 0.3));
+  assert.ok(nPVI(uneven) > 90);
+  assert.equal(nPVI([0, 0.2, 0.4]), null);
+  assert.equal(judgeRhythm(EN_RHYTHM.even - 5).state, 'fix');
+  assert.equal(judgeRhythm(40).state, 'ok');
+  assert.equal(judgeRhythm(null), null);
+});

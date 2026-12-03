@@ -2,7 +2,7 @@
 // Requests are answered from cache and refreshed in the background, so a new deploy shows up
 // on the second load. Bump VERSION when files are added or removed.
 
-const VERSION = 'kowairo-v10';
+const VERSION = 'kowairo-v11';
 const ASSETS = [
   './',
   'index.html',
@@ -50,6 +50,7 @@ const ASSETS = [
   'src/scoring/langs.js',
   'src/scoring/listen-pitch.js',
   'src/scoring/score.js',
+  'src/scoring/rhythm.js',
   'src/scoring/sentence.js',
   'src/scoring/shadow.js',
   'src/scoring/template.js',

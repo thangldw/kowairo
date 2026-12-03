@@ -3,6 +3,7 @@
 
 import { resample } from '../dsp/resample.js';
 import { voiceReport } from '../scoring/voice.js';
+import { EN_RHYTHM } from '../scoring/rhythm.js';
 import { ICON, micErrorText } from './common.js';
 import { esc } from './notation.js';
 
@@ -63,6 +64,14 @@ export function judge(r, lang) {
   return rows;
 }
 
+// English only, and only when the phoneme model is on: { key: 'rhythm', ... } or null.
+export function judgeRhythm(npvi) {
+  if (npvi === null || npvi === undefined) return null;
+  const [lo, hi] = EN_RHYTHM.native, even = npvi < EN_RHYTHM.even;
+  return { key: 'rhythm', label: 'Nhịp', value: `độ chênh giữa các âm tiết ${npvi.toFixed(0)}, người bản ngữ ${lo.toFixed(0)} đến ${hi.toFixed(0)}`, state: even ? 'fix' : 'ok',
+    advice: even ? 'Các âm tiết dài gần bằng nhau, nghe như đọc từng chữ. Kéo dài và nhấn âm tiết mang trọng âm, nói lướt và rút gọn âm tiết không nhấn (to, a, the, -tion).' : 'Có nhịp mạnh nhẹ như người bản ngữ.' };
+}
+
 let deps = null, $root = null;
 const s = { idx: 0, phase: 'idle', report: null, take: null, error: null };
 
@@ -107,6 +116,13 @@ async function finish() {
     else { s.report = { r, rows: judge(r, deps.lang) }; s.take = { x }; deps.onReport?.(r); }
   }
   if (document.getElementById('free')) paint();
+  if (s.report && deps.rhythm) {
+    const report = s.report;
+    report.pending = true; paint();
+    try { const row = judgeRhythm(await deps.rhythm(s.take.x)); if (row) report.rows.push(row); } catch { /* the other measures stand */ }
+    report.pending = false;
+    if (document.getElementById('free') && s.report === report) paint();
+  }
 }
 
 function paint() {
@@ -114,9 +130,10 @@ function paint() {
   const first = s.report?.rows.find((row) => row.state === 'fix');
   const report = !s.report ? '' : `
     <section class="free-report" id="free-report" data-fix="${first ? first.key : ''}">
-      <h2>${first ? `Sửa trước: ${esc(first.label.toLowerCase())}` : 'Cách nói ổn ở cả bốn mặt'}</h2>
+      <h2>${first ? `Sửa trước: ${esc(first.label.toLowerCase())}` : 'Cách nói ổn ở mọi mặt đã đo'}</h2>
       <ul class="free-rows">${s.report.rows.map((row) => `
         <li class="${row.state}"><span class="free-label">${esc(row.label)}</span><span class="free-value">${esc(row.value)}</span><span class="free-advice">${esc(row.advice)}</span></li>`).join('')}</ul>
+      ${s.report.pending ? '<p class="hint" id="rhythm-pending">Đang đo nhịp bằng model…</p>' : ''}
       <p class="lesson-kind">Khoảng so sánh lấy từ người bản ngữ đọc từng câu. Nói tự do thường chậm hơn và ngắt nhiều hơn đọc, nên hãy coi đây là hướng điều chỉnh, không phải điểm số. App không kiểm tra nội dung hay ngữ pháp của câu trả lời.</p>
       <button type="button" class="start alt" id="free-replay">Nghe lại bản thu</button>
     </section>`;

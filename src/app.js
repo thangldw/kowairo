@@ -18,6 +18,7 @@ import { pitchItem } from './scoring/listen-pitch.js';
 import { alignForDisplay, unitDeviations } from './scoring/score.js';
 import { buildTemplate } from './scoring/template.js';
 import { assessAccent } from './scoring/ja-accent.js';
+import { nPVI, vowelOnsets } from './scoring/rhythm.js';
 import { addDays, buildCheck, buildLevelTest, buildQueue, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
 import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup } from './store.js';
 import { drawChart } from './ui/chart.js';
@@ -93,7 +94,11 @@ function route() {
   parseHash();
   Object.assign(state, { phase: 'idle', outcome: null, take: null, error: null, rated: null, ear: null, sounds: null });
   if (state.screen === 'shadow') renderShadow($app, { recorder, player, backHref: `#/${state.lang}` });
-  else if (state.screen === 'free') renderFree($app, { recorder, player, lang: state.lang, ttsLang: DRIVERS[state.lang].ttsLang, backHref: `#/${state.lang}` });
+  else if (state.screen === 'free') renderFree($app, { recorder, player, lang: state.lang, ttsLang: DRIVERS[state.lang].ttsLang, backHref: `#/${state.lang}`,
+    rhythm: state.lang === 'en' && supports('en') && getSoundScoring('en') ? async (x) => {
+      const engine = await loadEngine('en'), o = await engine.run(x);
+      return nPVI(vowelOnsets(o.logp, o.frames, o.vocabSize, engine.vocab));
+    } : null });
   else if (state.screen === 'practice') renderPractice();
   else if (state.screen === 'done') renderDone();
   else if (state.screen === 'welcome') renderWelcome();

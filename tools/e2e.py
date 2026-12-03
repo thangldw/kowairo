@@ -350,6 +350,19 @@ with sync_playwright() as p:
         print(f"{'PASS' if ok else 'FAIL'} Japanese accent from the model: 雨が {acc['ame']}, 飴が {acc['candy']} {errs}")
         if not ok: failures.append(('ja-accent-model', errs))
         b.close()
+        # English free speaking with the model on: a rhythm row measured from the vowels it hears.
+        b, page, errs = launch('free-en')
+        page.goto(BASE + Q + '#/en'); page.wait_for_selector('#sounds-toggle')
+        page.click('#sounds-toggle'); page.wait_for_selector('#sounds-card[data-on=true]', timeout=180000)
+        page.goto(BASE + Q + '#/free'); page.wait_for_selector('#free #rec'); page.reload(); page.wait_for_selector('#free #rec')
+        page.click('#rec'); page.wait_for_selector('#free-report', timeout=40000)
+        page.wait_for_selector('#rhythm-pending', state='detached', timeout=180000)
+        rhythm = [e.inner_text().replace('\n', ' | ') for e in page.locator('.free-rows li').all() if e.inner_text().startswith('Nhịp')]
+        page.screenshot(path=f'{SHOTS}/free-rhythm.png', full_page=True)
+        ok = len(rhythm) == 1 and not errs
+        print(f"{'PASS' if ok else 'FAIL'} English free speaking rhythm: {rhythm} {errs}")
+        if not ok: failures.append(('free-rhythm', errs))
+        b.close()
         msrv.shutdown()
 
     # Installability and offline behaviour.
