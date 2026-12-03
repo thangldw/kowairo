@@ -1009,3 +1009,7 @@ button, a, summary, label { touch-action: manipulation; }
   .home-side .profile-head h2 { font-size: 1.3rem; }
   .home-side .start.small { white-space: nowrap; }
 }
+
+.backup-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.backup-import { cursor: pointer; }
+#backup-status { color: var(--muted); font-size: 0.9rem; }

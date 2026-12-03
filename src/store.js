@@ -113,3 +113,26 @@ export function saveSoundScoring(lang, on) {
   (data.sounds ||= {})[lang] = on;
   write(data);
 }
+
+// Backup: every key this app owns, as one JSON file. Importing replaces what is on the device.
+const BACKUP_PREFIX = 'kowairo.';
+export function exportBackup(storage = localStorage) {
+  const keys = {};
+  for (let i = 0; i < storage.length; i++) {
+    const k = storage.key(i);
+    if (k.startsWith(BACKUP_PREFIX)) keys[k] = storage.getItem(k);
+  }
+  return JSON.stringify({ app: 'kowairo', format: 1, exported: new Date().toISOString(), keys }, null, 1);
+}
+
+export function importBackup(text, storage = localStorage) {
+  let data;
+  try { data = JSON.parse(text); } catch { throw new Error('Không đọc được file: không phải JSON.'); }
+  if (data?.app !== 'kowairo' || data.format !== 1 || typeof data.keys !== 'object' || data.keys === null) throw new Error('Đây không phải file sao lưu của Kowairo.');
+  const entries = Object.entries(data.keys);
+  if (!entries.every(([k, v]) => k.startsWith(BACKUP_PREFIX) && typeof v === 'string')) throw new Error('File sao lưu có khoá không hợp lệ.');
+  for (const [, v] of entries) { try { JSON.parse(v); } catch { throw new Error('File sao lưu bị hỏng.'); } }
+  for (let i = storage.length - 1; i >= 0; i--) { const k = storage.key(i); if (k.startsWith(BACKUP_PREFIX)) storage.removeItem(k); }
+  for (const [k, v] of entries) storage.setItem(k, v);
+  return entries.length;
+}

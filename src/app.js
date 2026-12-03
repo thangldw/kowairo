@@ -17,7 +17,7 @@ import { pitchItem } from './scoring/listen-pitch.js';
 import { alignForDisplay, unitDeviations } from './scoring/score.js';
 import { buildTemplate } from './scoring/template.js';
 import { addDays, buildCheck, buildLevelTest, buildQueue, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
-import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today } from './store.js';
+import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup } from './store.js';
 import { drawChart } from './ui/chart.js';
 import { ICON, QUALITY_TEXT, micErrorText } from './ui/common.js';
 import { compactHtml, esc, headText, shortLabel, ttsText, wordHtml } from './ui/notation.js';
@@ -216,6 +216,29 @@ function unitRow(lang, unit, progress) {
     </a>`;
 }
 
+function wireBackup() {
+  const status = document.getElementById('backup-status');
+  document.getElementById('backup-export').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([exportBackup()], { type: 'application/json' }));
+    a.download = `kowairo-backup-${today()}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    status.textContent = 'Đã xuất file.';
+  });
+  document.getElementById('backup-import').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const n = importBackup(await file.text());
+      renderHome();
+      document.querySelector('.backup').open = true;
+      document.getElementById('backup-status').textContent = `Đã nhập tiến độ (${n} mục).`;
+    } catch (err) { status.textContent = err.message; }
+    e.target.value = '';
+  });
+}
+
 function renderHome() {
   const lesson = LESSONS[state.lang];
   const progress = getProgress(state.lang);
@@ -292,11 +315,19 @@ function renderHome() {
         <p>Dùng micro của máy, giữ cách miệng một gang tay, ở chỗ yên tĩnh. Tai nghe Bluetooth nén âm thanh rất mạnh khi bật micro, nên tháo ra khi luyện.</p>
         <p>Âm thanh được phân tích ngay trên máy và không gửi đi đâu. App chạy được khi không có mạng.</p>
       </details>
+      <details class="note backup">
+        <summary>Sao lưu tiến độ</summary>
+        <p>Tiến độ chỉ nằm trên máy này và mất nếu bạn gỡ app. Xuất ra file để giữ, nhập lại khi cài mới hoặc chuyển máy. Nhập file sẽ thay toàn bộ tiến độ hiện có.</p>
+        <p class="backup-row"><button type="button" class="start alt small" id="backup-export">Xuất file</button>
+          <label class="start alt small backup-import">Nhập file<input type="file" id="backup-import" accept="application/json,.json" hidden></label>
+          <span id="backup-status" role="status"></span></p>
+      </details>
       <p class="install"><button type="button" id="install-btn" hidden>Cài Kowairo vào máy</button>${IOS_BROWSER ? '<span class="menu-note">Để cài vào iPhone hoặc iPad: mở trang này bằng Safari, bấm nút Chia sẻ, rồi chọn "Thêm vào Màn hình chính".</span>' : ''}</p>
       </div>
     </main>`;
   wireInstall();
   wireSoundsCard();
+  wireBackup();
   // Close the menu when a click lands outside it.
   $app.querySelector('.home').addEventListener('click', (e) => {
     const menu = document.getElementById('menu');

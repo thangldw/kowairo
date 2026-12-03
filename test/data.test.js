@@ -119,3 +119,18 @@ test('mouth diagrams: every mapped id exists, every key has a drawing', async ()
   }
   for (const key of Object.keys(MOUTH)) assert.ok(mouthSvg(key).includes('<svg') && !/NaN|undefined/.test(mouthSvg(key)), key);
 });
+
+test('backup exports and re-imports only this app\'s keys', async () => {
+  const { exportBackup, importBackup } = await import('../src/store.js');
+  const mk = (init) => { const m = new Map(Object.entries(init)); return { get length() { return m.size; }, key: (i) => [...m.keys()][i], getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k), m }; };
+  const a = mk({ 'kowairo.progress.v1': '{"items":{"ja":{"x":{"attempts":2}}}}', other: 'keep' });
+  const text = exportBackup(a);
+  assert.ok(!text.includes('keep'));
+  const b = mk({ 'kowairo.progress.v1': '{"items":{}}', 'kowairo.old': '1', other: 'stay' });
+  assert.equal(importBackup(text, b), 1);
+  assert.equal(b.getItem('kowairo.progress.v1'), a.getItem('kowairo.progress.v1'));
+  assert.equal(b.getItem('kowairo.old'), null);
+  assert.equal(b.getItem('other'), 'stay');
+  assert.throws(() => importBackup('{"app":"x"}', b), /Kowairo/);
+  assert.throws(() => importBackup('nope', b), /JSON/);
+});
