@@ -923,7 +923,8 @@ const SOUNDS = {
       const r = scoreJapanese(o.logp, o.frames, o.vocabSize, vocab, kana);
       if (r && ctx.prosody && r.morae.length === splitMorae(kana).length) {
         const a = assessAccent(ctx.samples, r.morae.map((m) => m.onset - PAD_SEC), DRIVERS.ja.candidateIds(ctx.item), DRIVERS.ja.expectedId(ctx.item));
-        if (a) ctx.assist = a;
+        // No usable pitch on enough morae: undecided, rather than falling back to the contour templates.
+        ctx.assist = a || { verdict: 'uncertain', detectedId: DRIVERS.ja.expectedId(ctx.item) };
       }
       return r && r.morae.map((m) => ({ shown: m.kana, verdict: m.verdict, note: m.verdict === 'ok' ? '' : m.verdict === 'wrong' ? `nghe giống ${m.heard}` : MORA_NOTE[m.verdict] }));
     },

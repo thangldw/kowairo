@@ -85,9 +85,21 @@ export const STEP_MODEL = { HH: [0.39, 2.04], LH0: [2.88, 2.44], HL: [-3.32, 2.4
 export const MARGIN = 1;
 const OCTAVE_GUARD = 10; // semitones
 
+// Spread (semitones) between the 10th and 90th percentile of voiced frames. Above SPREAD_GUARD the
+// tracker is jumping between octaves (very low or creaky voices), and nothing it says can be judged.
+export function trackSpread(track) {
+  const v = [];
+  for (const f of track.f0) if (f > 0) v.push(st(f));
+  if (v.length < 10) return Infinity;
+  v.sort((a, b) => a - b);
+  return v[Math.floor(v.length * 0.9)] - v[Math.floor(v.length * 0.1)];
+}
+export const SPREAD_GUARD = 16;
+
 // samples: 16 kHz take; onsets: mora start times (s) on the same clock; returns { verdict, detectedId } or null.
 export function assessAccent(samples, onsets, candidateIds, expectedId) {
   const track = trackPitch(samples, 16000);
+  if (trackSpread(track) > SPREAD_GUARD) return { verdict: 'uncertain', detectedId: expectedId };
   let lastVoiced = 0;
   track.f0.forEach((f, t) => { if (f > 0) lastVoiced = (t + 1) * track.hopSec; });
   const p = moraPitches(track, onsets, Math.max(lastVoiced, onsets.at(-1) + 0.1));

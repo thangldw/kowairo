@@ -6,7 +6,7 @@ import { splitMorae } from '../src/lang/kana.js';
 import { resample } from '../src/dsp/resample.js';
 import { trackPitch } from '../src/dsp/pitch.js';
 import { scoreJapanese } from '../src/phoneme/japanese.js';
-import { boundaryTypes, moraPitches, rankAccents, rankAccentsByModel } from '../src/scoring/ja-accent.js';
+import { trackSpread, boundaryTypes, moraPitches, rankAccents, rankAccentsByModel } from '../src/scoring/ja-accent.js';
 
 const [dir, vocabPath] = process.argv.slice(2);
 const vj = JSON.parse(readFileSync(vocabPath, 'utf8')), vocab = [];
@@ -39,7 +39,7 @@ for (const m of JSON.parse(readFileSync(`${dir}/meta.json`, 'utf8'))) {
   const track = trackPitch(x, 16000);
   let lastVoiced = 0; track.f0.forEach((f, t) => { if (f > 0) lastVoiced = (t + 1) * track.hopSec; });
   const onsets = s.morae.map((q) => q.onset - PAD);
-  rows.push({ accent: String(accent), morae, cands, p: moraPitches(track, onsets, Math.max(lastVoiced, onsets.at(-1) + 0.1), Number(process.env.FROM ?? 0.4)) });
+  rows.push({ spread: trackSpread(track), accent: String(accent), morae, cands, p: moraPitches(track, onsets, Math.max(lastVoiced, onsets.at(-1) + 0.1), Number(process.env.FROM ?? 0.4)) });
 }
 const kind = (a) => (a === '0' ? 'heiban' : a === '1' ? 'atamadaka' : 'nakadaka');
 for (const decline of [0, 0.3, 0.6]) {
@@ -117,3 +117,8 @@ console.log('model on all phrases:', JSON.stringify(Object.fromEntries(Object.en
 
 { let big = 0; for (const r of rows) for (let i = 0; i + 1 < r.p.length; i++) if (r.p[i] !== null && r.p[i + 1] !== null && Math.abs(r.p[i + 1] - r.p[i]) > 10) { big++; break; }
   console.log(`phrases with a step over 10 semitones (would be left undecided): ${big} of ${rows.length}`); }
+{ const rg = rows.map((r) => { const v = r.p.filter((x) => x !== null); return Math.max(...v) - Math.min(...v); }).sort((a, b) => a - b);
+  console.log('mora pitch range in a phrase (st): p50', rg[rg.length >> 1].toFixed(1), 'p95', rg[Math.floor(rg.length * 0.95)].toFixed(1), 'p99', rg[Math.floor(rg.length * 0.99)].toFixed(1), 'max', rg.at(-1).toFixed(1)); }
+
+{ const sp = rows.map((r) => r.spread).sort((a, b) => a - b);
+  console.log('voiced-frame spread p10-p90 (st): p50', sp[sp.length >> 1].toFixed(1), 'p99', sp[Math.floor(sp.length * 0.99)].toFixed(1), 'max', sp.at(-1).toFixed(1), '| over 16:', sp.filter((x) => x > 16).length); }
