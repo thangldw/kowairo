@@ -588,8 +588,10 @@ function verdictText(out, item) {
 function pitchNote(out) {
   const p = out.pitch, d = DRIVERS[state.lang], model = modelItem();
   if (!p || !model) return '';
-  if (p.verdict === 'match') return '<p class="pitch-note ok">Cao độ: khớp với mẫu.</p>';
-  if (p.verdict === 'mismatch') return `<p class="pitch-note bad">Cao độ chưa khớp. ${esc(d.feedback(model, p.expectedId, p.detectedId))}</p>`;
+  const by = p.source === 'model' ? ' (chấm bằng model)' : '';
+  if (p.verdict === 'match') return `<p class="pitch-note ok">Cao độ: khớp với mẫu${by}.</p>`;
+  if (p.verdict === 'mismatch') return `<p class="pitch-note bad">Cao độ chưa khớp${by}. ${esc(d.feedback(model, p.expectedId, p.detectedId))}</p>`;
+  if (p.verdict === 'uncertain' && by) return `<p class="pitch-note">Cao độ: model chưa nghe rõ, so thêm bằng tai với giọng mẫu.</p>`;
   return p.verdict === null ? `<p class="pitch-note">Cao độ: độ khớp với đường mẫu ${p.score}/100.</p>` : '';
 }
 
@@ -965,10 +967,12 @@ async function scoreSounds(item, take, out) {
   try {
     const engine = await loadEngine(lang);
     const samples = resample(take.samples, take.sampleRate, 16000);
-    const ctx = { item, samples, prosody: !!out.result && !out.result.kind, assist: null };
+    // A prosody item, or a sound drill whose word has a known pattern that was classified (out.pitch).
+    const judged = out.result && !out.result.kind ? out.result : out.pitch?.ranked ? out.pitch : null;
+    const ctx = { item: judged === out.pitch ? pitchItem(lang, item) : item, samples, prosody: !!judged, assist: null };
     const chips = SOUNDS[lang].score(await engine.run(samples), engine.vocab, target, ctx);
     Object.assign(mine, chips ? { status: 'done', chips, lang } : { status: 'short' });
-    if (ctx.assist) applyAssist(out.result, ctx.assist);
+    if (ctx.assist && judged) applyAssist(judged, ctx.assist);
   } catch (e) {
     Object.assign(mine, { status: 'error', message: e.message });
   }

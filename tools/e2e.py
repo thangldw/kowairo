@@ -324,6 +324,7 @@ with sync_playwright() as p:
                 page.wait_for_selector('#sounds[data-status=done], #sounds[data-status=short], #sounds[data-status=error]', timeout=90000)
                 got[name] = (asked, [(e.inner_text().split('\n')[0], e.get_attribute('data-verdict')) for e in page.locator('.snd').all()])
                 got[name + '_verdict'] = page.get_attribute('#result', 'data-verdict')
+                got[name + '_pitch'] = page.inner_text('.pitch-note') if page.locator('.pitch-note').count() else ''
                 page.screenshot(path=f'{SHOTS}/sounds-{lang}-{name}.png', full_page=True)
             # English: a native word still gets an occasional 'unclear' (about 4% of native phonemes do), so allow one.
             rv = [v for _, v in got['right'][1]]
@@ -331,7 +332,9 @@ with sync_playwright() as p:
             # Mandarin tones and English stress: the main verdict now comes from the model too.
             if lang == 'zh': ok = ok and got['right_verdict'] == 'match' and got['other_verdict'] != 'match'
             if lang == 'en': ok = ok and got['right_verdict'] == 'match'
-            print(f"{'PASS' if ok else 'FAIL'} per-sound scoring {lang}: offer={offer!r} right {got['right']} verdict {got['right_verdict']} | other {got['other']} verdict {got['other_verdict']} {errs}")
+            # Sound drills with a known pattern: the pitch line under the chips now comes from the model too.
+            if lang == 'ja': ok = ok and 'model' in got['right_pitch']
+            print(f"{'PASS' if ok else 'FAIL'} per-sound scoring {lang}: offer={offer!r} right {got['right']} verdict {got['right_verdict']} | other {got['other']} verdict {got['other_verdict']} pitch {got['right_pitch']!r} {errs}")
             if not ok: failures.append(('sounds', lang, errs))
             b.close()
         # Japanese accent from the model: a native あめを said high-low-low (JSUT phrase_116), asked

@@ -114,3 +114,6 @@ console.log(`learned step model (cross-validated): best pattern = label ${(100 *
 const pc2 = (o) => { const t = o.match + o.uncertain + o.mismatch; return `match ${(100 * o.match / t).toFixed(0)}% uncertain ${(100 * o.uncertain / t).toFixed(0)}% mismatch ${(100 * o.mismatch / t).toFixed(0)}%`; };
 margins.forEach((mg, j) => console.log(`  log-lik margin ${mg}: natives ${pc2(V[j].nat)} | wrong pattern said: ${pc2(V[j].err)}`));
 console.log('model on all phrases:', JSON.stringify(Object.fromEntries(Object.entries(fullModel).map(([k, [a, b]]) => [k, [+a.toFixed(2), +b.toFixed(2)]]))));
+
+{ let big = 0; for (const r of rows) for (let i = 0; i + 1 < r.p.length; i++) if (r.p[i] !== null && r.p[i + 1] !== null && Math.abs(r.p[i + 1] - r.p[i]) > 10) { big++; break; }
+  console.log(`phrases with a step over 10 semitones (would be left undecided): ${big} of ${rows.length}`); }

@@ -83,6 +83,7 @@ export function rankAccentsByModel(pitches, candidateIds, model) {
 // with MARGIN, 8% of native phrases come out as a mismatch and 10% of wrong patterns pass as a match.
 export const STEP_MODEL = { HH: [0.39, 2.04], LH0: [2.88, 2.44], HL: [-3.32, 2.44], LL1: [-4.46, 1.87], HL0: [-0.09, 2.1], LL: [-3.07, 1.59] };
 export const MARGIN = 1;
+const OCTAVE_GUARD = 10; // semitones
 
 // samples: 16 kHz take; onsets: mora start times (s) on the same clock; returns { verdict, detectedId } or null.
 export function assessAccent(samples, onsets, candidateIds, expectedId) {
@@ -92,6 +93,8 @@ export function assessAccent(samples, onsets, candidateIds, expectedId) {
   const p = moraPitches(track, onsets, Math.max(lastVoiced, onsets.at(-1) + 0.1));
   const rk = rankAccentsByModel(p, candidateIds, STEP_MODEL);
   if (!rk) return null;
+  // An octave jump between neighbouring morae is the tracker, not the voice: do not judge.
+  for (let i = 0; i + 1 < p.length; i++) if (p[i] !== null && p[i + 1] !== null && Math.abs(p[i + 1] - p[i]) > OCTAVE_GUARD) return { verdict: 'uncertain', detectedId: expectedId };
   const exp = rk.find((q) => q.id === expectedId);
   if (!exp) return null;
   if (rk[0].id === expectedId) return { verdict: 'match', detectedId: expectedId };
