@@ -178,7 +178,11 @@ model's alignment) run the app's code on recorded words; `tools/prosody-bench-ma
   late (after an accented first mora the pitch holds and falls into the third), which the textbook
   templates miss. Cross-validated: labelled pattern ranked first 70% (heiban 87%, atamadaka 79%,
   nakadaka 47%); with the margin used, 8% of natives come out as a mismatch and 10% of wrong patterns
-  pass. Used when per-sound scoring is on, like Mandarin tones and English stress.
+  pass. Used when per-sound scoring is on, like Mandarin tones and English stress. Checked again on
+  939 accent phrases cut from 200 JSUT sentences it never saw (`tools/ja-accent-bench3.mjs`, connected
+  speech): 67% ranked first, 13% of native phrases called a mismatch. Words said on their own, as in
+  the course, sit closer to the phrase-set numbers. Only one speaker so far (female); a low male
+  voice can make the tracker jump octaves, and such takes are left undecided.
 - Mandarin minimal pairs on native speech (`tools/zh-pairs.py`): j/q/x against zh/ch/sh and z/c/s
   and an/ang are already caught at 93-99% by the per-sound thresholds; in/ing is the weak pair
   (69% and 40%) and the model does not separate it better with a pair rule. For en/eng comparing the
