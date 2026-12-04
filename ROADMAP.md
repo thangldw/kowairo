@@ -31,8 +31,8 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 22. open — Reverse interpreting (hear Vietnamese, say it in the target language).
 
 ## D. Path and motivation
-23. open — Detailed placement test. Paid.
-24. open — Plan towards a goal and a date. Paid.
+23. done — Placement: the quick check also samples the sound inventory when per-sound scoring is on. Paid.
+24. done — Goal with a date: pace per day, daily session sized to match. Paid.
 25. partly — Weekly progress (done); old-versus-new recordings of the same sentence (open).
 26. open — Daily reminders.
 27. open — Family profiles. Paid.

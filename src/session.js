@@ -23,7 +23,7 @@ const MAX_TARGETED = 4; // new items pulled forward because they train the weake
 
 // Due reviews first, then new items: a few that train the weakest skill, the rest in course
 // order. `prefer(item)` says whether an item trains that skill. Returns [{ unitId, idx, review }].
-export function buildQueue(lesson, progress, today, size = SESSION_SIZE, prefer = null) {
+export function buildQueue(lesson, progress, today, size = SESSION_SIZE, prefer = null, maxSelfRated = MAX_SELF_RATED) {
   const due = [], fresh = [];
   for (const unit of lesson.groups) {
     unit.items.forEach((item, idx) => {
@@ -39,7 +39,7 @@ export function buildQueue(lesson, progress, today, size = SESSION_SIZE, prefer 
   let selfRated = queue.filter((e) => e.kind === 'listen').length;
   for (const e of ordered) {
     if (queue.length >= size) break;
-    if (e.kind === 'listen' && selfRated >= MAX_SELF_RATED) continue;
+    if (e.kind === 'listen' && selfRated >= maxSelfRated) continue;
     if (e.kind === 'listen') selfRated++;
     queue.push(e);
   }
@@ -137,4 +137,45 @@ export function weeklyTotals(daily, today, n = 8) {
     for (let k = 0; k < 7; k++) { const v = daily[addDays(start, k)]; if (v) { takes += v[0]; right += v[1]; } }
     return { start, takes, right };
   });
+}
+
+// Items that together cover as many different sounds as possible, for the placement test:
+// greedy set cover over items with at most `maxKeys` sounds (words, not sentences).
+// `keysOf(item)` returns the item's sound keys. Returns [{ unitId, idx }].
+export function buildSoundCover(lesson, keysOf, max = 12, maxKeys = 8) {
+  const cand = [];
+  for (const unit of lesson.groups) unit.items.forEach((item, idx) => {
+    const keys = keysOf(item);
+    if (keys.length && keys.length <= maxKeys) cand.push({ unitId: unit.id, idx, keys });
+  });
+  const covered = new Set(), out = [];
+  while (out.length < max) {
+    let best = null, gain = 0;
+    for (const c of cand) {
+      if (c.used) continue;
+      const g = c.keys.reduce((n, k) => n + (covered.has(k) ? 0 : 1), 0);
+      if (g > gain) { best = c; gain = g; }
+    }
+    if (!best) break;
+    best.used = true; best.keys.forEach((k) => covered.add(k));
+    out.push({ unitId: best.unitId, idx: best.idx, review: false });
+  }
+  return out;
+}
+
+// Pace towards a goal { level, date }: how many new items a day finish the course up to that level
+// by that date. Counts items never practised in the levels up to and including the goal level.
+export function planPace(lesson, progress, goal, today) {
+  const upto = lesson.levels.findIndex((l) => l.id === goal.level);
+  const items = lesson.levels.slice(0, upto + 1).flatMap((l) => l.units).flatMap((u) => u.items);
+  const remaining = items.filter((it) => !progress[it.id]).length;
+  const days = Math.max(1, Math.round((new Date(`${goal.date}T12:00:00`) - new Date(`${today}T12:00:00`)) / 86400000) + 1);
+  return { total: items.length, remaining, days, perDay: Math.ceil(remaining / days), late: goal.date < today };
+}
+
+// Session size and self-rated allowance for a pace: the day's share of new items plus room for reviews.
+export const MAX_GOAL_SESSION = 30;
+export function goalSession(perDay) {
+  const size = Math.min(MAX_GOAL_SESSION, Math.max(SESSION_SIZE, perDay + 4));
+  return { size, maxSelfRated: Math.max(3, Math.ceil(size * 0.4)) };
 }

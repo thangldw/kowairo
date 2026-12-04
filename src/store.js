@@ -136,6 +136,17 @@ export function removeMine(lang, id) {
   write(data);
 }
 
+// A goal per language: { level, date } (finish the course up to that level by that day).
+export function getGoal(lang) {
+  return read().goals?.[lang] || null;
+}
+
+export function saveGoal(lang, goal) {
+  const data = read();
+  if (goal) (data.goals ||= {})[lang] = goal; else if (data.goals) delete data.goals[lang];
+  write(data);
+}
+
 // Level-up tests passed: { levelId: { day, right, total } }. A later fail does not remove a pass.
 export function getLevelPasses(lang) {
   return read().levels?.[lang] || {};

@@ -21,10 +21,10 @@ import { buildTemplate } from './scoring/template.js';
 import { assessAccent } from './scoring/ja-accent.js';
 import { loadNative, nativeFor, nativeUrl } from './audio/native.js';
 import { readingOf } from './g2p/index.js';
-import { soundKeysOf, soundLabel, soundResults, weakSounds } from './scoring/sound-profile.js';
+import { addResults, soundKeysOf, soundLabel, soundResults, weakSounds } from './scoring/sound-profile.js';
 import { nPVI, vowelOnsets } from './scoring/rhythm.js';
-import { addDays, buildCheck, buildLevelTest, buildQueue, buildSoundDrill, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
-import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine } from './store.js';
+import { addDays, buildCheck, buildLevelTest, buildQueue, buildSoundDrill, buildSoundCover, planPace, goalSession, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
+import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal } from './store.js';
 import { drawChart } from './ui/chart.js';
 import { ICON, QUALITY_TEXT, micErrorText } from './ui/common.js';
 import { compactHtml, esc, headText, shortLabel, ttsText, wordHtml } from './ui/notation.js';
@@ -89,9 +89,13 @@ function parseHash() {
         ? (item) => (weak && !item.kind && keysOf(item).includes(weak)) || (weakKeys.length > 0 && soundKeysOf(lang, item).some((k) => weakKeys.includes(k)))
         : null;
       const queue = testLevel ? buildLevelTest(testLevel, today())
-        : groupId === 'check' ? buildCheck(lesson, keysOf)
+        // With per-sound scoring on, the check also samples the sound inventory (words that between them cover the most sounds).
+        : groupId === 'check' ? [...buildCheck(lesson, keysOf), ...(getSoundScoring(lang) ? buildSoundCover(lesson, (item) => soundKeysOf(lang, item)) : [])]
         : soundKey ? buildSoundDrill(lesson, (item) => soundKeysOf(lang, item).includes(soundKey), today() + soundKey)
-        : buildQueue(lesson, getProgress(lang), today(), undefined, prefer);
+        : (() => {
+          const goal = getGoal(lang), g = goal ? goalSession(planPace(lesson, getProgress(lang), goal, today()).perDay) : null;
+          return buildQueue(lesson, getProgress(lang), today(), g?.size, prefer, g?.maxSelfRated);
+        })();
       plan = { mode: groupId, lang, day: today(), queue, results: {}, retried: new Set(), skills: {}, weak, level: testLevel, sound: soundKey };
     }
     if (idx === 'done' || !plan.queue.length) { state.screen = 'done'; state.group = null; return; }
@@ -286,6 +290,37 @@ function wireBackup() {
   });
 }
 
+// A goal (finish up to a level by a date) and the pace it needs; the daily session grows to match.
+function goalHtml(lang) {
+  const goal = getGoal(lang), lesson = LESSONS[lang];
+  if (!goal) {
+    return `<details class="goal"><summary>Đặt mục tiêu có thời hạn</summary>
+      <form id="goal-form" class="goal-form">
+        <label>Học xong đến hết cấp <select id="goal-level">${lesson.levels.map((l) => `<option value="${l.id}">${esc(levelTitle(l.id))}</option>`).join('')}</select></label>
+        <label>trước ngày <input type="date" id="goal-date" min="${today()}" value="${addDays(today(), 28)}" required></label>
+        <button type="submit" class="start alt small">Đặt mục tiêu</button>
+      </form></details>`;
+  }
+  const p = planPace(lesson, getProgress(lang), goal, today()), g = goalSession(p.perDay);
+  const when = new Date(`${goal.date}T12:00:00`).toLocaleDateString('vi-VN', { day: 'numeric', month: 'numeric' });
+  const body = !p.remaining ? `Bạn đã học hết các mục đến cấp ${esc(levelTitle(goal.level))}. Giữ nhịp ôn hằng ngày và làm bài kiểm tra lên cấp.`
+    : p.late ? `Đã quá hạn ${when}, còn ${p.remaining} mục chưa học. Đặt lại ngày mới để app chia lại.`
+    : `Còn ${p.remaining} mục mới và ${p.days} ngày: mỗi ngày ${p.perDay} mục mới. Buổi hôm nay có tới ${g.size} mục.${p.perDay + 4 > g.size ? ' Nhịp này quá gấp cho một buổi: luyện hai buổi mỗi ngày hoặc lùi hạn.' : ''}`;
+  return `<section class="goal"><h2>Mục tiêu: hết cấp ${esc(levelTitle(goal.level))} trước ${when}</h2>
+    <div class="goal-bar"><span style="width:${Math.round((100 * (p.total - p.remaining)) / Math.max(1, p.total))}%"></span></div>
+    <p>${body}</p><p class="hint"><button type="button" class="linkish" id="goal-clear">Bỏ mục tiêu</button></p></section>`;
+}
+
+function wireGoal() {
+  const lang = state.lang;
+  document.getElementById('goal-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    saveGoal(lang, { level: document.getElementById('goal-level').value, date: document.getElementById('goal-date').value });
+    renderHome();
+  });
+  document.getElementById('goal-clear')?.addEventListener('click', () => { saveGoal(lang, null); renderHome(); });
+}
+
 // The sounds per-sound scoring most often finds wrong, each with a drill on the items that contain it.
 function weakSoundsHtml(lang) {
   if (!supports(lang) || !getSoundScoring(lang)) return '';
@@ -341,6 +376,7 @@ function renderHome() {
         <span class="today-title">${streak.doneToday ? 'Luyện thêm một buổi' : 'Luyện buổi hôm nay'}</span>
         <span class="today-sub">Khoảng 5 phút, app tự chọn bài. ${due ? `Có ${due} mục đến hạn ôn. ` : ''}${streak.streak ? `Bạn đã luyện ${streak.streak} ngày liên tiếp.` : 'Chỉ cần bấm và đọc theo.'}</span>
       </a>
+      ${goalHtml(state.lang)}
       ${statsHtml(state.lang)}
       ${profileHtml(state.lang)}
       ${soundsCardHtml(state.lang)}
@@ -400,6 +436,7 @@ function renderHome() {
   wireInstall();
   wireSoundsCard();
   wireBackup();
+  wireGoal();
   // Close the menu when a click lands outside it.
   $app.querySelector('.home').addEventListener('click', (e) => {
     const menu = document.getElementById('menu');
@@ -1115,6 +1152,7 @@ async function scoreSounds(item, take, out) {
     const chips = SOUNDS[lang].score(await engine.run(samples), engine.vocab, target, ctx);
     Object.assign(mine, chips ? { status: 'done', chips, lang } : { status: 'short' });
     saveSoundResults(lang, ctx.results);
+    if (plan && ctx.results) plan.sounds = addResults(plan.sounds || {}, ctx.results);
     if (ctx.assist && judged) applyAssist(judged, ctx.assist);
   } catch (e) {
     Object.assign(mine, { status: 'error', message: e.message });
@@ -1204,6 +1242,15 @@ function skillBars(skills, weak) {
       <span class="skill-num">${s.right}/${s.total}</span></li>`).join('')}</ul>`;
 }
 
+// Sounds heard wrong during this check, each with a drill. One or two tries per sound: a first map.
+function placementSoundsHtml(lang, tally) {
+  if (!tally) return '';
+  const tested = Object.keys(tally).length, weak = weakSounds(tally, { min: 1, rate: 0.5, max: 8 });
+  return `<h2>Từng âm</h2>
+    <p>${weak.length ? `Trong ${tested} âm đã thử, model nghe chưa đúng ${weak.length} âm dưới đây.` : `Model nghe đúng cả ${tested} âm đã thử.`}</p>
+    ${weak.length ? `<ul class="weak-sounds-list">${weak.map((w) => `<li><span class="ws-label" lang="${htmlLang(lang)}">${esc(soundLabel(lang, w.key))}</span> <a class="start alt small" href="#/${lang}/snd~${encodeURIComponent(w.key)}/0">Luyện</a></li>`).join('')}</ul>` : ''}`;
+}
+
 function renderCheckDone() {
   const lang = state.lang, tried = Object.keys(plan.skills).length;
   if (Object.keys(plan.results).length) markDayDone();
@@ -1213,6 +1260,7 @@ function renderCheckDone() {
     : `<h1>Kết quả kiểm tra</h1>
        <p>${weak ? `Yếu nhất hiện giờ: ${esc(plan.skills[weak].label)}. Buổi hôm nay sẽ đưa các từ thuộc kiểu này lên trước.` : 'Chưa thấy kiểu nào yếu hẳn. Buổi hôm nay đi tiếp theo thứ tự giáo trình.'}</p>
        ${skillBars(plan.skills, weak)}
+       ${placementSoundsHtml(lang, plan.sounds)}
        <p class="lesson-kind">Mỗi kiểu chỉ có vài lượt đọc nên đây là ước lượng ban đầu. Hồ sơ này tự cập nhật theo mọi lần bạn luyện.</p>`;
   plan = null;
   $app.innerHTML = `

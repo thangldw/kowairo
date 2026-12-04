@@ -339,3 +339,24 @@ test('weekly totals run Monday to Sunday, oldest first', async () => {
   assert.deepEqual(w.map((x) => x.start), ['2026-11-16', '2026-11-23', '2026-11-30']);
   assert.deepEqual(w.map((x) => [x.takes, x.right]), [[0, 0], [4, 1], [7, 5]]);
 });
+
+test('placement sound cover and goal pace', async () => {
+  const { buildSoundCover, planPace, goalSession, buildQueue } = await import('../src/session.js');
+  const { soundKeysOf } = await import('../src/scoring/sound-profile.js');
+  const { LESSONS } = await import('../src/data/index.js');
+  for (const lang of ['ja', 'zh', 'en']) {
+    const cover = buildSoundCover(LESSONS[lang], (it) => soundKeysOf(lang, it));
+    const keys = new Set(cover.flatMap((e) => soundKeysOf(lang, LESSONS[lang].groups.find((g) => g.id === e.unitId).items[e.idx])));
+    assert.equal(cover.length, 12);
+    assert.ok(keys.size >= 35, `${lang}: 12 words should cover many sounds, got ${keys.size}`);
+  }
+  const lesson = LESSONS.ja, first = lesson.levels[0].units[0].items[0];
+  const p = planPace(lesson, { [first.id]: { attempts: 1 } }, { level: 'beginner', date: '2026-12-13' }, '2026-12-04');
+  const total = lesson.levels.slice(0, 2).flatMap((l) => l.units).flatMap((u) => u.items).length;
+  assert.deepEqual([p.total, p.remaining, p.days, p.perDay, p.late], [total, total - 1, 10, Math.ceil((total - 1) / 10), false]);
+  assert.equal(planPace(lesson, {}, { level: 'beginner', date: '2026-12-01' }, '2026-12-04').late, true);
+  assert.deepEqual(goalSession(3), { size: 10, maxSelfRated: 4 });
+  assert.deepEqual(goalSession(40), { size: 30, maxSelfRated: 12 });
+  const g = goalSession(p.perDay);
+  assert.equal(buildQueue(lesson, {}, '2026-12-04', g.size, null, g.maxSelfRated).length > 10, true);
+});

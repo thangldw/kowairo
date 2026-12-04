@@ -1091,3 +1091,15 @@ button, a, summary, label { touch-action: manipulation; }
 .talk-list small { color: var(--muted); }
 .talk-list s { color: var(--muted); }
 .talk-sounds { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+
+/* ---------- goal ---------- */
+.goal { margin: 1.25rem 0; }
+.goal h2 { font-size: 1.1rem; margin: 0 0 0.5rem; }
+.goal summary { cursor: pointer; color: var(--muted); }
+.goal-form { display: grid; gap: 0.5rem; margin-top: 0.6rem; }
+.goal-form select, .goal-form input { font: inherit; padding: 0.35rem 0.5rem; border-radius: 0.5rem; border: 1px solid var(--line); background: var(--bg); color: inherit; }
+.goal-form .start { justify-self: start; }
+.goal-bar { height: 0.5rem; border-radius: 1rem; background: color-mix(in srgb, var(--model) 18%, var(--bg)); overflow: hidden; margin-bottom: 0.5rem; }
+.goal-bar span { display: block; height: 100%; background: var(--model); }
+.weak-sounds-list { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; }
+.weak-sounds-list li { display: flex; align-items: center; gap: 0.4rem; }
