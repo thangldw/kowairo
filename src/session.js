@@ -139,6 +139,18 @@ export function weeklyTotals(daily, today, n = 8) {
   });
 }
 
+// A profile's last seven days across all languages, from its stored data (null when it has none):
+// { takes, right, days (days practised), streak }.
+export function boardRow(data, today) {
+  let takes = 0, right = 0;
+  const days = new Set();
+  for (const daily of Object.values(data?.daily || {})) {
+    for (let k = 0; k < 7; k++) { const day = addDays(today, -k), v = daily[day]; if (v) { takes += v[0]; right += v[1]; days.add(day); } }
+  }
+  const d = data?.days, alive = d && (d.last === today || d.last === addDays(today, -1));
+  return { takes, right, days: days.size, streak: alive ? d.streak : 0 };
+}
+
 // Items that together cover as many different sounds as possible, for the placement test:
 // greedy set cover over items with at most `maxKeys` sounds (words, not sentences).
 // `keysOf(item)` returns the item's sound keys. Returns [{ unitId, idx }].

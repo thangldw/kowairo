@@ -156,3 +156,26 @@ test('g2p helpers: kana from tokens, phones from the lexicon, pinyin numbering, 
   assert.deepEqual(spokenPinyin({ kind: 'listen', custom: { pinyin: ['ni3', 'hao3'] } }), [{ shown: 'ni3', numbered: 'ni3' }, { shown: 'hao3', numbered: 'hao3' }]);
   assert.deepEqual(spokenPhones({ id: 'M:x', custom: { phones: ['n', 'aɪ', 's'] } }), ['n', 'aɪ', 's']);
 });
+
+test('phrasing: pauses are found by energy and placed at mora junctions; っ and unit starts are not breaks', async () => {
+  const { silences, locatePauses, unitStartsOf, BREAK_SEC } = await import('../src/scoring/phrasing.js');
+  const { spokenWords, spokenKana } = await import('../src/phoneme/japanese.js');
+  const sr = 16000, x = new Float32Array(sr * 2);
+  const tone = (a, b) => { for (let i = Math.round(a * sr); i < b * sr; i++) x[i] = 0.3 * Math.sin(i * 0.2); };
+  tone(0.1, 0.6); tone(0.9, 1.3); tone(1.35, 1.9); // a 0.3 s gap and a 0.05 s gap
+  for (let i = 0; i < x.length; i++) x[i] += 0.0005 * Math.sin(i * 1.7);
+  const sil = silences(x, sr, 0.05).filter((s) => s.start > 0.2 && s.end < 1.9);
+  assert.equal(sil.length, 2);
+  assert.ok(Math.abs(sil[0].end - sil[0].start - 0.3) < 0.03);
+  const onsets = [0.1, 0.35, 0.9, 1.1, 1.35, 1.6], kinds = ['cv', 'cv', 'cv', 'cv', 'cv', 'cv'];
+  const inside = locatePauses(sil, onsets, new Set([0, 4]), kinds);
+  assert.deepEqual(inside.map((p) => [p.after, p.boundary]), [[1, false]]);       // the short gap is under BREAK_SEC
+  assert.equal(locatePauses(sil, onsets, new Set([0, 2]), kinds)[0].boundary, true); // same pause at a word start
+  assert.equal(locatePauses(sil, onsets, new Set([0]), ['cv', 'cv', 'cl', 'cv', 'cv', 'cv']).length, 0); // closure of っ
+  assert.ok(BREAK_SEC >= 0.2);
+  assert.deepEqual([...unitStartsOf(['きょうわ', 'いい', 'てんき'], (w) => w.length)], [0, 4, 6]);
+  const item = { kind: 'terminal', reading: 'きょうは いい てんきです' };
+  assert.deepEqual(spokenWords(item), ['きょうわ', 'いい', 'てんきです']);
+  assert.equal(spokenKana(item), 'きょうわいいてんきです');
+  assert.equal(spokenWords({ kana: 'あめ' }), null);
+});

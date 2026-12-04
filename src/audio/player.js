@@ -119,13 +119,18 @@ export class Player {
     });
   }
 
-  voiceFor(lang) {
-    if (!('speechSynthesis' in window)) return null;
+  // The device's voices for a language (any region), the exact locale first.
+  voicesFor(lang) {
+    if (!('speechSynthesis' in window)) return [];
     const prefix = lang.slice(0, 2).toLowerCase();
-    const voices = speechSynthesis.getVoices();
-    return voices.find((v) => v.lang.replace('_', '-') === lang)
-      || voices.find((v) => v.lang.toLowerCase().startsWith(prefix))
-      || null;
+    return speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(prefix))
+      .sort((a, b) => (b.lang.replace('_', '-') === lang) - (a.lang.replace('_', '-') === lang));
+  }
+
+  // The learner's chosen voice (this.pref.voice[lang], by name) when the device still has it.
+  voiceFor(lang) {
+    const voices = this.voicesFor(lang);
+    return voices.find((v) => v.name === this.pref?.voice?.[lang]) || voices[0] || null;
   }
 
   // speak(), resolving when the voice has finished (or was stopped, or never started).
@@ -133,7 +138,7 @@ export class Player {
     this.stop();
     return new Promise((resolve) => {
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = lang; u.rate = 0.85;
+      u.lang = lang; u.rate = this.pref?.rate || 0.85;
       const v = this.voiceFor(lang);
       if (v) u.voice = v;
       const timer = setTimeout(resolve, 15000 + text.length * 200); // some engines never fire "end"
@@ -146,7 +151,7 @@ export class Player {
     this.stop();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = lang;
-    u.rate = 0.85;
+    u.rate = this.pref?.rate || 0.85;
     const v = this.voiceFor(lang);
     if (v) u.voice = v;
     speechSynthesis.speak(u);

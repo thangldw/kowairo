@@ -421,3 +421,20 @@ test('pronunciation index: share of sounds heard as intended, only with enough d
   assert.equal(Object.values(t).reduce((n, v) => n + v.h.length, 0), MIN_INDEX);
   assert.equal(pronunciationIndex(t), 85); // 34 right of 40
 });
+
+test('household board row: seven days across languages, streak only while alive', async () => {
+  const { boardRow } = await import('../src/session.js');
+  const data = { daily: { ja: { '2026-12-04': [5, 3], '2026-11-27': [9, 9] }, en: { '2026-12-04': [2, 2], '2026-11-30': [1, 0] } }, days: { last: '2026-12-03', streak: 4 } };
+  assert.deepEqual(boardRow(data, '2026-12-04'), { takes: 8, right: 5, days: 2, streak: 4 });
+  assert.equal(boardRow({ ...data, days: { last: '2026-12-01', streak: 4 } }, '2026-12-04').streak, 0);
+  assert.deepEqual(boardRow(null, '2026-12-04'), { takes: 0, right: 0, days: 0, streak: 0 });
+});
+
+test('imported recording: channels are averaged, cut to the limit and resampled to 16 kHz', async () => {
+  const { monoFrom, MAX_IMPORT_SEC } = await import('../src/ui/free-screen.js');
+  const a = new Float32Array(32000).fill(0.4), b = new Float32Array(32000).fill(0.2);
+  const x = monoFrom([a, b], 32000);
+  assert.equal(x.length, 16000);
+  assert.ok(Math.abs(x[8000] - 0.3) < 0.01);
+  assert.equal(monoFrom([new Float32Array(8000 * (MAX_IMPORT_SEC + 30))], 8000).length, 16000 * MAX_IMPORT_SEC);
+});

@@ -12,13 +12,19 @@ export const TIMING = { heavyMin: 1.3, lightMax: 1.9 };
 const KANA = /^[ぁ-ゖァ-ヺー]+$/;
 export const isKana = (s) => !!s && KANA.test(s);
 
+// The words of a sentence item as said. Sentence readings are spaced by word (a word comes with
+// its particle); a word-final は or へ is the particle, said わ and え. Null for other items.
+export function spokenWords(item) {
+  if (!['terminal', 'focus', 'chunk'].includes(item?.kind) || !item.reading) return null;
+  return item.reading.split(/[\s/]+/).filter(Boolean).map((w) => w.replace(/は$/, 'わ').replace(/へ$/, 'え'));
+}
+
 // What the learner is asked to say, in kana, or null when the item has no kana reading.
 export function spokenKana(item) {
   if (item.custom?.kana) return item.custom.kana; // the learner's own sentence, read by src/g2p
   if (!item.kind) return item.kana + (item.particle || '');
   if (['terminal', 'focus', 'chunk'].includes(item.kind) && item.reading) {
-    // Sentence readings are spaced by word; a word-final は or へ is the particle, said わ and え.
-    const said = item.reading.split(/[\s/]+/).filter(Boolean).map((w) => w.replace(/は$/, 'わ').replace(/へ$/, 'え')).join('');
+    const said = spokenWords(item).join('');
     return isKana(said) ? said : null;
   }
   if (item.kind !== 'listen') return null;

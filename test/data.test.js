@@ -118,6 +118,12 @@ test('mouth diagrams: every mapped id exists, every key has a drawing', async ()
     assert.ok(all(lang).filter((it) => it.mouth).length >= 10, `${lang}: too few diagrams`);
   }
   for (const key of Object.keys(MOUTH)) assert.ok(mouthSvg(key).includes('<svg') && !/NaN|undefined/.test(mouthSvg(key)), key);
+  // every diagram moves, and each animated path keeps its command structure from rest to target
+  for (const key of Object.keys(MOUTH)) {
+    const anims = [...mouthSvg(key).matchAll(/attributeName="d"[^>]*values="([^"]+)"/g)];
+    assert.ok(anims.length >= 1, `${key} does not move`);
+    for (const [, values] of anims) assert.equal(new Set(values.split(';').map((d) => d.replace(/[-\d.]+/g, '#'))).size, 1, key);
+  }
 });
 
 test('backup exports and re-imports only this app\'s keys', async () => {
@@ -272,4 +278,23 @@ test('goal packs: four packs, six short sentences per language, English fully in
     }
   }
   for (const s of STORIES.en) for (const t of [...s.lines.map((l) => l.t), ...s.qa.map((q) => q.key)]) assert.deepEqual(phonesFromText(t, lex).skipped, [], t);
+});
+
+test('folder sync decisions and language guess for looked-up text', async () => {
+  const { syncAction, guessLang, backupHash } = await import('../src/store.js');
+  const meta = { hash: 'a', exported: 't1' };
+  assert.equal(syncAction({ hash: 'a', meta, remote: 't1' }), 'idle');
+  assert.equal(syncAction({ hash: 'b', meta, remote: 't1' }), 'push');
+  assert.equal(syncAction({ hash: 'a', meta, remote: 't2' }), 'pull');    // another device wrote, nothing new here
+  assert.equal(syncAction({ hash: 'b', meta, remote: 't2' }), 'offer');   // both changed: the learner chooses
+  assert.equal(syncAction({ hash: 'a', meta: {}, remote: null }), 'push'); // first write
+  assert.equal(syncAction({ hash: 'a', meta: {}, remote: 't9' }), 'offer'); // joining a folder that has data
+  const store = (o) => ({ length: Object.keys(o).length, key: (i) => Object.keys(o)[i], getItem: (k) => o[k] });
+  assert.equal(backupHash(store({ 'kowairo.a': '1', 'kowairo.b': '2', other: 'x' })), backupHash(store({ 'kowairo.b': '2', 'kowairo.a': '1' })));
+  assert.notEqual(backupHash(store({ 'kowairo.a': '1' })), backupHash(store({ 'kowairo.a': '2' })));
+  assert.equal(guessLang('お世話になっております', 'en'), 'ja');
+  assert.equal(guessLang('会議', 'ja'), 'ja');
+  assert.equal(guessLang('会议', 'en'), 'zh');
+  assert.equal(guessLang('on the same page', 'ja'), 'en');
+  assert.equal(guessLang('123', 'zh'), 'zh');
 });

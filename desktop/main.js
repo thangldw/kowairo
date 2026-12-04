@@ -1,6 +1,6 @@
 // Thin macOS shell around the Kowairo web app: serves ./web over a secure custom scheme so
 // ES modules, WebAssembly, Cache Storage and the microphone behave as on the web.
-const { app, BrowserWindow, ipcMain, Notification, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Notification, protocol, session, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { Readable } = require('node:stream');
@@ -8,7 +8,15 @@ const { Readable } = require('node:stream');
 const WEB = path.join(__dirname, 'web');
 // Models can live outside the app (~/Library/Application Support/Kowairo) so the app itself stays small.
 const EXTRA = app.getPath('userData');
-const find = (rel) => [WEB, EXTRA].map((root) => path.normalize(path.join(root, rel)).startsWith(root + path.sep) && path.normalize(path.join(root, rel))).find((f) => f && fs.existsSync(f) && fs.statSync(f).isFile());
+// Settings of the shell itself (not the learner's progress): { source, sync }.
+const SHELL = path.join(EXTRA, 'shell.json');
+const readShell = () => { try { return JSON.parse(fs.readFileSync(SHELL, 'utf8')); } catch { return {}; } };
+const writeShell = (s) => { try { fs.writeFileSync(SHELL, JSON.stringify(s)); } catch { /* read-only profile */ } };
+// A folder holding a newer copy of the web app (a git clone of the project): served before the
+// bundled copy, so `git pull` there updates the app without a new build.
+const isWebRoot = (dir) => typeof dir === 'string' && ['index.html', 'sw.js', 'src/app.js'].every((f) => fs.existsSync(path.join(dir, f)));
+const roots = () => { const s = readShell().source; return [...(isWebRoot(s) ? [s] : []), WEB, EXTRA]; };
+const find = (rel) => roots().map((root) => path.normalize(path.join(root, rel)).startsWith(root + path.sep) && path.normalize(path.join(root, rel))).find((f) => f && fs.existsSync(f) && fs.statSync(f).isFile());
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.onnx': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
 
@@ -62,12 +70,63 @@ function checkReminder() {
   n.on('click', () => { const w = BrowserWindow.getAllWindows()[0]; if (w) { w.show(); w.focus(); } else createWindow(); });
   n.show();
 }
+// Source folder for updates.
+ipcMain.handle('source:get', () => { const s = readShell().source; return isWebRoot(s) ? s : null; });
+ipcMain.handle('source:choose', async (e) => {
+  const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { properties: ['openDirectory'], message: 'Chọn thư mục mã nguồn Kowairo (có index.html)' });
+  if (r.canceled || !isWebRoot(r.filePaths[0])) return null;
+  writeShell({ ...readShell(), source: r.filePaths[0] });
+  return r.filePaths[0];
+});
+ipcMain.handle('source:off', () => { const s = readShell(); delete s.source; writeShell(s); });
+
+// Sync: the whole backup as one file in a folder the learner chooses (iCloud Drive, Dropbox...).
+const SYNC_FILE = 'kowairo-sync.json';
+const syncPath = () => { const d = readShell().sync; return typeof d === 'string' && fs.existsSync(d) ? path.join(d, SYNC_FILE) : null; };
+ipcMain.handle('sync:get', () => {
+  const f = syncPath();
+  if (!f) return null;
+  let exported = null;
+  try { exported = JSON.parse(fs.readFileSync(f, 'utf8')).exported || null; } catch { /* no file yet */ }
+  return { dir: path.dirname(f), exported };
+});
+ipcMain.handle('sync:choose', async (e) => {
+  const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { properties: ['openDirectory', 'createDirectory'], message: 'Chọn thư mục đồng bộ (ví dụ một thư mục trong iCloud Drive)' });
+  if (r.canceled) return null;
+  writeShell({ ...readShell(), sync: r.filePaths[0] });
+  return r.filePaths[0];
+});
+ipcMain.handle('sync:off', () => { const s = readShell(); delete s.sync; writeShell(s); });
+ipcMain.handle('sync:read', () => { try { return fs.readFileSync(syncPath(), 'utf8'); } catch { return null; } });
+ipcMain.handle('sync:write', (e, text) => {
+  const f = syncPath();
+  if (!f || typeof text !== 'string' || text.length > 20e6) return false;
+  try { fs.writeFileSync(`${f}.tmp`, text); fs.renameSync(`${f}.tmp`, f); return true; } catch { return false; }
+});
+
+// Look-up from anywhere: copy a word or sentence in any app, press the shortcut, and Kowairo opens
+// with it as a sentence to practise. Only the clipboard text at that moment is read.
+const LOOKUP_KEY = 'CommandOrControl+Shift+K';
+async function lookup() {
+  // readText is synchronous in older Electron and returns a promise in newer versions.
+  const text = String(await clipboard.readText() || '').trim().replace(/\s+/g, ' ').slice(0, 160);
+  if (!text) return;
+  let w = BrowserWindow.getAllWindows()[0];
+  if (!w) { createWindow(); w = BrowserWindow.getAllWindows()[0]; }
+  const send = () => w.webContents.send('lookup', text);
+  if (w.webContents.isLoading()) w.webContents.once('did-finish-load', () => setTimeout(send, 500)); else send();
+  w.show(); w.focus();
+}
+ipcMain.handle('lookup:key', () => (globalShortcut.isRegistered(LOOKUP_KEY) ? LOOKUP_KEY : null));
+ipcMain.handle('lookup:test', () => lookup()); // the same path as the shortcut, for a check
+
 ipcMain.handle('reminder:get', () => readReminder().time || null);
 ipcMain.handle('reminder:set', (e, time) => { const r = readReminder(); writeReminder({ ...r, time: /^\d\d:\d\d$/.test(time || '') ? time : null }); return readReminder().time || null; });
 ipcMain.handle('reminder:done', (e, day) => { if (/^\d{4}-\d\d-\d\d$/.test(day || '')) writeReminder({ ...readReminder(), done: day }); });
 
 app.whenReady().then(() => {
   setInterval(checkReminder, 60 * 1000);
+  globalShortcut.register(LOOKUP_KEY, lookup);
   protocol.handle('kowairo', serve);
   // Microphone only, only for our own origin.
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(permission === 'media' && wc.getURL().startsWith('kowairo://app/')));
@@ -75,4 +134,5 @@ app.whenReady().then(() => {
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
+app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

@@ -1157,3 +1157,10 @@ button, a, summary, label { touch-action: manipulation; }
 .story-a[data-ok="true"] { border-left-color: var(--ok, var(--model)); }
 .story-a[data-ok="false"] { border-left-color: var(--warn); }
 .vi-errors summary { font-family: var(--display); font-size: 1.15rem; cursor: pointer; padding: 0.3rem 0; }
+.board { border-collapse: collapse; margin: 0.5rem 0 0.9rem; font-size: 0.92rem; }
+.board caption { text-align: left; color: var(--muted); padding-bottom: 0.25rem; }
+.board th, .board td { text-align: right; padding: 0.3rem 0.8rem 0.3rem 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.board th:first-child, .board td:first-child { text-align: left; }
+.board tr[aria-current] td:first-child { font-weight: 600; }
+.voice-pref select { font: inherit; padding: 0.45rem 0.6rem; border-radius: 0.6rem; border: 1px solid var(--line); background: var(--bg); color: inherit; max-width: 100%; }
+label.linkish { cursor: pointer; }

@@ -532,6 +532,22 @@ with sync_playwright() as p:
         print(f"{'PASS' if ok else 'FAIL'} reverse interpreting: prompt {vi[:30]!r}, heard {heard[:40]!r}, compared {marks} words {errs}")
         if not ok: failures.append(('interpret', errs))
         b.close()
+        # Imported recording, voice settings and the household board.
+        b, page, errs = launch('free-en')
+        page.goto(BASE + Q + '#/free'); page.wait_for_selector('#free-file', state='attached')
+        page.set_input_files('#free-file', f'{WAVS}/free-en.wav'); page.wait_for_selector('#free-report', timeout=120000)
+        rows = page.locator('.free-rows li').count()
+        page.goto(BASE + Q + '#/en'); page.wait_for_selector('.home')
+        page.evaluate("document.querySelector('.voice-pref').open = true")
+        page.select_option('#voice-rate', '0.6')
+        rate = page.evaluate("JSON.parse(localStorage.getItem('kowairo.voice')).rate")
+        board0 = page.locator('.board').count()
+        page.evaluate("document.querySelector('.profiles').open = true"); page.fill('#profile-name', 'Mai'); page.click('#profile-form button'); page.wait_for_timeout(500); page.goto(BASE + Q + '#/en'); page.wait_for_selector('.board', state='attached')
+        names = page.locator('.board tbody tr td:first-child').all_inner_texts()
+        ok = rows >= 4 and rate == 0.6 and board0 == 0 and sorted(names) == ['Mai', 'Tôi'] and not errs
+        print(f"{'PASS' if ok else 'FAIL'} import, voice, board: {rows} report rows from a file, rate {rate}, board {names} {errs}")
+        if not ok: failures.append(('import', errs))
+        b.close()
         # Goal packs: every sentence gets a reading from on-device g2p and lands in "Câu của tôi".
         b, page, errs = launch('free-en')
         got = {}

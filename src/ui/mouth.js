@@ -38,26 +38,46 @@ function lipPath([x, y, t], upper) {
   return `M${x + 20} ${y + s * (t + 6)} C${x + 8} ${y + s * (t + 4)}, ${x} ${y + s * t}, ${x} ${y + s * 2} C${x} ${y}, ${x + 4} ${y}, ${x + 10} ${y} L${x + 22} ${y}`;
 }
 
+// The mouth at rest: tongue low and flat, lips neutral, jaw closed. The animation moves from here
+// to the sound's position and back. It is an interpolation between two drawn poses, to show the
+// direction of the movement; it is not traced from articulatory recordings.
+const REST = { tip: [54, 100], top: [116, 78], lips: 'neutral' };
+
+// The paths that move, for a pose drawn with jaw opening j.
+function moving(m, j) {
+  const [tx, ty] = m.tip, [dx, dy] = m.top, lips = LIPS[m.lips], low = (y) => y + j;
+  return {
+    back: `M186 44 C188 80, 188 120, 186 ${low(160)}`,
+    floor: `M44 ${low(100)} C46 ${low(112)}, 56 ${low(120)}, 66 ${low(124)} C96 ${low(138)}, 140 ${low(146)}, 176 ${low(156)}`,
+    tongue: `M176 ${low(150)} C186 ${low(118)}, ${dx + 34} ${dy - 2}, ${dx} ${dy} C${dx - 26} ${dy + 1}, ${tx + 18} ${ty - 8}, ${tx} ${ty} C${tx - 3} ${ty + 7}, ${tx + 4} ${ty + 15}, 64 ${low(116)} C90 ${low(130)}, 140 ${low(140)}, 176 ${low(150)} Z`,
+    tooth: `M42 ${low(101)} C44 ${low(103)}, 49 ${low(103)}, 50 ${low(100)} L49 ${low(87)} C48 ${low(85)}, 45 ${low(85)}, 44 ${low(87)} Z`,
+    upper: lipPath(lips[0], true),
+    lower: lipPath([lips[1][0], low(lips[1][1]), lips[1][2]], false),
+  };
+}
+
+const CLASS = { back: 'm-wall', floor: 'm-wall', tongue: 'm-tongue', tooth: 'm-tooth', upper: 'm-lip', lower: 'm-lip' };
+
 export function mouthSvg(key) {
   const m = MOUTH[key];
   if (!m) return '';
-  const j = m.jaw || 0, [tx, ty] = m.tip, [dx, dy] = m.top;
-  const lips = LIPS[m.lips], low = (y) => y + j;
-  const tongue = `M176 ${low(150)} C186 ${low(118)}, ${dx + 34} ${dy - 2}, ${dx} ${dy} C${dx - 26} ${dy + 1}, ${tx + 18} ${ty - 8}, ${tx} ${ty} C${tx - 3} ${ty + 7}, ${tx + 4} ${ty + 15}, 64 ${low(116)} C90 ${low(130)}, 140 ${low(140)}, 176 ${low(150)} Z`;
-  const lower = [lips[1][0], low(lips[1][1]), lips[1][2]];
+  const j = m.jaw || 0, to = moving(m, j), from = moving(REST, 0);
+  // Starts when asked (begin="indefinite"): rest, move to the sound, hold, back to rest, twice.
+  const path = (k) => `<path class="${CLASS[k]}" d="${to[k]}">${from[k] === to[k] ? '' : `<animate attributeName="d" begin="indefinite" dur="2.6s" repeatCount="2" keyTimes="0;0.15;0.45;0.85;1" values="${from[k]};${from[k]};${to[k]};${to[k]};${from[k]}" />`}</path>`;
   return `
     <figure class="mouth">
       <svg viewBox="0 0 200 ${172 + j}" role="img" aria-label="Sơ đồ miệng nhìn ngang: ${m.label}">
         <path class="m-wall" d="M40 62 C46 56, 52 56, 58 60 C62 52, 74 46, 96 42 C114 40, 128 42, 138 46 C150 52, 158 62, 162 72 C163 78, 158 80, 156 74" />
-        <path class="m-wall" d="M186 44 C188 80, 188 120, 186 ${low(160)}" />
-        <path class="m-wall" d="M44 ${low(100)} C46 ${low(112)}, 56 ${low(120)}, 66 ${low(124)} C96 ${low(138)}, 140 ${low(146)}, 176 ${low(156)}" />
-        <path class="m-tongue" d="${tongue}" />
+        ${path('back')}${path('floor')}${path('tongue')}
         <path class="m-tooth" d="M40 62 C42 60, 48 60, 50 63 L48 81 C47 83, 44 83, 43 81 Z" />
-        <path class="m-tooth" d="M42 ${low(101)} C44 ${low(103)}, 49 ${low(103)}, 50 ${low(100)} L49 ${low(87)} C48 ${low(85)}, 45 ${low(85)}, 44 ${low(87)} Z" />
-        <path class="m-lip" d="${lipPath(lips[0], true)}" />
-        <path class="m-lip" d="${lipPath(lower, false)}" />
-        <circle class="m-at" cx="${m.at[0]}" cy="${m.at[1]}" r="6" />
+        ${path('tooth')}${path('upper')}${path('lower')}
+        <circle class="m-at" cx="${m.at[0]}" cy="${m.at[1]}" r="6"><animate attributeName="opacity" begin="indefinite" dur="2.6s" repeatCount="2" keyTimes="0;0.4;0.5;0.85;1" values="0;0;1;1;0" /></circle>
       </svg>
-      <figcaption>${m.label}</figcaption>
+      <figcaption>${m.label} <button type="button" class="linkish mouth-play">Xem chuyển động</button></figcaption>
     </figure>`;
+}
+
+// Plays the movement of the diagram the button belongs to.
+export function playMouth(button) {
+  button.closest('.mouth')?.querySelectorAll('animate').forEach((a) => a.beginElement());
 }

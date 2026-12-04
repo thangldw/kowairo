@@ -1,6 +1,6 @@
 // Practice history, kept on the device only.
 
-import { nextSchedule, nextStreak } from './session.js';
+import { boardRow, nextSchedule, nextStreak } from './session.js';
 
 const KEY = 'kowairo.progress.v1';
 const OLD_KEY = 'intona.progress.v1'; // the app's working name before release; read once so early progress carries over
@@ -106,6 +106,26 @@ export function saveVoiceHz(hz) {
   // Slow running average so one odd take does not move the hum far from the learner's voice.
   data.voiceHz = data.voiceHz ? data.voiceHz * 0.8 + hz * 0.2 : hz;
   write(data);
+}
+
+// Reading voice, device-wide because voices differ per machine: { rate, voice: { 'ja-JP': name } }.
+const VOICE_KEY = 'kowairo.voice';
+export function getVoicePref() {
+  try { const p = JSON.parse(localStorage.getItem(VOICE_KEY)); if (p && typeof p === 'object') return { rate: 0.85, voice: {}, ...p }; } catch { /* default */ }
+  return { rate: 0.85, voice: {} };
+}
+export function saveVoicePref(pref) {
+  try { localStorage.setItem(VOICE_KEY, JSON.stringify(pref)); } catch { /* storage unavailable */ }
+}
+
+// One row per profile for the household board, most takes this week first.
+export function profileBoard() {
+  const p = readProfiles();
+  return p.list.map((x) => {
+    let data = null;
+    try { data = JSON.parse(localStorage.getItem(keyOf(x.id))); } catch { /* unreadable: counts as empty */ }
+    return { id: x.id, name: x.name, current: x.id === p.current, ...boardRow(data, today()) };
+  }).sort((a, b) => b.takes - a.takes || b.streak - a.streak);
 }
 
 // The language the learner chose to practise; null until they pick one on first launch.
@@ -254,12 +274,44 @@ export function saveSoundScoring(lang, on) {
 
 // Backup: every key this app owns, as one JSON file. Importing replaces what is on the device.
 const BACKUP_PREFIX = 'kowairo.';
-export function exportBackup(storage = localStorage) {
+function backupKeys(storage) {
   const keys = {};
   for (let i = 0; i < storage.length; i++) {
     const k = storage.key(i);
     if (k.startsWith(BACKUP_PREFIX)) keys[k] = storage.getItem(k);
   }
+  return keys;
+}
+
+// Folder sync (desktop app): the backup is one file in a shared folder. `meta` is what this device
+// last wrote or took in: { hash, exported }. It lives outside the backup itself.
+const SYNC_META = 'kowairo-device.sync';
+export function backupHash(storage = localStorage) {
+  const keys = backupKeys(storage);
+  let h = 5381;
+  for (const k of Object.keys(keys).sort()) for (const ch of `${k}\u0000${keys[k]}\u0000`) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0;
+  return h.toString(36);
+}
+export function getSyncMeta() { try { return JSON.parse(localStorage.getItem(SYNC_META)) || {}; } catch { return {}; } }
+export function saveSyncMeta(meta) { try { localStorage.setItem(SYNC_META, JSON.stringify(meta)); } catch { /* storage unavailable */ } }
+// `remote` is the exported stamp of the file in the folder, or null. When another device wrote it:
+// 'pull' if this device has nothing new since its last sync, otherwise 'offer' (the learner chooses,
+// since the file is taken whole). 'push': this device has changes to write. 'idle': nothing to do.
+export function syncAction({ hash, meta, remote }) {
+  if (remote && remote !== meta.exported) return meta.exported && hash === meta.hash ? 'pull' : 'offer';
+  return !remote || hash !== meta.hash ? 'push' : 'idle';
+}
+
+// Which language a pasted text is in: kana means Japanese; Han alone follows the current language
+// when that is Japanese, otherwise Mandarin; Latin letters mean English.
+export function guessLang(text, current) {
+  if (/[ぁ-ゖァ-ヺ]/.test(text)) return 'ja';
+  if (/[一-鿿]/.test(text)) return current === 'ja' ? 'ja' : 'zh';
+  return /[A-Za-z]/.test(text) ? 'en' : current;
+}
+
+export function exportBackup(storage = localStorage) {
+  const keys = backupKeys(storage);
   return JSON.stringify({ app: 'kowairo', format: 1, exported: new Date().toISOString(), keys }, null, 1);
 }
 

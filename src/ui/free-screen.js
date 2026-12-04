@@ -120,8 +120,35 @@ async function finish() {
   const take = await deps.recorder.stop();
   await new Promise((r) => setTimeout(r, 30));
   s.phase = 'idle';
-  if (take) {
-    const x = resample(take.samples, take.sampleRate, SR), r = voiceReport(x, SR);
+  await analyse(take ? resample(take.samples, take.sampleRate, SR) : null);
+}
+
+export const MAX_IMPORT_SEC = 120;
+// Mono 16 kHz samples from decoded audio: channels averaged, cut to the first MAX_IMPORT_SEC.
+export function monoFrom(channels, sampleRate) {
+  const n = Math.min(channels[0].length, Math.round(MAX_IMPORT_SEC * sampleRate)), mix = new Float32Array(n);
+  for (const ch of channels) for (let i = 0; i < n; i++) mix[i] += ch[i] / channels.length;
+  return resample(mix, sampleRate, SR);
+}
+
+// A recording made elsewhere (a meeting, a voice memo) gets the same report as a take made here.
+async function importFile(file) {
+  if (!file || s.phase !== 'idle') return;
+  deps.player.stop();
+  Object.assign(s, { error: null, report: null, phase: 'analyzing' });
+  paint();
+  let x = null;
+  try {
+    const buf = await deps.player.context().decodeAudioData(await file.arrayBuffer());
+    x = monoFrom(Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c)), buf.sampleRate);
+  } catch { s.error = 'Không đọc được file này. Dùng file âm thanh m4a, mp3 hoặc wav.'; }
+  s.phase = 'idle';
+  await analyse(x);
+}
+
+async function analyse(x) {
+  if (x) {
+    const r = voiceReport(x, SR);
     if (!r || r.speakSec < MIN_SPEAK_SEC) s.error = `Bản thu quá ngắn để đo. Hãy nói ít nhất ${MIN_SPEAK_SEC + 4} giây.`;
     else { s.report = { r, rows: judge(r, deps.lang) }; s.take = { x }; deps.onReport?.(r); }
   }
@@ -160,6 +187,7 @@ function paint() {
         <p class="free-vi">${esc(vi)}</p>
         ${s.error ? `<p class="caution">${esc(s.error)}</p>` : ''}
         ${s.phase === 'recording' ? '<p class="hint">Đang thu. Bấm Dừng khi nói xong; app tự dừng sau 3 giây im lặng.</p>' : s.phase === 'analyzing' ? '<p class="hint">Đang đo…</p>' : ''}
+        ${s.phase === 'idle' && !s.report ? `<p class="hint"><label class="linkish">Hoặc dùng file ghi âm có sẵn<input type="file" id="free-file" accept="audio/*,video/mp4,.m4a,.mp3,.wav" hidden></label> (ghi âm cuộc họp, ghi chú giọng nói; app đo ${MAX_IMPORT_SEC} giây đầu và coi cả đoạn là giọng một người, nên hãy cắt lấy đoạn chỉ có bạn nói).</p>` : ''}
         ${report}
       </main>
       <footer class="actions">
@@ -169,6 +197,7 @@ function paint() {
       </footer>
     </div>`;
   document.getElementById('rec').addEventListener('click', toggle);
+  document.getElementById('free-file')?.addEventListener('change', (e) => importFile(e.target.files[0]));
   document.getElementById('free-say').addEventListener('click', () => deps.player.speak(q, deps.ttsLang));
   document.getElementById('free-next').addEventListener('click', () => { if (s.phase === 'idle') { s.idx++; Object.assign(s, { report: null, take: null, error: null }); paint(); } });
   document.getElementById('free-replay')?.addEventListener('click', () => deps.player.playSamples(s.take.x, SR));

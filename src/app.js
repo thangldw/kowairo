@@ -6,7 +6,8 @@ import { resample } from './dsp/resample.js';
 import { isDownloaded, loadEngine, LOCAL, MODELS, PAD_SEC, removeModel, supports } from './phoneme/engine.js';
 import { trackPitch } from './dsp/pitch.js';
 import { scoreEnglish, scoreStress, spokenPhones } from './phoneme/english.js';
-import { scoreJapanese, spokenKana } from './phoneme/japanese.js';
+import { scoreJapanese, spokenKana, spokenWords } from './phoneme/japanese.js';
+import { silences, locatePauses, unitStartsOf } from './scoring/phrasing.js';
 import { scoreMandarin, spokenPinyin } from './phoneme/mandarin.js';
 import { partEdges } from './scoring/sentence.js';
 import { leaveFree, renderFree } from './ui/free-screen.js';
@@ -17,7 +18,7 @@ import { PACKS } from './data/packs.js';
 import { VI_ERRORS } from './data/vi-errors.js';
 import { leaveStory, renderStory } from './ui/story-screen.js';
 import { leaveHandsfree, renderHandsfree } from './ui/handsfree-screen.js';
-import { mouthSvg } from './ui/mouth.js';
+import { mouthSvg, playMouth } from './ui/mouth.js';
 import { analyze } from './scoring/analyze.js';
 import { DRIVERS } from './scoring/langs.js';
 import { splitMorae } from './lang/kana.js';
@@ -34,7 +35,7 @@ import { numberItems } from './data/numbers.js';
 import { addResults, MIN_INDEX, pronunciationIndex, soundKeysOf, soundLabel, soundResults, weakSounds } from './scoring/sound-profile.js';
 import { nPVI, vowelOnsets } from './scoring/rhythm.js';
 import { addDays, buildCheck, buildLevelTest, buildQueue, buildSoundDrill, buildSoundCover, planPace, goalSession, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
-import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory, getStories, saveStory, getStoryDone, saveStoryDone } from './store.js';
+import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory, getVoicePref, saveVoicePref, backupHash, getSyncMeta, saveSyncMeta, syncAction, guessLang, profileBoard, getStories, saveStory, getStoryDone, saveStoryDone } from './store.js';
 import { drawChart } from './ui/chart.js';
 import { ICON, QUALITY_TEXT, micErrorText } from './ui/common.js';
 import { compactHtml, esc, headText, shortLabel, ttsText, wordHtml } from './ui/notation.js';
@@ -43,6 +44,7 @@ import { leaveShadow, renderShadow, repaintShadow } from './ui/shadow-screen.js'
 const $app = document.getElementById('app');
 const recorder = new Recorder();
 const player = new Player();
+player.pref = getVoicePref();
 
 let plan = null;     // today's queue: { lang, day, queue, results: {itemId: first verdict}, retried: Set }
 let autoTimer = 0;
@@ -343,6 +345,8 @@ function profilesHtml() {
       <button type="button" class="start ${x.id === p.current ? '' : 'alt'} small" data-profile="${x.id}" ${x.id === p.current ? 'aria-current="true"' : ''}>${esc(x.name)}</button>
       ${x.id === p.current ? '<button type="button" class="linkish" data-profile-rename>Đổi tên</button>' : ''}
       ${p.list.length > 1 ? `<button type="button" class="linkish" data-profile-del="${x.id}">Xoá</button>` : ''}</li>`).join('')}</ul>
+    ${p.list.length > 1 ? `<table class="board"><caption>Bảy ngày qua</caption><thead><tr><th>Người dùng</th><th>Lượt đọc</th><th>Đạt</th><th>Số ngày luyện</th><th>Chuỗi ngày</th></tr></thead>
+      <tbody>${profileBoard().map((r) => `<tr ${r.current ? 'aria-current="true"' : ''}><td>${esc(r.name)}</td><td>${r.takes}</td><td>${r.takes ? `${Math.round((100 * r.right) / r.takes)}%` : ''}</td><td>${r.days}/7</td><td>${r.streak}</td></tr>`).join('')}</tbody></table>` : ''}
     <form id="profile-form" class="key-form"><input type="text" id="profile-name" maxlength="24" placeholder="Tên người dùng mới" required><button type="submit" class="start alt small">Thêm người dùng</button></form>
     <p class="hint" id="profile-note" role="status"></p>
   </details>`;
@@ -359,6 +363,83 @@ function wireReminder() {
     status.textContent = t ? `Đang nhắc lúc ${t}.` : 'Chưa lưu được.';
   });
   document.getElementById('reminder-off').addEventListener('click', async () => { await desk.setReminder(null); input.value = ''; status.textContent = 'Đã tắt nhắc.'; });
+}
+
+// Desktop app: writes the backup to the sync folder when this device has changes, and reports
+// what it found: null (sync off) or { dir, exported, action }.
+async function syncTick(force = false) {
+  const sync = globalThis.kowairoDesktop?.sync, info = sync && await sync.get();
+  if (!info) return null;
+  const hash = backupHash(), action = force ? 'push' : syncAction({ hash, meta: getSyncMeta(), remote: info.exported });
+  if (action === 'push') {
+    const text = exportBackup(), exported = JSON.parse(text).exported;
+    if (await sync.write(text)) { saveSyncMeta({ hash, exported }); return { ...info, exported, action: 'pushed' }; }
+    return { ...info, action: 'failed' };
+  }
+  return { ...info, action };
+}
+
+function wireDesk() {
+  const desk = globalThis.kowairoDesktop;
+  if (!desk?.sync || !document.getElementById('sync-choose')) return;
+  const status = document.getElementById('sync-status'), offer = document.getElementById('sync-offer'), off = document.getElementById('sync-off');
+  const when = (iso) => new Date(iso).toLocaleString('vi-VN');
+  const show = (r) => {
+    if (!status.isConnected) return;
+    off.hidden = !r; offer.hidden = r?.action !== 'offer';
+    status.textContent = !r ? 'Chưa bật.' : r.action === 'pull' ? 'Đang lấy dữ liệu mới từ thư mục…' : r.action === 'offer' ? `Thư mục có dữ liệu từ máy khác, ghi lúc ${when(r.exported)}. Chọn dữ liệu muốn giữ.`
+      : r.action === 'failed' ? `Không ghi được vào ${r.dir}.` : `Đang đồng bộ với ${r.dir}${r.exported ? `, lần ghi gần nhất ${when(r.exported)}` : ''}.`;
+    if (r?.action === 'offer') document.querySelector('.sync').open = true;
+  };
+  // Takes the folder's data whole. The screen is redrawn from it; what the redraw itself stores
+  // (derived data) must not count as a change made here, so the hash is taken afterwards.
+  const pull = async () => {
+    const info = await desk.sync.get(), text = await desk.sync.read();
+    try { importBackup(text); } catch (err) { status.textContent = err.message; return; }
+    saveSyncMeta({ hash: backupHash(), exported: info.exported });
+    player.pref = getVoicePref(); plan = null;
+    setTimeout(() => saveSyncMeta({ hash: backupHash(), exported: info.exported }), 800);
+    const next = getLang() ? `#/${getLang()}` : '#/welcome';
+    if (location.hash === next) route(); else location.hash = next;
+  };
+  syncTick().then((r) => (r?.action === 'pull' ? pull() : show(r)));
+  document.getElementById('sync-choose').addEventListener('click', async () => { if (await desk.sync.choose()) show(await syncTick()); });
+  off.addEventListener('click', async () => { await desk.sync.off(); show(null); });
+  document.getElementById('sync-keep').addEventListener('click', async () => show(await syncTick(true)));
+  document.getElementById('sync-pull').addEventListener('click', pull);
+
+  desk.lookupKey().then((key) => {
+    const el = document.getElementById('lookup-note');
+    if (el) el.textContent = key ? `Sao chép một từ hoặc một câu ở bất kỳ app nào rồi bấm ${key.replace('CommandOrControl', '⌘').replaceAll('+', ' ')}: Kowairo mở ra với câu đó trong Câu của tôi, có phiên âm và chấm từng âm. App chỉ đọc clipboard đúng lúc bạn bấm phím tắt.` : 'Phím tắt tra câu chưa đăng ký được (có thể app khác đang dùng tổ hợp phím này).';
+  });
+  const srcStatus = document.getElementById('source-status'), srcOff = document.getElementById('source-off');
+  const showSrc = (dir) => { srcOff.hidden = !dir; srcStatus.textContent = dir ? `Đang chạy từ ${dir}.` : 'Đang chạy bản đi kèm app.'; };
+  desk.source.get().then(showSrc);
+  document.getElementById('source-choose').addEventListener('click', async () => {
+    const dir = await desk.source.choose();
+    if (dir) location.reload(); else srcStatus.textContent = 'Thư mục đó không có mã nguồn Kowairo (cần index.html, sw.js, src/app.js).';
+  });
+  srcOff.addEventListener('click', async () => { await desk.source.off(); location.reload(); });
+}
+
+// Voice and rate of the device's speech synthesis, per target language.
+function wireVoice() {
+  const pick = document.getElementById('voice-pick'), rate = document.getElementById('voice-rate');
+  if (!pick) return;
+  const lang = state.lang, tts = DRIVERS[lang].ttsLang;
+  const fill = () => {
+    const voices = player.voicesFor(tts), chosen = player.voiceFor(tts)?.name;
+    pick.innerHTML = voices.length ? voices.map((v) => `<option value="${esc(v.name)}" ${v.name === chosen ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('') : '<option value="">Máy chưa có giọng cho tiếng này</option>';
+  };
+  fill();
+  speechSynthesis.addEventListener('voiceschanged', () => { if (pick.isConnected) fill(); }, { once: true });
+  const save = () => {
+    player.pref = { ...player.pref, rate: +rate.value, voice: { ...player.pref.voice, ...(pick.value ? { [tts]: pick.value } : {}) } };
+    saveVoicePref(player.pref);
+  };
+  pick.addEventListener('change', save); rate.addEventListener('change', save);
+  const SAMPLE = { ja: 'こんにちは。今日もよろしくお願いします。', zh: '你好，很高兴认识你。', en: 'Hello, it is nice to meet you.' };
+  document.getElementById('voice-test').addEventListener('click', () => player.speak(SAMPLE[lang], tts));
 }
 
 function wireProfiles() {
@@ -569,7 +650,29 @@ function renderHome() {
         <p class="backup-row"><input type="time" id="reminder-time" aria-label="Giờ nhắc"><button type="button" class="start alt small" id="reminder-save">Lưu giờ nhắc</button>
           <button type="button" class="linkish" id="reminder-off">Tắt nhắc</button><span id="reminder-status" role="status"></span></p>
       </details>` : ''}
+      ${'speechSynthesis' in window ? `<details class="note voice-pref">
+        <summary>Giọng đọc mẫu</summary>
+        <p>Giọng đọc là giọng tổng hợp của máy. Chọn giọng nam, nữ hoặc vùng miền khác nếu máy có, và tốc độ đọc. Trên Mac, tải thêm giọng ở Cài đặt hệ thống, mục Trợ năng, Nội dung được đọc.</p>
+        <p class="backup-row"><select id="voice-pick" aria-label="Giọng đọc"></select>
+          <select id="voice-rate" aria-label="Tốc độ đọc">${[[0.6, 'Rất chậm'], [0.75, 'Chậm'], [0.85, 'Hơi chậm (mặc định)'], [1, 'Bình thường']].map(([v, l]) => `<option value="${v}" ${player.pref.rate === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+          <button type="button" class="start alt small" id="voice-test">Nghe thử</button></p>
+      </details>` : ''}
       ${profilesHtml()}
+      ${globalThis.kowairoDesktop?.sync ? `<details class="note sync">
+        <summary>Đồng bộ qua thư mục</summary>
+        <p>Chọn một thư mục dùng chung giữa các máy (iCloud Drive, Dropbox, ổ mạng). App ghi toàn bộ tiến độ vào file kowairo-sync.json ở đó mỗi khi có thay đổi, và hỏi bạn khi thấy dữ liệu từ máy khác. Trên iPhone, dùng Sao lưu tiến độ, Nhập file để lấy file này. API key của Claude không nằm trong file.</p>
+        <p class="backup-row"><button type="button" class="start alt small" id="sync-choose">Chọn thư mục</button>
+          <button type="button" class="linkish" id="sync-off" hidden>Tắt đồng bộ</button><span id="sync-status" role="status"></span></p>
+        <p class="backup-row" id="sync-offer" hidden><button type="button" class="start small" id="sync-pull">Dùng dữ liệu trong thư mục</button>
+          <button type="button" class="start alt small" id="sync-keep">Giữ dữ liệu máy này và ghi đè</button></p>
+      </details>
+      <details class="note desk">
+        <summary>Tra câu từ bất kỳ đâu, cập nhật app</summary>
+        <p id="lookup-note"></p>
+        <p>Cập nhật không cần cài lại: chọn thư mục mã nguồn Kowairo trên máy (bản git clone). App chạy phần web từ thư mục đó, nên mỗi lần <code>git pull</code> là có bản mới sau khi mở lại app.</p>
+        <p class="backup-row"><button type="button" class="start alt small" id="source-choose">Chọn thư mục mã nguồn</button>
+          <button type="button" class="linkish" id="source-off" hidden>Dùng lại bản đi kèm app</button><span id="source-status" role="status"></span></p>
+      </details>` : ''}
       <details class="note backup">
         <summary>Sao lưu tiến độ</summary>
         <p>Tiến độ chỉ nằm trên máy này và mất nếu bạn gỡ app. Xuất ra file để giữ, nhập lại khi cài mới hoặc chuyển máy. Nhập file sẽ thay toàn bộ tiến độ hiện có.</p>
@@ -586,6 +689,8 @@ function renderHome() {
   wireGoal();
   wireProfiles();
   wireReminder();
+  wireVoice();
+  wireDesk();
   // Close the menu when a click lands outside it.
   $app.querySelector('.home').addEventListener('click', (e) => {
     const menu = document.getElementById('menu');
@@ -1282,6 +1387,14 @@ const SOUNDS = {
         // No usable pitch on enough morae: undecided, rather than falling back to the contour templates.
         ctx.assist = a || { verdict: 'uncertain', detectedId: DRIVERS.ja.expectedId(ctx.item) };
       }
+      // Sentences: a pause inside a word (with its particle) breaks the phrase.
+      const words = ctx.samples && spokenWords(ctx.item);
+      if (r && words?.length > 1 && words.join('') === kana && r.morae.length === splitMorae(kana).length) {
+        const counts = words.map((w) => splitMorae(w).length), starts = unitStartsOf(words, (w) => splitMorae(w).length);
+        const wordAt = (m) => { let at = 0; return words.find((w, i) => (at += counts[i]) > m); };
+        ctx.breaks = locatePauses(silences(ctx.samples, 16000), r.morae.map((m) => m.onset - PAD_SEC), starts, r.morae.map((m) => m.kind))
+          .filter((p) => !p.boundary).map((p) => ({ word: wordAt(p.after), sec: p.sec }));
+      }
       if (ctx) ctx.results = soundResults('ja', r);
       return r && r.morae.map((m) => ({ shown: m.kana, verdict: m.verdict, note: m.verdict === 'ok' ? '' : m.verdict === 'wrong' ? `nghe giống ${m.heard}` : MORA_NOTE[m.verdict] }));
     },
@@ -1357,9 +1470,9 @@ async function scoreSounds(item, take, out) {
     const samples = resample(take.samples, take.sampleRate, 16000);
     // A prosody item, or a sound drill whose word has a known pattern that was classified (out.pitch).
     const judged = out.result && !out.result.kind ? out.result : out.pitch?.ranked ? out.pitch : null;
-    const ctx = { item: judged === out.pitch ? pitchItem(lang, item) : item, samples, prosody: !!judged, assist: null };
+    const ctx = { item: judged && judged === out.pitch ? pitchItem(lang, item) : item, samples, prosody: !!judged, assist: null };
     const chips = SOUNDS[lang].score(await engine.run(samples), engine.vocab, target, ctx);
-    Object.assign(mine, chips ? { status: 'done', chips, lang } : { status: 'short' });
+    Object.assign(mine, chips ? { status: 'done', chips, lang, breaks: ctx.breaks || [] } : { status: 'short' });
     saveSoundResults(lang, ctx.results);
     if (plan && ctx.results) plan.sounds = addResults(plan.sounds || {}, ctx.results);
     if (ctx.assist && judged) applyAssist(judged, ctx.assist);
@@ -1408,6 +1521,7 @@ function paintSounds() {
     <h3>Từng âm${long ? `: ${s.chips.length - bad.length}/${s.chips.length} đúng` : ''}</h3>
     <div class="snds" lang="${htmlLang(s.lang)}">${shown.map((c) => `
       <span class="snd snd-${c.verdict}" data-verdict="${c.verdict}"><b>${esc(c.shown)}</b><small lang="vi">${esc(c.note)}</small></span>`).join('')}</div>
+    ${s.breaks?.length ? `<p class="caution" id="breaks">Bạn ngừng giữa cụm ${s.breaks.map((b) => `<b lang="ja">${esc(b.word)}</b> (${b.sec.toFixed(1)} giây)`).join(', ')}. Người bản ngữ chỉ ngừng ở ranh giới giữa các cụm: đọc liền mỗi cụm một hơi, muốn nghỉ thì nghỉ sau trợ từ.</p>` : ''}
     <p class="hint">${bad.length ? `Đọc lại và chú ý các ô được đánh dấu. ${SOUNDS[s.lang].hint}` : 'Model nghe đủ và đúng mọi âm.'}</p>
     ${bad.length && getApiKey() ? (s.explain === undefined ? '<p><button type="button" class="start alt small" id="explain">Giải thích lỗi bằng lời (Claude)</button></p>'
       : s.explain === null ? '<p class="hint">Claude đang giải thích…</p>'
@@ -1565,6 +1679,16 @@ function wireInstall() {
 
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; wireInstall(); });
 window.addEventListener('hashchange', route);
+document.addEventListener('click', (e) => { const b = e.target.closest?.('.mouth-play'); if (b) playMouth(b); });
+// Desktop app: changes reach the sync folder when the window loses focus, and a sentence copied
+// elsewhere arrives through the look-up shortcut.
+window.addEventListener('blur', () => { syncTick().catch(() => {}); });
+globalThis.kowairoDesktop?.onLookup?.(async (text) => {
+  const lang = guessLang(text, getLang() || 'ja');
+  try { await keepSentence(lang, text); } catch { location.hash = `#/${lang}/mine`; return; }
+  const i = getMine(lang).findIndex((e) => e.text === text);
+  location.hash = i >= 0 ? practiceHref(lang, 'mine', i) : `#/${lang}/mine`;
+});
 window.addEventListener('resize', paintChart);
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintChart);
 document.addEventListener('visibilitychange', () => {

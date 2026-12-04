@@ -234,6 +234,19 @@ model's alignment) run the app's code on recorded words; `tools/prosody-bench-ma
   with monthly snapshots (`pronunciationIndex`); first and latest takes of own sentences in IndexedDB
   (`src/audio/takes.js`); hands-free conversation; a daily reminder in the desktop shell
   (`desktop/preload.js`, `reminder:*` IPC in `desktop/main.js`).
+- Phrasing, Japanese lesson sentences (`src/scoring/phrasing.js`): silences of 0.2 s or more are found by
+  energy and placed at mora junctions from the phoneme alignment; one inside a word-with-particle is
+  reported. On 200 JSUT sentences (one native speaker, read speech) no such pause occurred in 3421
+  within-phrase junctions, so no sentence was flagged; pauses of 0.25 s and 0.35 s inserted inside a
+  phrase were found at the right junction in 98% of sentences (`tools/ja-phrasing-bench.mjs`,
+  `tools/ja-phrasing-insert.py`). Inserted pauses are not learner speech: the detection rate on real
+  learners is unmeasured. Emphasis is not scored.
+- Mouth diagrams animate between a rest pose and the target pose. This is an interpolation of two
+  drawings and shows the direction of movement only.
+- Desktop shell extras (`desktop/main.js`): look-up shortcut (reads the clipboard only when pressed),
+  folder sync (`kowairo-sync.json`, whole-file; `syncAction` in `src/store.js` decides push, pull or ask),
+  and a source folder served before the bundled web files. Checked with Electron on Linux only; the
+  shortcut, the folder dialogs and iCloud Drive behaviour are unverified on macOS.
 - Mini-stories (`src/ui/story-screen.js`, `src/data/stories.js`): listen-and-answer practice in the
   TPRS / Effortless English manner. A spoken answer passes when 80% of the key phrase's tokens are
   heard (`answerOk`); this checks content, not pronunciation, and the 80% is a design choice, not measured.
