@@ -1103,3 +1103,6 @@ button, a, summary, label { touch-action: manipulation; }
 .goal-bar span { display: block; height: 100%; background: var(--model); }
 .weak-sounds-list { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; }
 .weak-sounds-list li { display: flex; align-items: center; gap: 0.4rem; }
+
+.profile-list { list-style: none; padding: 0; margin: 0.5rem 0; display: grid; gap: 0.4rem; }
+.profile-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }

@@ -24,7 +24,7 @@ import { readingOf } from './g2p/index.js';
 import { addResults, soundKeysOf, soundLabel, soundResults, weakSounds } from './scoring/sound-profile.js';
 import { nPVI, vowelOnsets } from './scoring/rhythm.js';
 import { addDays, buildCheck, buildLevelTest, buildQueue, buildSoundDrill, buildSoundCover, planPace, goalSession, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
-import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal } from './store.js';
+import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile } from './store.js';
 import { drawChart } from './ui/chart.js';
 import { ICON, QUALITY_TEXT, micErrorText } from './ui/common.js';
 import { compactHtml, esc, headText, shortLabel, ttsText, wordHtml } from './ui/notation.js';
@@ -290,6 +290,43 @@ function wireBackup() {
   });
 }
 
+// People sharing this device: each has their own progress, goal, own sentences and weak sounds.
+function profilesHtml() {
+  const p = getProfiles();
+  return `<details class="note profiles" ${p.list.length > 1 ? 'open' : ''}>
+    <summary>Người dùng${p.list.length > 1 ? `: ${esc(p.list.find((x) => x.id === p.current).name)}` : ''}</summary>
+    <p>Mỗi người trong nhà có tiến độ, mục tiêu, câu riêng và danh sách âm yếu riêng trên máy này.</p>
+    <ul class="profile-list">${p.list.map((x) => `<li>
+      <button type="button" class="start ${x.id === p.current ? '' : 'alt'} small" data-profile="${x.id}" ${x.id === p.current ? 'aria-current="true"' : ''}>${esc(x.name)}</button>
+      ${x.id === p.current ? '<button type="button" class="linkish" data-profile-rename>Đổi tên</button>' : ''}
+      ${p.list.length > 1 ? `<button type="button" class="linkish" data-profile-del="${x.id}">Xoá</button>` : ''}</li>`).join('')}</ul>
+    <form id="profile-form" class="key-form"><input type="text" id="profile-name" maxlength="24" placeholder="Tên người dùng mới" required><button type="submit" class="start alt small">Thêm người dùng</button></form>
+    <p class="hint" id="profile-note" role="status"></p>
+  </details>`;
+}
+
+function wireProfiles() {
+  // Everything on screen belongs to the current profile: switching re-reads the route.
+  // The new person's own language, not the one in the address bar (which would be saved as theirs).
+  const reload = () => {
+    plan = null;
+    const next = getLang() ? `#/${getLang()}` : '#/welcome';
+    if (location.hash === next) route(); else location.hash = next;
+  };
+  document.querySelectorAll('[data-profile]').forEach((b) => b.addEventListener('click', () => { switchProfile(b.dataset.profile); reload(); }));
+  document.getElementById('profile-form')?.addEventListener('submit', (e) => { e.preventDefault(); addProfile(document.getElementById('profile-name').value); reload(); });
+  document.querySelector('[data-profile-rename]')?.addEventListener('click', () => {
+    const input = document.getElementById('profile-name'), note = document.getElementById('profile-note');
+    if (!input.value.trim()) { note.textContent = 'Gõ tên mới vào ô bên trên rồi bấm Đổi tên lần nữa.'; input.focus(); return; }
+    renameProfile(getProfiles().current, input.value); reload();
+  });
+  document.querySelectorAll('[data-profile-del]').forEach((b) => b.addEventListener('click', () => {
+    // Deleting removes that person's progress for good, so it takes a second press.
+    if (b.dataset.armed) { removeProfile(b.dataset.profileDel); reload(); return; }
+    b.dataset.armed = '1'; b.textContent = 'Bấm lần nữa để xoá hẳn tiến độ của người này';
+  }));
+}
+
 // A goal (finish up to a level by a date) and the pace it needs; the daily session grows to match.
 function goalHtml(lang) {
   const goal = getGoal(lang), lesson = LESSONS[lang];
@@ -423,6 +460,7 @@ function renderHome() {
         <p>Dùng micro của máy, giữ cách miệng một gang tay, ở chỗ yên tĩnh. Tai nghe Bluetooth nén âm thanh rất mạnh khi bật micro, nên tháo ra khi luyện.</p>
         <p>Âm thanh được phân tích ngay trên máy và không gửi đi đâu. App chạy được khi không có mạng.</p>
       </details>
+      ${profilesHtml()}
       <details class="note backup">
         <summary>Sao lưu tiến độ</summary>
         <p>Tiến độ chỉ nằm trên máy này và mất nếu bạn gỡ app. Xuất ra file để giữ, nhập lại khi cài mới hoặc chuyển máy. Nhập file sẽ thay toàn bộ tiến độ hiện có.</p>
@@ -437,6 +475,7 @@ function renderHome() {
   wireSoundsCard();
   wireBackup();
   wireGoal();
+  wireProfiles();
   // Close the menu when a click lands outside it.
   $app.querySelector('.home').addEventListener('click', (e) => {
     const menu = document.getElementById('menu');

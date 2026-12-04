@@ -35,7 +35,7 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 24. done — Goal with a date: pace per day, daily session sized to match. Paid.
 25. partly — Weekly progress (done); old-versus-new recordings of the same sentence (open).
 26. open — Daily reminders.
-27. open — Family profiles. Paid.
+27. done — Family profiles: separate progress, goal, own sentences and weak sounds per person. Paid.
 28. open — Sync across devices. Paid.
 
 ## E. Platform

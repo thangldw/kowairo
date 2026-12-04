@@ -8,16 +8,58 @@ import { addResults } from './scoring/sound-profile.js';
 
 export const today = () => new Date().toLocaleDateString('sv'); // YYYY-MM-DD in local time
 
-function read() {
+// Profiles: several people on one device, each with their own progress. The first profile keeps
+// the original storage key, so existing progress stays where it is; others get KEY.<id>.
+const PROFILES_KEY = 'kowairo.profiles';
+const DEFAULT_PROFILE = { id: 'default', name: 'Tôi' };
+function readProfiles() {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY)) || { items: {} };
+    const p = JSON.parse(localStorage.getItem(PROFILES_KEY));
+    if (p?.list?.length && p.list.some((x) => x.id === p.current)) return p;
+  } catch { /* fall through */ }
+  return { current: 'default', list: [DEFAULT_PROFILE] };
+}
+const writeProfiles = (p) => { try { localStorage.setItem(PROFILES_KEY, JSON.stringify(p)); } catch { /* storage unavailable */ } };
+const keyOf = (id) => (id === 'default' ? KEY : `${KEY}.${id}`);
+
+export const getProfiles = () => readProfiles();
+export function addProfile(name) {
+  const p = readProfiles(), id = `p${Date.now().toString(36)}`;
+  p.list.push({ id, name: name.trim().slice(0, 24) || 'Người dùng' });
+  p.current = id;
+  writeProfiles(p);
+  return id;
+}
+export function switchProfile(id) {
+  const p = readProfiles();
+  if (p.list.some((x) => x.id === id)) { p.current = id; writeProfiles(p); }
+}
+export function renameProfile(id, name) {
+  const p = readProfiles(), x = p.list.find((y) => y.id === id);
+  if (x && name.trim()) { x.name = name.trim().slice(0, 24); writeProfiles(p); }
+}
+// Removes a profile and its progress. The last remaining profile cannot be removed.
+export function removeProfile(id) {
+  const p = readProfiles();
+  if (p.list.length < 2 || !p.list.some((x) => x.id === id)) return false;
+  p.list = p.list.filter((x) => x.id !== id);
+  if (p.current === id) p.current = p.list[0].id;
+  writeProfiles(p);
+  try { localStorage.removeItem(keyOf(id)); } catch { /* storage unavailable */ }
+  return true;
+}
+
+function read() {
+  const key = keyOf(readProfiles().current);
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? (key === KEY ? localStorage.getItem(OLD_KEY) : null)) || { items: {} };
   } catch {
     return { items: {} };
   }
 }
 
 function write(data) {
-  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* storage unavailable: progress is not kept */ }
+  try { localStorage.setItem(keyOf(readProfiles().current), JSON.stringify(data)); } catch { /* storage unavailable: progress is not kept */ }
 }
 
 export function getProgress(lang) {

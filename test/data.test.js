@@ -172,3 +172,26 @@ test('conversation extras: own scene, report prompt, flagged sounds', async () =
   const turns = [{ who: 'me', sounds: [{ shown: 'つ', verdict: 'wrong' }, { shown: 'か', verdict: 'ok' }] }, { who: 'ai' }, { who: 'me', sounds: [{ shown: 'つ', verdict: 'unclear' }, { shown: 'ー', verdict: 'short' }] }, { who: 'me', sounds: 'loading' }];
   assert.deepEqual(t.flaggedSounds(turns), [{ shown: 'つ', n: 2 }, { shown: 'ー', n: 1 }]);
 });
+
+test('profiles: separate progress per person, first profile keeps the original key', async () => {
+  const mem = new Map();
+  globalThis.localStorage = { get length() { return mem.size; }, key: (i) => [...mem.keys()][i], getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const st = await import('../src/store.js');
+  mem.set('kowairo.progress.v1', JSON.stringify({ items: {}, lang: 'ja', goals: { ja: { level: 'beginner', date: '2026-12-31' } } }));
+  assert.deepEqual(st.getProfiles().list.map((p) => p.id), ['default']);
+  assert.equal(st.getGoal('ja').level, 'beginner');
+  const kid = st.addProfile('  Bé Na  ');
+  assert.equal(st.getProfiles().current, kid);
+  assert.equal(st.getGoal('ja'), null);                               // a new person starts empty
+  st.saveGoal('ja', { level: 'foundation', date: '2027-01-31' });
+  assert.ok(mem.has(`kowairo.progress.v1.${kid}`));
+  st.switchProfile('default');
+  assert.equal(st.getGoal('ja').level, 'beginner');                   // the first person's data is untouched
+  st.renameProfile('default', 'Thắng');
+  assert.deepEqual(st.getProfiles().list.map((p) => p.name), ['Thắng', 'Bé Na']);
+  assert.ok(st.exportBackup(globalThis.localStorage).includes(kid)); // backups carry every profile
+  assert.equal(st.removeProfile(kid), true);
+  assert.ok(!mem.has(`kowairo.progress.v1.${kid}`));
+  assert.equal(st.removeProfile('default'), false);                   // never the last one
+  delete globalThis.localStorage;
+});
