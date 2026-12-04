@@ -371,3 +371,38 @@ test('dictation compares by sound: kana, pinyin syllables, words', async () => {
   assert.deepEqual([c.right, c.extra], [4, 2]);
   assert.deepEqual(compare(['a'], []).marks, [false]);
 });
+
+test('numbers: readings follow the rules and their exceptions, items are scoreable', async () => {
+  const n = await import('../src/data/numbers.js');
+  const { spokenKana } = await import('../src/phoneme/japanese.js');
+  const { spokenPinyin } = await import('../src/phoneme/mandarin.js');
+  const { parsePinyin } = await import('../src/phoneme/pinyin.js');
+  const { kanaToPhonemes } = await import('../src/phoneme/kana.js');
+  assert.equal(n.jaNumber(3680), 'さんぜんろっぴゃくはちじゅう');
+  assert.equal(n.jaNumber(18800), 'いちまんはっせんはっぴゃく');
+  assert.equal(n.jaNumber(10), 'じゅう');
+  assert.equal(n.jaNumber(314), 'さんびゃくじゅうよん');
+  assert.equal(n.jaTime(9, 10, false), 'ごぜんくじじゅっぷん');
+  assert.equal(n.jaTime(7, 0, true), 'ごごしちじ');
+  assert.equal(n.jaDate(4, 1) + n.jaDate(9, 20) + n.jaDate(7, 14), 'しがつついたちくがつはつかしちがつじゅうよっか');
+  assert.deepEqual([3008, 3080, 110, 12, 2222, 205, 20].map(n.zhNumber), ['三千零八', '三千零八十', '一百一十', '十二', '两千二百二十二', '两百零五', '二十']);
+  assert.equal(n.zhTime(2, 30, false) + n.zhTime(3, 5, true) + n.zhDate(12, 4), '上午两点半下午三点零五分十二月四号');
+  assert.deepEqual(n.zhPinyin('两点半'), ['liang3', 'dian3', 'ban4']);
+  assert.equal(n.enNumber(3480).join(' '), 'three thousand four hundred eighty');
+  assert.equal(n.enPrice(1, 5).join(' '), 'one dollar and five cents');
+  assert.equal(n.enTime(2, 5, true).join(' ') + ' / ' + n.enTime(11, 0, false).join(' '), "two oh five in the afternoon / eleven o'clock in the morning");
+  assert.equal(n.enDate(12, 23).join(' ') + ' ' + n.enDate(3, 30).join(' '), 'december twenty third march thirtieth');
+  for (const lang of ['ja', 'zh', 'en']) {
+    for (const day of ['2026-12-04', '2026-12-05', '2027-01-01']) {
+      const items = n.numberItems(lang, day);
+      assert.equal(items.length, 12, `${lang} ${day}`);
+      assert.equal(new Set(items.map((i) => i.id)).size, 12);
+      for (const it of items) {
+        if (lang === 'ja') assert.ok(kanaToPhonemes(spokenKana(it)).length > 2, it.text);
+        if (lang === 'zh') { assert.ok(!/一[百千万块点]/.test(it.reading), it.reading); assert.ok(parsePinyin(spokenPinyin(it).map((x) => x.numbered).join(' ')).every((s) => !s.error), it.reading); }
+        if (lang === 'en') assert.ok(it.custom.phones.length > 2 && it.custom.phones.every(Boolean), it.text);
+      }
+    }
+    assert.deepEqual(n.numberItems(lang, '2026-12-04').map((i) => i.id), n.numberItems(lang, '2026-12-04').map((i) => i.id)); // same day, same set
+  }
+});

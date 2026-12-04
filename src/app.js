@@ -22,6 +22,7 @@ import { buildTemplate } from './scoring/template.js';
 import { assessAccent } from './scoring/ja-accent.js';
 import { loadNative, nativeFor, nativeUrl } from './audio/native.js';
 import { readingOf } from './g2p/index.js';
+import { numberItems } from './data/numbers.js';
 import { addResults, soundKeysOf, soundLabel, soundResults, weakSounds } from './scoring/sound-profile.js';
 import { nPVI, vowelOnsets } from './scoring/rhythm.js';
 import { addDays, buildCheck, buildLevelTest, buildQueue, buildSoundDrill, buildSoundCover, planPace, goalSession, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
@@ -66,6 +67,15 @@ function syncMine(lang) {
   return g;
 }
 
+// Today's numbers, prices, times and dates: one more virtual group, regenerated each day.
+function syncNumbers(lang) {
+  const lesson = LESSONS[lang];
+  let g = lesson.groups.find((x) => x.id === 'numbers');
+  if (!g) { g = { id: 'numbers', title: 'Số, giá tiền, giờ, ngày tháng', concept: [''], items: [], day: null }; lesson.groups.push(g); }
+  if (g.day !== today()) { g.items = numberItems(lang, today()); g.day = today(); }
+  return g;
+}
+
 function parseHash() {
   const [lang, groupId, idx] = location.hash.replace(/^#\/?/, '').split('/');
   if (lang === 'welcome') { state.screen = 'welcome'; state.group = null; state.session = null; return; }
@@ -76,7 +86,7 @@ function parseHash() {
   state.session = null;
   if (!chosen) { state.screen = 'welcome'; state.group = null; return; }
   state.lang = chosen;
-  if (LESSONS[state.lang]) syncMine(state.lang);
+  if (LESSONS[state.lang]) { syncMine(state.lang); syncNumbers(state.lang); }
   const testLevel = groupId?.startsWith('test-') ? LESSONS[state.lang].levels.find((l) => `test-${l.id}` === groupId) : null;
   const soundKey = groupId?.startsWith('snd~') ? decodeURIComponent(groupId.slice(4)) : null;
   if (groupId === 'today' || groupId === 'check' || testLevel || soundKey) {
@@ -440,6 +450,12 @@ function renderHome() {
               <span class="group-desc">Dán câu bạn sắp phải nói; app tự phiên âm và tạo bài luyện có chấm từng âm.${getMine(state.lang).length ? ` Đang có ${getMine(state.lang).length} câu.` : ''}</span>
             </span>
           </a>
+          <a class="group" href="#/${state.lang}/numbers">
+            <span class="group-text">
+              <span class="group-title">Số, giá tiền, giờ, ngày tháng</span>
+              <span class="group-desc">Mười hai mục mới mỗi ngày, đọc theo đúng quy tắc và ngoại lệ, có chấm từng âm.</span>
+            </span>
+          </a>
           <a class="group" href="#/dictation">
             <span class="group-text">
               <span class="group-title">Nghe chép</span>
@@ -541,6 +557,22 @@ function itemCard(lang, group, item, idx, progress) {
     </a>`;
 }
 
+function renderNumbers() {
+  const lang = state.lang, group = syncNumbers(lang), progress = getProgress(lang);
+  $app.innerHTML = `
+    <div class="practice">
+      <header class="bar"><a class="bar-back" href="#/${lang}" aria-label="Về trang chính">${ICON.prev}</a><span class="bar-title">${esc(group.title)}</span><span></span></header>
+      <main class="lesson">
+        <h1>${esc(group.title)}</h1>
+        <p class="lesson-kind">Mười hai mục mới mỗi ngày: nhìn con số, đọc thành tiếng, rồi nghe mẫu và xem app chấm từng âm. Đây là phần dễ vấp nhất khi làm việc, vì cách đọc có nhiều ngoại lệ.</p>
+        <ul class="mine-list">${group.items.map((it, i) => `
+          <li><a class="card wide" href="${practiceHref(lang, 'numbers', i)}">
+            <span class="card-top"><span class="mem mem-${memoryState(progress[it.id])}"></span><span class="card-vi">${esc(it.vi)}</span></span>
+            <span class="card-head long">${esc(it.text)}</span></a></li>`).join('')}</ul>
+      </main>
+    </div>`;
+}
+
 function renderMine(note = '') {
   const lang = state.lang, group = syncMine(lang), progress = getProgress(lang);
   state.group = group;
@@ -585,6 +617,7 @@ function renderMine(note = '') {
 function renderLesson() {
   const { lang, group } = state;
   if (group.id === 'mine') return renderMine();
+  if (group.id === 'numbers') return renderNumbers();
   const level = LESSONS[lang].levels.find((l) => l.units.includes(group));
   const progress = getProgress(lang);
   const firstOpen = Math.max(0, group.items.findIndex((it) => !progress[it.id]?.passed));

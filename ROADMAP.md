@@ -16,7 +16,7 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 9. open — Goal courses: interview, client meeting, presentation, phone, keigo, IT English. Paid.
 10. open — Course built around the typical errors of Vietnamese speakers. Paid.
 11. done — Dictation at natural speed on the library clips, compared by sound.
-12. open — Numbers, dates, names, addresses.
+12. partly — Numbers, prices, times and dates generated daily by rule (names and addresses open).
 13. partly — Imported audio is cut into sentences (max 3 minutes) and each can be transcribed on the device; no link import.
 14. partly — Native recordings for the whole course: 24 of 313 found words (run tools/fetch-native-audio.py).
 15. open — Several model voices (male, female, slow, regional). Paid.
