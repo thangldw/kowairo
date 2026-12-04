@@ -217,6 +217,9 @@ model's alignment) run the app's code on recorded words; `tools/prosody-bench-ma
   sentences as items of a virtual group `mine`, so practice, per-sound chips and spaced review apply.
   Free speaking and conversation score the transcript the same way. Pitch accent of free Japanese
   text is not scored (no accent dictionary on the device).
+- Shadowing library (`audio/shadow/`): 24 native clips per language from FLEURS (CC BY 4.0), 4 to 11
+  seconds, short to long, each with its text and the Vietnamese sentence FLEURS pairs with it. They
+  load into the same shadowing flow as an imported file.
 - Browser memory per model (Chrome, private memory): Japanese about 0.45 GB, English 1.1 GB,
   Mandarin 1.2 GB once loaded, with peaks about 0.1-0.25 GB higher while loading.
 

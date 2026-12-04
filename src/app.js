@@ -116,7 +116,7 @@ function route() {
   leaveTalk();
   parseHash();
   Object.assign(state, { phase: 'idle', outcome: null, take: null, error: null, rated: null, ear: null, sounds: null });
-  if (state.screen === 'shadow') renderShadow($app, { recorder, player, backHref: `#/${state.lang}` });
+  if (state.screen === 'shadow') renderShadow($app, { recorder, player, lang: state.lang, backHref: `#/${state.lang}` });
   else if (state.screen === 'talk') renderTalk($app, { recorder, player, lang: state.lang, ttsLang: DRIVERS[state.lang].ttsLang, backHref: `#/${state.lang}`,
     scoreSounds: supports(state.lang) && getSoundScoring(state.lang) ? (x, text, reading) => scoreSaid(state.lang, x, text, reading) : null });
   else if (state.screen === 'free') renderFree($app, { recorder, player, lang: state.lang, ttsLang: DRIVERS[state.lang].ttsLang, backHref: `#/${state.lang}`,

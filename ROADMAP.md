@@ -12,7 +12,7 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 7. open — Sentence intonation scoring (emphasis, phrasing): no labelled data yet.
 
 ## B. Content
-8. open — Shadowing library of native clips by work topic, with text and translation.
+8. partly — Shadowing library: 24 native clips per language with text and translation (general topics, FLEURS); work-topic clips still open.
 9. open — Goal courses: interview, client meeting, presentation, phone, keigo, IT English. Paid.
 10. open — Course built around the typical errors of Vietnamese speakers. Paid.
 11. open — Dictation at natural speed.

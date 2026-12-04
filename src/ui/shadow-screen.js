@@ -78,7 +78,20 @@ function loadReference(x, name) {
   Object.assign(s, { ref: { x, name, phrases }, sel: 0, step: 0, cmp: null, take: null, blocked: null, error: null });
 }
 
-async function onFile(file) {
+// The bundled library: native clips with their text and a Vietnamese translation (audio/shadow/library.json).
+let library = null;
+async function loadLibrary() {
+  if (library) return;
+  try { const r = await fetch('audio/shadow/library.json'); library = r.ok ? await r.json() : { clips: {} }; } catch { library = { clips: {} }; }
+  if (!s.ref && document.getElementById('shadow')) paint();
+}
+
+async function onLibrary(clip) {
+  const r = await fetch(`audio/shadow/${clip.file}`);
+  await onFile({ name: 'Thư viện', arrayBuffer: () => r.arrayBuffer() }, { text: clip.text, vi: clip.vi });
+}
+
+async function onFile(file, extra = {}) {
   s.error = null;
   s.phase = 'loading';
   paint();
@@ -91,6 +104,7 @@ async function onFile(file) {
       for (let i = 0; i < len; i++) mono[i] += ch[i] / audio.numberOfChannels;
     }
     loadReference(resample(mono, audio.sampleRate, SR), file.name);
+    if (s.ref) Object.assign(s.ref, extra);
   } catch {
     s.error = 'Không đọc được file này. Dùng file mp3, m4a hoặc wav.';
   }
@@ -169,6 +183,7 @@ function measures(c) {
 
 function paint() {
   const busy = s.phase !== 'idle';
+  const clips = library?.clips?.[deps.lang] || [];
   const head = `
     <header class="bar">
       <a class="bar-back" href="${deps.backHref}" aria-label="Về trang chính">${ICON.prev}</a>
@@ -190,9 +205,16 @@ function paint() {
             <button type="button" class="start alt" id="ref-mic" ${busy && s.phase !== 'recording-ref' ? 'disabled' : ''}>${s.phase === 'recording-ref' ? 'Dừng thu mẫu' : s.phase === 'analyzing' ? 'Đang xử lý…' : 'Thu mẫu bằng micro'}</button>
           </p>
           ${s.phase === 'recording-ref' ? '<p class="hint">Đang thu mẫu. Bấm Dừng thu mẫu khi xong.</p>' : ''}
+          ${clips.length ? `<h2 class="lib-title">Hoặc chọn một câu trong thư viện</h2>
+          <p class="lesson-kind">Người bản ngữ đọc, có lời và bản dịch, xếp từ ngắn đến dài. Nguồn: ${esc(library.source)}.</p>
+          <ul class="lib">${clips.map((c, i) => `<li><button type="button" class="group" data-lib="${i}" ${busy ? 'disabled' : ''}>
+            <span class="lib-text" lang="${deps.lang === 'zh' ? 'zh-CN' : deps.lang}">${esc(c.text)}</span>
+            <span class="lib-vi">${esc(c.vi)}</span><span class="lib-meta">${c.sec} giây, giọng ${c.voice === 'female' ? 'nữ' : 'nam'}</span></button></li>`).join('')}</ul>` : ''}
         </main>
       </div>`;
     document.getElementById('shadow-file').onchange = (e) => e.target.files[0] && onFile(e.target.files[0]);
+    $root.querySelectorAll('[data-lib]').forEach((b) => { b.onclick = () => onLibrary(clips[+b.dataset.lib]); });
+    loadLibrary();
     document.getElementById('ref-mic').onclick = () => record(true);
     return;
   }
@@ -212,6 +234,7 @@ function paint() {
     <div class="practice" id="shadow">${head}
       <main>
         <p class="ref-name">${esc(s.ref.name)}</p>
+        ${s.ref.text ? `<p class="ref-text" lang="${deps.lang === 'zh' ? 'zh-CN' : deps.lang}">${esc(s.ref.text)}</p><details class="ref-vi"><summary>Dịch</summary><p>${esc(s.ref.vi)}</p></details>` : ''}
         <div class="chips" role="group" aria-label="Chọn câu">${chips}</div>
         <div class="chips steps" role="group" aria-label="Bước luyện">${STEPS.map((st, i) => `<button type="button" data-step="${i}" ${i === s.step ? 'aria-pressed="true"' : ''}>${i + 1}. ${st.name}</button>`).join('')}</div>
         <div class="chips playback" role="group" aria-label="Cách phát mẫu">

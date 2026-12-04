@@ -1,0 +1,515 @@
+{
+ "source": "FLEURS (Google), CC BY 4.0",
+ "clips": {
+  "ja": [
+   {
+    "file": "ja/01.mp3",
+    "text": "彼はWi-Fiで鳴るドアベルを作ったそうです。",
+    "vi": "Ông đã lắp môt chuông cửa WiFi, ông cho biết.",
+    "sec": 6.6,
+    "voice": "male"
+   },
+   {
+    "file": "ja/02.mp3",
+    "text": "ヘブライ人家族はほとんど戸外で暮らしていました。",
+    "vi": "Gia đình Hebrew đã dành hầu hết thời gian sống ngoài không gian mở.",
+    "sec": 6.7,
+    "voice": "male"
+   },
+   {
+    "file": "ja/03.mp3",
+    "text": "モルドバの主な宗教は正統派キリスト教です。",
+    "vi": "Tôn giáo chính ở Moldova là Chính thống giáo.",
+    "sec": 7.2,
+    "voice": "male"
+   },
+   {
+    "file": "ja/04.mp3",
+    "text": "意味があるように思えませんでしたし、確かに不公平でした。",
+    "vi": "Điều đó dường như không hợp lý đối với tôi; điều đó chắc chắn không công bằng.",
+    "sec": 7.4,
+    "voice": "male"
+   },
+   {
+    "file": "ja/05.mp3",
+    "text": "プロット分析の結果は、公開サイトに掲載される予定です。",
+    "vi": "Kết quả phân tích đồ thị sẽ được đăng lên một trang web công cộng.",
+    "sec": 7.7,
+    "voice": "male"
+   },
+   {
+    "file": "ja/06.mp3",
+    "text": "宇宙にある人工衛星は通話を受信して、ほぼ瞬時にそれを反映します。",
+    "vi": "Vệ tinh trong không gian nhận cuộc gọi và sau đó phản lại xuống, gần như tức thì.",
+    "sec": 7.9,
+    "voice": "male"
+   },
+   {
+    "file": "ja/07.mp3",
+    "text": "米国のジョージ・W・ブッシュ大統領は当該発表を歓迎しました。",
+    "vi": "Tổng thống Mỹ George W. Bush nhiệt liệt hoan nghênh thông báo này.",
+    "sec": 8.1,
+    "voice": "male"
+   },
+   {
+    "file": "ja/08.mp3",
+    "text": "アルゼンチンは、世界最高のポロチームとポロ競技選手を擁することで有名です。",
+    "vi": "Argentina nổi tiếng có một trong những đội bóng pô-lô và cầu thủ giỏi nhất thế giới.",
+    "sec": 8.5,
+    "voice": "male"
+   },
+   {
+    "file": "ja/09.mp3",
+    "text": "イタリア語の発音は比較的簡単で、ほとんどの単語は文字通りに発音されます。",
+    "vi": "Phát âm trong tiếng Ý tương đối dễ vì đa phần các từ đều viết sao đọc vậy.",
+    "sec": 8.6,
+    "voice": "male"
+   },
+   {
+    "file": "ja/10.mp3",
+    "text": "しかし、変更願いや要望は、ホテルに直接ではなく、まず旅行代理店に連絡してください。",
+    "vi": "Mặc dù vậy, bất cứ tình huống yêu cầu hay điều chỉnh nào đều không được gửi trực tiếp đến khách sạn mà phải được xử lý trước tiên thông qua đại lý du lịch.",
+    "sec": 8.8,
+    "voice": "male"
+   },
+   {
+    "file": "ja/11.mp3",
+    "text": "州間の税法や関税を無効にする権限もありませんでした。",
+    "vi": "Nó cũng không có thẩm quyền trong việc sửa đồi luật thuế quan hay biểu thuế giữa các tiểu bang.",
+    "sec": 8.9,
+    "voice": "female"
+   },
+   {
+    "file": "ja/12.mp3",
+    "text": "その後、ラッカ・シンが先頭に立ってバジャンを歌いました。",
+    "vi": "Sau đó, Lakkha Singh giữ vai trò chính khi hát các bài hát bhajan.",
+    "sec": 9.0,
+    "voice": "male"
+   },
+   {
+    "file": "ja/13.mp3",
+    "text": "この患者は、エボラウイルスの症例がいくつか発生しているナイジェリアに行っていた。",
+    "vi": "Người bệnh cũng đã từng tới Nigeria, nơi một số ca mắc bệnh Ebola xảy ra.",
+    "sec": 9.0,
+    "voice": "male"
+   },
+   {
+    "file": "ja/14.mp3",
+    "text": "そういったものは、実生活の問題解決に焦点を当てた別の分野になっています。",
+    "vi": "Những điều như vậy đã trở thành những quy tắc riêng, tập trung vào việc cung cấp các giải pháp đối với các vấn đề thực tiễn trong cuộc sống.",
+    "sec": 9.1,
+    "voice": "male"
+   },
+   {
+    "file": "ja/15.mp3",
+    "text": "流れから抜け出れば、泳いで戻るのはそれほど難しくありません。",
+    "vi": "Ngay sau khi bạn thoát khỏi dòng nước xoáy, việc bơi trở lại không còn khó khăn hơn bình thường.",
+    "sec": 9.1,
+    "voice": "male"
+   },
+   {
+    "file": "ja/16.mp3",
+    "text": "ギャップイヤーを計画している学生の間で、旅行して学ぶという選択肢はますます人気です。",
+    "vi": "Một lựa chọn ngày càng phổ biến cho những người có kế hoạch nghỉ phép một năm là đi du lịch và học hỏi.",
+    "sec": 9.1,
+    "voice": "male"
+   },
+   {
+    "file": "ja/17.mp3",
+    "text": "サファリはおそらくアフリカで最高の観光名所であり、多くの観光客にとって観光の目玉です。",
+    "vi": "Safari có lẽ là địa điểm thu hút du khách nhất ở Châu Phi và là điểm nổi bật đối với nhiều du khách.",
+    "sec": 9.2,
+    "voice": "male"
+   },
+   {
+    "file": "ja/18.mp3",
+    "text": "その普遍的な力は、王から平民に至るまで、すべての人に影響を与えていました。",
+    "vi": "Quyền lực toàn diện của nó đã tác động đến mọi người, từ vua chúa đến thường dân.",
+    "sec": 9.2,
+    "voice": "male"
+   },
+   {
+    "file": "ja/19.mp3",
+    "text": "ここは火曜日に伐採される予定だったが、裁判所による緊急判決によって救われました。",
+    "vi": "Theo lịch, cây này sẽ bị chặt vào thứ Ba nhưng rồi được giữ lại sau phán quyết khẩn cấp của tòa.",
+    "sec": 9.2,
+    "voice": "male"
+   },
+   {
+    "file": "ja/20.mp3",
+    "text": "内陸の水路に沿った散策は休日を過ごすうえで面白いテーマになるでしょう。",
+    "vi": "Du ngoạn bằng đường thủy trên đất liền có thể là một ý tưởng khá hay.",
+    "sec": 9.3,
+    "voice": "male"
+   },
+   {
+    "file": "ja/21.mp3",
+    "text": "何千年も前に、アリスタルコスという学者が、太陽系は太陽の周りを移動していると言いました。",
+    "vi": "Hàng ngàn năm trước, một người đàn ông tên là Aristarchus nói rằng Hệ Mặt Trời quay quanh Mặt Trời.",
+    "sec": 9.4,
+    "voice": "male"
+   },
+   {
+    "file": "ja/22.mp3",
+    "text": "自然主義者や哲学者たちは、古典書、特にラテン語で書かれた聖書に注目していました。",
+    "vi": "Các nhà tự nhiên học và các nhà triết học tập trung vào những văn bản cổ điển và đặc biệt là Kinh Thánh của người La-tinh.",
+    "sec": 9.6,
+    "voice": "male"
+   },
+   {
+    "file": "ja/23.mp3",
+    "text": "お気づきかどうかわかりませんが、中米からこの国に入って来る商品のほとんどは無税でした。",
+    "vi": "Tôi không biết bạn có nhận ra hay không, nhưng hầu hết hàng hóa từ Trung Mỹ nhập khẩu vào nước này đều được miễn thuế.",
+    "sec": 9.6,
+    "voice": "male"
+   },
+   {
+    "file": "ja/24.mp3",
+    "text": "両替は、スタンレーにある島内唯一の銀行（FIC Westの向かい）でできます。",
+    "vi": "Có thể đổi tiền ở ngân hàng duy nhất trên đảo, tọa lạc trên phố Stanley đối diện với tiệm FIC West.",
+    "sec": 9.7,
+    "voice": "male"
+   }
+  ],
+  "zh": [
+   {
+    "file": "zh/01.mp3",
+    "text": "摩尔多瓦 (Moldova) 的主要宗教是东正教。",
+    "vi": "Tôn giáo chính ở Moldova là Chính thống giáo.",
+    "sec": 4.0,
+    "voice": "female"
+   },
+   {
+    "file": "zh/02.mp3",
+    "text": "然后，拉卡·辛格带头唱了拜赞歌。",
+    "vi": "Sau đó, Lakkha Singh giữ vai trò chính khi hát các bài hát bhajan.",
+    "sec": 5.0,
+    "voice": "female"
+   },
+   {
+    "file": "zh/03.mp3",
+    "text": "它也没有权力推翻各州之间的税法和关税。",
+    "vi": "Nó cũng không có thẩm quyền trong việc sửa đồi luật thuế quan hay biểu thuế giữa các tiểu bang.",
+    "sec": 5.5,
+    "voice": "female"
+   },
+   {
+    "file": "zh/04.mp3",
+    "text": "原来的种群根本没有改变，它们仍需要和以前一样适应环境。",
+    "vi": "Dân số ban đầu hoàn toàn không thay đổi, họ vẫn cần sự thích nghi như trước kia.",
+    "sec": 5.7,
+    "voice": "female"
+   },
+   {
+    "file": "zh/05.mp3",
+    "text": "美国总统乔治·沃克·布什对这一公告表示支持。",
+    "vi": "Tổng thống Mỹ George W. Bush nhiệt liệt hoan nghênh thông báo này.",
+    "sec": 6.6,
+    "voice": "female"
+   },
+   {
+    "file": "zh/06.mp3",
+    "text": "这成了普遍做法，但铁片会使木制的马车轮子磨损更严重。",
+    "vi": "Điều này đã trở thành thông lệ, tuy nhiên sắt đã khiến cho bánh xe ngựa nhanh bị hỏng hơn.",
+    "sec": 6.9,
+    "voice": "female"
+   },
+   {
+    "file": "zh/07.mp3",
+    "text": "你可以在黑暗中看到金字塔，在节目开始前你可以看到它们默默地在那里。",
+    "vi": "Bạn có thể nhìn thấy các kim tự tháp trong bóng tối và bạn có thể ngắm nhìn chúng trong tĩnh lặng trước khi buổi trình diễn bắt đầu.",
+    "sec": 7.1,
+    "voice": "female"
+   },
+   {
+    "file": "zh/08.mp3",
+    "text": "对于那些计划怎么度过空档年的人来说，游学成为越来越受欢迎的选择。",
+    "vi": "Một lựa chọn ngày càng phổ biến cho những người có kế hoạch nghỉ phép một năm là đi du lịch và học hỏi.",
+    "sec": 7.4,
+    "voice": "female"
+   },
+   {
+    "file": "zh/09.mp3",
+    "text": "一般来说，卫星电话不能取代移动电话，因为只有在卫星信号畅通的室外，才能进行通话。",
+    "vi": "Điện thoại vệ tinh nói chung không phải là sự thay thế cho điện thoại di động, vì bạn phải ở ngoài trời và phải có tầm nhìn thông thoáng thẳng đến vệ tinh thì mới sử dụng được.",
+    "sec": 7.7,
+    "voice": "female"
+   },
+   {
+    "file": "zh/10.mp3",
+    "text": "游猎活动也许是非洲最吸引人的旅游活动，也是许多游客行程中的亮点。",
+    "vi": "Safari có lẽ là địa điểm thu hút du khách nhất ở Châu Phi và là điểm nổi bật đối với nhiều du khách.",
+    "sec": 7.9,
+    "voice": "male"
+   },
+   {
+    "file": "zh/11.mp3",
+    "text": "我不知道你有没有意识到，从中美洲进口到这个国家的大部分货物都是免关税的。",
+    "vi": "Tôi không biết bạn có nhận ra hay không, nhưng hầu hết hàng hóa từ Trung Mỹ nhập khẩu vào nước này đều được miễn thuế.",
+    "sec": 8.0,
+    "voice": "female"
+   },
+   {
+    "file": "zh/12.mp3",
+    "text": "随着时间的推移，新的种群开始适应新的环境，它们开始变得与其他种群越来越不相似了。",
+    "vi": "Theo thời gian, khi nhóm cư dân mới bắt đầu thích nghi với môi trường mới, họ bắt đầu trông ngày càng ít giống những nhóm dân cư khác.",
+    "sec": 8.2,
+    "voice": "female"
+   },
+   {
+    "file": "zh/13.mp3",
+    "text": "在组织能够创新前，领导必须创造出一种创新文化，分享知识，并进行有组织的学习。",
+    "vi": "Trước khi một tổ chức có thể sáng tạo, ban lãnh đạo cần phải tạo ra văn hóa sáng tạo cũng như chia sẻ kiến thức và sự tìm tòi của cả tập thể.",
+    "sec": 8.4,
+    "voice": "female"
+   },
+   {
+    "file": "zh/14.mp3",
+    "text": "一些动物（例如大象和长颈鹿）往往喜欢挨近汽车，而标准的设备可以让人更好地欣赏。",
+    "vi": "Một số loài động vật như voi và hươu cao cổ thường hay lại gần xe và chỉ với các dụng cụ bình thường chúng ta cũng sẽ quan sát một cách dễ dàng.",
+    "sec": 8.5,
+    "voice": "female"
+   },
+   {
+    "file": "zh/15.mp3",
+    "text": "在冰雪覆盖的路面上，摩擦力很小，你不能像在光洁的柏油路上一样开车。",
+    "vi": "Lực ma sát trên lòng đường đóng băng và phủ tuyết thấp khiến bạn không thể lái xe như đang lái trên đường nhựa bình thường.",
+    "sec": 8.8,
+    "voice": "male"
+   },
+   {
+    "file": "zh/16.mp3",
+    "text": "这门课程通常会涵盖在此讨论到的所有问题，经常会以实战经验的方式加以深入。",
+    "vi": "Thông thường khóa học sẽ đề cập đến tất cả những vấn đề được thảo luận tại đây một cách chi tiết hơn nhiều, và thường kèm theo kinh nghiệm thực tế.",
+    "sec": 8.9,
+    "voice": "female"
+   },
+   {
+    "file": "zh/17.mp3",
+    "text": "滑雪是许多滑雪爱好者的主要旅游活动，这些爱好者有时也被称为“滑雪狂人”，他们计划整个假期都在某个地点滑雪。",
+    "vi": "Trượt tuyết là hoạt động du lịch lớn với nhiều người đam mê, đôi khi được gọi là “ski bums,” lên kế hoạch cho toàn bộ kỳ nghỉ chỉ xoay quanh việc trượt tuyết tại một địa điểm cụ thể nào đó.",
+    "sec": 9.1,
+    "voice": "female"
+   },
+   {
+    "file": "zh/18.mp3",
+    "text": "美帝国主义在征服菲律宾时的战争开支是由菲律宾人民自己支付的。",
+    "vi": "Chi phí chiến tranh của chủ nghĩa đế quốc Hoa Kỳ trong cuộc chinh phạt Phi-líp-pin được chính những người dân Phi-líp-pin chi trả.",
+    "sec": 9.2,
+    "voice": "male"
+   },
+   {
+    "file": "zh/19.mp3",
+    "text": "让亚文化变得与众不同的特质，可能是语言、美学、宗教、政治、性别、地理或多种因素的组合。",
+    "vi": "Các yếu tố xác định văn hóa vùng miền khác biệt nhau có thể là ngôn ngữ, thẩm mỹ, tôn giáo, chính trị, tình dục, địa lý hoặc sự kết hợp của các yếu tố này.",
+    "sec": 9.4,
+    "voice": "female"
+   },
+   {
+    "file": "zh/20.mp3",
+    "text": "摆脱湍急水流之后，游回来就没有那么困难了。",
+    "vi": "Ngay sau khi bạn thoát khỏi dòng nước xoáy, việc bơi trở lại không còn khó khăn hơn bình thường.",
+    "sec": 9.6,
+    "voice": "male"
+   },
+   {
+    "file": "zh/21.mp3",
+    "text": "我们可以开始更环保地生活，加入环保运动，甚至可以成为环保积极分子，在一定程度上减少将来的灾难。",
+    "vi": "Chúng ta có thể bắt đầu sống thân thiện hơn với môi trường, chúng ta có thể tham gia vào phong trào môi trường, và chúng ta còn có thể trở thành nhà hoạt động vì môi trường để giảm bớt gánh nặng cho tương lai ở mức độ nào đó.",
+    "sec": 9.7,
+    "voice": "female"
+   },
+   {
+    "file": "zh/22.mp3",
+    "text": "报告警告称，没有人能保证目前在伊拉克采取的任何行动能够阻止宗派战争、不断增长的暴力或走向混乱。",
+    "vi": "Nhóm này cảnh báo Không ai có thể bảo đảm rằng bất cứ một hành động nào ở Iraq vào thời điểm này sẽ giúp chấm dứt chiến tranh phe phái, sự gia tăng bạo lực, hay sự lún sâu vào tình thế hỗn loạn.",
+    "sec": 9.9,
+    "voice": "female"
+   },
+   {
+    "file": "zh/23.mp3",
+    "text": "我觉得这毫无道理；显然不公平。",
+    "vi": "Điều đó dường như không hợp lý đối với tôi; điều đó chắc chắn không công bằng.",
+    "sec": 10.1,
+    "voice": "male"
+   },
+   {
+    "file": "zh/24.mp3",
+    "text": "如果冬季去北极或南极地区旅游，你就能体验到极夜，即一段时间内太阳不会从地平线上升起。",
+    "vi": "Nếu đến thăm vùng Bắc Cực hoặc Nam Cực vào mùa đông, bạn sẽ được trải nghiệm đêm vùng cực, nghĩa là mặt trời không nhú lên khỏi chân trời.",
+    "sec": 10.4,
+    "voice": "male"
+   }
+  ],
+  "en": [
+   {
+    "file": "en/01.mp3",
+    "text": "He built a WiFi door bell, he said.",
+    "vi": "Ông đã lắp môt chuông cửa WiFi, ông cho biết.",
+    "sec": 4.2,
+    "voice": "female"
+   },
+   {
+    "file": "en/02.mp3",
+    "text": "U.S. President George W. Bush welcomed the announcement.",
+    "vi": "Tổng thống Mỹ George W. Bush nhiệt liệt hoan nghênh thông báo này.",
+    "sec": 4.7,
+    "voice": "female"
+   },
+   {
+    "file": "en/03.mp3",
+    "text": "Police said that the body appeared to have been there for about a day.",
+    "vi": "Cảnh sát cho biết thi thể nạn nhận đã ở đó được khoảng một ngày.",
+    "sec": 5.0,
+    "voice": "female"
+   },
+   {
+    "file": "en/04.mp3",
+    "text": "Scientists say the explosion caused by the collision was massive.",
+    "vi": "Các nhà khoa học cho biết vụ va chạm đã gây ra vụ nổ rất lớn.",
+    "sec": 5.5,
+    "voice": "male"
+   },
+   {
+    "file": "en/05.mp3",
+    "text": "There are many beaches, due to Auckland's straddling of two harbours. The most popular ones are in three areas.",
+    "vi": "Có rất nhiều bãi biển vì Auckland nằm giữa hai hải cảng. Những bãi biển nổi tiếng nhất nằm trong ba khu vực.",
+    "sec": 6.0,
+    "voice": "female"
+   },
+   {
+    "file": "en/06.mp3",
+    "text": "Yet eighty percent of our goods were taxed through tariffs in Central American countries. we treat you.",
+    "vi": "Tám mươi phần trăm hàng hóa của chúng ta bị đánh thuế thông qua thuế xuất nhập khẩu tại các nước Trung Mỹ. chúng tôi đối xử với bạn.",
+    "sec": 6.5,
+    "voice": "female"
+   },
+   {
+    "file": "en/07.mp3",
+    "text": "This became common practice, but the iron caused more wear on the wooden wheels of the wagons.",
+    "vi": "Điều này đã trở thành thông lệ, tuy nhiên sắt đã khiến cho bánh xe ngựa nhanh bị hỏng hơn.",
+    "sec": 6.7,
+    "voice": "female"
+   },
+   {
+    "file": "en/08.mp3",
+    "text": "It is Martelly's fifth CEP in four years.",
+    "vi": "Đây là Ủy Ban Bầu Cử Lâm Thời thứ năm được Martelly lập ra trong vòng bốn năm.",
+    "sec": 6.9,
+    "voice": "male"
+   },
+   {
+    "file": "en/09.mp3",
+    "text": "The East African Islands are in the Indian Ocean off the eastern coast of Africa.",
+    "vi": "Quần Đảo Đông Phi thuộc Ấn Độ Dương, gần bờ biển phía đông của Châu Phi.",
+    "sec": 7.1,
+    "voice": "male"
+   },
+   {
+    "file": "en/10.mp3",
+    "text": "Some patients might have contracted the bug in the hospital, Dr. Moll thinks, and at least two were hospital health workers.",
+    "vi": "Bác sĩ Moll nghĩ rằng một số bệnh nhân có thể đã bị lây rệp ở bệnh viện và ít nhất hai người là nhân viên y tế trong bệnh viện.",
+    "sec": 7.3,
+    "voice": "female"
+   },
+   {
+    "file": "en/11.mp3",
+    "text": "A curry can be either \"dry\" or \"wet\" depending on the amount of liquid.",
+    "vi": "Cà ri có thể “khô” hoặc “ướt” tùy vào lượng nước sốt trong đó.",
+    "sec": 7.4,
+    "voice": "male"
+   },
+   {
+    "file": "en/12.mp3",
+    "text": "Although three people were inside the house when the car impacted it, none of them were hurt.",
+    "vi": "Mặc dù có ba người ở trong nhà khi chiếc xe đâm vào nhưng không ai bị thương.",
+    "sec": 7.5,
+    "voice": "male"
+   },
+   {
+    "file": "en/13.mp3",
+    "text": "Money can be exchanged at the only bank in the islands which is located in Stanley across from the FIC West store.",
+    "vi": "Có thể đổi tiền ở ngân hàng duy nhất trên đảo, tọa lạc trên phố Stanley đối diện với tiệm FIC West.",
+    "sec": 7.8,
+    "voice": "female"
+   },
+   {
+    "file": "en/14.mp3",
+    "text": "NHK also reported that the Kashiwazaki Kariwa nuclear power plant in Niigata prefecture was operating normally.",
+    "vi": "NHK cũng thông tin rằng nhà máy hạt nhân Kashiwazaki Kariwa tại quận Niigata đã hoạt động bình thường.",
+    "sec": 8.0,
+    "voice": "female"
+   },
+   {
+    "file": "en/15.mp3",
+    "text": "They are still trying to determine just how large the crash was and how the Earth will be affected.",
+    "vi": "Họ vẫn đang cố gắng xác định vụ va chạm sẽ lớn cỡ nào và Trái Đất sẽ bị ảnh hưởng thế nào.",
+    "sec": 8.0,
+    "voice": "male"
+   },
+   {
+    "file": "en/16.mp3",
+    "text": "A course will normally cover all the issues discussed here in far greater detail, usually with practical experience.",
+    "vi": "Thông thường khóa học sẽ đề cập đến tất cả những vấn đề được thảo luận tại đây một cách chi tiết hơn nhiều, và thường kèm theo kinh nghiệm thực tế.",
+    "sec": 8.3,
+    "voice": "female"
+   },
+   {
+    "file": "en/17.mp3",
+    "text": "Research in AI involves making machines to automate tasks that require intelligent behavior.",
+    "vi": "Nghiên cứu Trí tuệ nhân tạo bao gồm tạo ra những cỗ máy tự động hóa các tác vụ đòi hỏi hành vi thông minh.",
+    "sec": 8.3,
+    "voice": "male"
+   },
+   {
+    "file": "en/18.mp3",
+    "text": "Handicraft products might be defined as antiques, though they are younger than similar mass-produced goods.",
+    "vi": "Các sản phẩm thủ công có thể được coi là đồ cổ, mặc dù tuổi đời của chúng trẻ hơn rất nhiều các sản phẩm tương tự được sản xuất hàng loạt.",
+    "sec": 8.5,
+    "voice": "male"
+   },
+   {
+    "file": "en/19.mp3",
+    "text": "In principle the Tibetan Buddhism is very simple. It consists of Kundalini Yoga, meditation and the path of all-embracing love.",
+    "vi": "Về nguyên tắc, Phật giáo Tây Tạng rất đơn giản. Nó bao gồm Kundalini Yoga, thiền pháp và con đường bao trùm tình yêu.",
+    "sec": 8.7,
+    "voice": "female"
+   },
+   {
+    "file": "en/20.mp3",
+    "text": "Examples of on-site activities include hunting, fishing, photography, bird watching, and visiting parks and studying information about the ecosystem.",
+    "vi": "Các ví dụ về hoạt động tại chỗ bao gồm săn bắn, câu cá, chụp ảnh, ngắm chim, và thăm quan công viên và nghiên cứu thông tin về hệ sinh thái.",
+    "sec": 8.9,
+    "voice": "female"
+   },
+   {
+    "file": "en/21.mp3",
+    "text": "I lost my sister and her friend, and on my way there were two disabled people in wheelchairs, people just jumping over and pushing them,\" Armand Versace said.",
+    "vi": "Tôi bị lạc em gái và bạn của cô ấy và khi đang trên đường, có hai người khuyết tật ngồi xe lăn, mọi người cứ chồm lên và xô đẩy họ,\" Armand Versace nói.",
+    "sec": 9.2,
+    "voice": "female"
+   },
+   {
+    "file": "en/22.mp3",
+    "text": "Pronunciation is relatively easy in Italian since most words are pronounced exactly how they are written",
+    "vi": "Phát âm trong tiếng Ý tương đối dễ vì đa phần các từ đều viết sao đọc vậy.",
+    "sec": 9.3,
+    "voice": "male"
+   },
+   {
+    "file": "en/23.mp3",
+    "text": "A satellite phone is not generally a replacement for a mobile phone, as you have to be outdoors with clear line of sight to the satellite to make a phone call.",
+    "vi": "Điện thoại vệ tinh nói chung không phải là sự thay thế cho điện thoại di động, vì bạn phải ở ngoài trời và phải có tầm nhìn thông thoáng thẳng đến vệ tinh thì mới sử dụng được.",
+    "sec": 9.5,
+    "voice": "female"
+   },
+   {
+    "file": "en/24.mp3",
+    "text": "Christmas is one of the most important holidays of Christianity, and is celebrated as the birthday of Jesus.",
+    "vi": "Giáng Sinh là một trong những ngày lễ quan trọng nhất của Thiên Chúa Giáo nhằm kỷ niệm ngày sinh của Chúa Jesus.",
+    "sec": 9.7,
+    "voice": "female"
+   }
+  ]
+ }
+}

@@ -1075,3 +1075,12 @@ button, a, summary, label { touch-action: manipulation; }
 .mine-list { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 0.6rem; }
 .mine-list li { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items: center; }
 .mine-del { border: 0; background: none; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.85rem; }
+
+/* ---------- shadowing library ---------- */
+.lib-title { font-size: 1.15rem; margin: 2rem 0 0.25rem; }
+.lib { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
+.lib .group { width: 100%; text-align: left; font: inherit; cursor: pointer; display: grid; gap: 0.15rem; }
+.lib-text { font-size: 1.05rem; }
+.lib-vi, .lib-meta { color: var(--muted); font-size: 0.86rem; }
+.ref-text { font-size: 1.2rem; line-height: 1.6; margin: 0.25rem 0; }
+.ref-vi { color: var(--muted); font-size: 0.9rem; margin-bottom: 0.5rem; }

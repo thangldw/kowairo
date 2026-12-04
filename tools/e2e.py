@@ -128,6 +128,17 @@ with sync_playwright() as p:
     if not ok: failures.append(('native', errs))
     b.close()
 
+    # Shadowing library: a bundled native clip loads with its text and translation.
+    b, page, errs = launch('ja-accent1')
+    page.goto(BASE + '#/ja'); page.wait_for_selector('.home'); page.goto(BASE + '#/shadow'); page.wait_for_selector('[data-lib]')
+    n = page.locator('[data-lib]').count(); page.click('[data-lib] >> nth=0'); page.wait_for_selector('.ref-text', timeout=30000)
+    text = page.inner_text('.ref-text'); phrases = page.locator('[data-sel]').count()
+    page.screenshot(path=f'{SHOTS}/shadow-library.png', full_page=True)
+    ok = n == 24 and len(text) > 5 and phrases >= 1 and not errs
+    print(f"{'PASS' if ok else 'FAIL'} shadowing library: {n} clips, loaded {text[:30]!r} as {phrases} phrase(s) {errs}")
+    if not ok: failures.append(('library', errs))
+    b.close()
+
     # Quick check: even sample of skills, then a ranked profile that the home screen keeps.
     b, page, errs = launch('ja-accent1')
     page.goto(BASE + '#/ja')
