@@ -1,3 +1,4 @@
+import os
 import json
 """End-to-end check: serves the app, feeds synthetic takes through Chrome's fake microphone,
 and asserts on the verdict the UI shows. Usage: python3 tools/e2e.py <wav_dir> <shots_dir> [models_root]"""
@@ -465,6 +466,34 @@ with sync_playwright() as p:
               and stored['en'][0]['custom']['phones'][:3] == ['n', 'aɪ', 's'] and status == 'done' and chips >= 1 and not errs)
         print(f"{'PASS' if ok else 'FAIL'} own sentences: ja {mine['ja']!r}, zh {mine['zh']!r}, en phones {stored['en'][0]['custom']['phones']}, practice status {status} chips {chips} {errs}")
         if not ok: failures.append(('mine', errs))
+        b.close()
+        # Dictation: typed text is compared with the clip by sound (kana reading for Japanese).
+        b, page, errs = launch('ja-accent1')
+        page.goto(BASE + Q + '#/ja'); page.wait_for_selector('.home'); page.goto(BASE + Q + '#/dictation'); page.wait_for_selector('#dict-text')
+        lib = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'audio', 'shadow', 'library.json'), encoding='utf-8'))['clips']['ja'][0]
+        page.click('#dict-play')
+        page.fill('#dict-text', lib['text'][:-6]); page.click('#dict-form button'); page.wait_for_selector('#dict-result', timeout=120000)
+        head = page.inner_text('#dict-result h2'); miss = page.locator('.dict-ref .miss').count(); hit = page.locator('.dict-ref .hit').count()
+        best = page.evaluate("Object.values(JSON.parse(localStorage.getItem('kowairo.progress.v1')).dictation.ja)[0]")
+        page.screenshot(path=f'{SHOTS}/dictation.png', full_page=True)
+        ok = miss >= 2 and hit > miss and 0.5 < best < 1 and not errs
+        print(f"{'PASS' if ok else 'FAIL'} dictation: {head!r}, heard {hit}, missed {miss}, best {best} {errs}")
+        if not ok: failures.append(('dictation', errs))
+        b.close()
+        # Scripted conversation: no API key, nothing sent; the next line comes after the learner's take.
+        b, page, errs = launch('ja-ame-hll')
+        sent = []
+        page.route('https://api.anthropic.com/**', lambda route: (sent.append(1), route.abort()))
+        page.goto(BASE + Q + '#/ja'); page.wait_for_selector('.home'); page.goto(BASE + Q + '#/talk'); page.wait_for_selector('[data-script]')
+        page.reload(); page.wait_for_selector('[data-script]')
+        page.click('[data-script=restaurant]'); page.wait_for_selector('.talk-ai')
+        first = page.inner_text('.talk-ai p[lang]'); hint = page.locator('.talk-ai details').count()
+        page.click('#rec'); page.wait_for_function("document.querySelectorAll('.talk-ai').length === 2", timeout=600000)
+        page.click('#talk-end'); page.wait_for_selector('#talk-report')
+        heard = page.locator('#talk-report .talk-list li').all_inner_texts()
+        ok = first.startswith('いらっしゃいませ') and hint == 2 and len(heard) == 1 and heard[0] and not sent and not errs
+        print(f"{'PASS' if ok else 'FAIL'} scripted conversation: opens {first[:12]!r}, heard {heard}, API calls {len(sent)} {errs}")
+        if not ok: failures.append(('script', errs))
         b.close()
         msrv.shutdown()
 

@@ -8,6 +8,7 @@ import { resample } from '../dsp/resample.js';
 import { ask, getApiKey, parseJson, saveApiKey } from '../ai/claude.js';
 import { transcribe, loadAsr, ASR_MB } from '../asr/whisper.js';
 import { ICON, micErrorText } from './common.js';
+import { SCRIPTS } from '../data/scripts.js';
 import { esc } from './notation.js';
 
 const SR = 16000;
@@ -70,11 +71,11 @@ export function flaggedSounds(turns, max = 6) {
 }
 
 let deps = null, $root = null;
-const s = { scene: null, turns: [], phase: 'idle', error: null, status: '', report: null };
+const s = { scene: null, turns: [], phase: 'idle', error: null, status: '', report: null, script: null };
 
 export function renderTalk($app, d) {
   deps = d; $root = $app;
-  Object.assign(s, { scene: null, turns: [], phase: 'idle', error: null, status: '', report: null });
+  Object.assign(s, { scene: null, turns: [], phase: 'idle', error: null, status: '', report: null, script: null });
   paint();
 }
 
@@ -84,7 +85,24 @@ export function leaveTalk() {
   s.phase = 'idle';
 }
 
+// Scripted mode (no API key): the partner's lines come in order; the learner's answer is
+// transcribed and scored on the device, and nothing is sent anywhere.
+async function scriptTurn() {
+  const last = s.turns.at(-1);
+  if (last?.who === 'me' && deps.scoreSounds) {
+    last.sounds = 'loading'; s.phase = 'thinking'; s.status = ''; paint();
+    try { last.sounds = await deps.scoreSounds(last.x, last.text, null); } catch { last.sounds = null; }
+  }
+  s.phase = 'idle'; s.status = '';
+  const said = s.turns.filter((t) => t.who === 'ai').length, next = s.script[said];
+  if (!next) return endTalk();
+  s.turns.push({ who: 'ai', text: next.t, vi: next.vi, hint: next.hint, hintVi: next.hintVi });
+  deps.player.speak(next.t, deps.ttsLang);
+  paint();
+}
+
 async function aiTurn() {
+  if (s.script) return scriptTurn();
   s.phase = 'thinking'; s.status = 'Claude đang trả lời…'; paint();
   const messages = s.turns.length
     ? s.turns.map((t) => ({ role: t.who === 'ai' ? 'assistant' : 'user', content: t.who === 'ai' ? JSON.stringify({ reply: t.text }) : t.text }))
@@ -108,6 +126,7 @@ async function endTalk() {
   if (s.phase !== 'idle' || !s.turns.some((t) => t.who === 'me')) return;
   deps.player.stop();
   s.report = { fixes: s.turns.filter((t) => t.fix), sounds: flaggedSounds(s.turns), said: s.turns.filter((t) => t.who === 'me').length, coach: null, error: null };
+  if (s.script) { paint(); return; } // scripted: what was heard and the sounds, no coach
   s.phase = 'thinking'; paint();
   try {
     const script = s.turns.map((t) => `${t.who === 'ai' ? 'Partner' : 'Learner'}: ${t.text}`).join('\n');
@@ -128,6 +147,7 @@ function reportHtml() {
   return `<main class="lesson" id="talk-report">
     <h1>Sau buổi nói</h1>
     <p>Bạn đã nói ${r.said} lượt.${c?.overall ? ` ${esc(c.overall)}` : ''}</p>
+    ${s.script ? `<h2>App nghe được</h2><ul class="talk-list">${s.turns.filter((t) => t.who === 'me').map((t) => `<li lang="${l}">${esc(t.text)}</li>`).join('')}</ul>` : ''}
     ${s.phase === 'thinking' ? '<p class="hint">Claude đang viết nhận xét…</p>' : ''}
     ${r.error ? `<p class="caution">Chưa lấy được nhận xét của Claude (${esc(r.error)}).</p>` : ''}
     ${c?.good?.length ? `<h2>Làm tốt</h2><ul>${c.good.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
@@ -179,6 +199,7 @@ function soundsHtml(t) {
 function turnHtml(t, i) {
   if (t.who === 'ai') {
     return `<li class="talk-ai"><p lang="${deps.lang === 'zh' ? 'zh-CN' : deps.lang}">${esc(t.text)}</p>${t.vi ? `<details><summary>Dịch</summary><p>${esc(t.vi)}</p></details>` : ''}
+      ${t.hint ? `<details><summary>Gợi ý trả lời</summary><p lang="${deps.lang === 'zh' ? 'zh-CN' : deps.lang}">${esc(t.hint)}</p><p>${esc(t.hintVi)}</p></details>` : ''}
       <button type="button" class="talk-say" data-say="${i}" aria-label="Nghe lại">${ICON.speaker}</button></li>`;
   }
   return `<li class="talk-me"><p lang="${deps.lang === 'zh' ? 'zh-CN' : deps.lang}">${esc(t.text)}</p>
@@ -189,15 +210,24 @@ function turnHtml(t, i) {
 function paint() {
   const lang = deps.lang;
   const head = `<header class="bar"><a class="bar-back" href="${deps.backHref}" aria-label="Về trang chính">${ICON.prev}</a><span class="bar-title">Hội thoại${s.scene ? `: ${esc(s.scene.vi)}` : ''}</span><span></span></header>`;
-  if (!getApiKey()) {
+  if (!getApiKey() && !s.script) {
     $root.innerHTML = `<div class="practice" id="talk">${head}<main class="lesson">
       <p>Phần hội thoại dùng Claude làm người nói chuyện, qua API key của chính bạn (tạo ở console.anthropic.com). Mỗi lượt tốn một ít phí API. Key chỉ lưu trên máy này và không nằm trong file sao lưu.</p>
       <p>Lời bạn nói được chép thành chữ ngay trên máy (tải ${ASR_MB} MB lần đầu); chỉ phần chữ được gửi tới Claude, bản ghi âm không rời khỏi máy.</p>
       <form id="key-form" class="key-form"><input type="password" id="key" autocomplete="off" placeholder="sk-ant-..." aria-label="API key"><button type="submit" class="start">Lưu key</button></form>
+      <h2 class="lib-title">Hoặc luyện theo kịch bản, không cần key</h2>
+      <p class="lesson-kind">App hỏi theo kịch bản soạn sẵn, bạn trả lời bằng giọng nói. Lời bạn nói được chép và chấm từng âm ngay trên máy; không có phần sửa câu.</p>
+      <ul class="talk-scenes">${SCENES.filter((sc) => SCRIPTS[sc.id]?.[lang]).map((sc) => `<li><button type="button" class="group" data-script="${sc.id}">${esc(sc.vi)}</button></li>`).join('')}</ul>
     </main></div>`;
     document.getElementById('key-form').addEventListener('submit', (e) => { e.preventDefault(); saveApiKey(document.getElementById('key').value); paint(); });
+    $root.querySelectorAll('[data-script]').forEach((b) => b.addEventListener('click', () => {
+      s.scene = SCENES.find((x) => x.id === b.dataset.script); s.script = SCRIPTS[s.scene.id][lang];
+      loadAsr().catch(() => {});
+      aiTurn();
+    }));
     return;
   }
+  if (!s.scene) s.script = null;
   if (!s.scene) {
     $root.innerHTML = `<div class="practice" id="talk">${head}<main class="lesson">
       <p class="lesson-kind">Chọn một tình huống. Claude mở lời, bạn trả lời bằng giọng nói.</p>
@@ -224,7 +254,7 @@ function paint() {
   const wireKeep = () => $root.querySelectorAll('[data-keep]').forEach((b) => b.addEventListener('click', () => keep(b, b.dataset.keep, b.dataset.vi)));
   if (s.report) {
     $root.innerHTML = `<div class="practice" id="talk" data-lang="${lang}">${head}${reportHtml()}</div>`;
-    document.getElementById('talk-again').addEventListener('click', () => { if (s.phase === 'idle') { Object.assign(s, { scene: null, turns: [], error: null, report: null }); paint(); } });
+    document.getElementById('talk-again').addEventListener('click', () => { if (s.phase === 'idle') { Object.assign(s, { scene: null, turns: [], error: null, report: null, script: null }); paint(); } });
     wireKeep();
     return;
   }
@@ -245,7 +275,7 @@ function paint() {
   document.getElementById('talk-end').addEventListener('click', endTalk);
   wireKeep();
   document.getElementById('rec').addEventListener('click', toggle);
-  document.getElementById('talk-new').addEventListener('click', () => { if (s.phase === 'idle') { Object.assign(s, { scene: null, turns: [], error: null }); paint(); } });
+  document.getElementById('talk-new').addEventListener('click', () => { if (s.phase === 'idle') { Object.assign(s, { scene: null, turns: [], error: null, script: null }); paint(); } });
   $root.querySelectorAll('[data-say]').forEach((b) => b.addEventListener('click', () => deps.player.speak(s.turns[+b.dataset.say].text, deps.ttsLang)));
   document.querySelector('.talk-turns li:last-child')?.scrollIntoView({ block: 'end' });
 }

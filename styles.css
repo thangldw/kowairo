@@ -1106,3 +1106,11 @@ button, a, summary, label { touch-action: manipulation; }
 
 .profile-list { list-style: none; padding: 0; margin: 0.5rem 0; display: grid; gap: 0.4rem; }
 .profile-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+
+/* ---------- dictation ---------- */
+.dict-play { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.dict-play .start svg { width: 1.1rem; height: 1.1rem; vertical-align: -0.2rem; }
+.dict-ref { font-size: 1.25rem; line-height: 1.9; }
+.dict-ref .hit { color: var(--muted); }
+.dict-ref .miss { font-weight: 700; color: var(--you); text-decoration: underline; text-underline-offset: 0.25em; }
+#dict-result h2 { font-size: 1.15rem; margin: 1.25rem 0 0.4rem; }

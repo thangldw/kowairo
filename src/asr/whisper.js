@@ -34,10 +34,18 @@ export function loadAsr(onProgress) {
   return loading;
 }
 
+// Whisper can loop on noise or repeated audio and write one phrase many times. A phrase of four or
+// more characters said three or more times in a row is kept once.
+export function collapseRepeats(text) {
+  let out = text, prev;
+  do { prev = out; out = out.replace(/(.{4,80}?)(?:[\s、,，。.]*\1){2,}/gu, '$1'); } while (out !== prev);
+  return out;
+}
+
 // samples: 16 kHz mono Float32Array. Returns the text (empty if nothing was understood).
 export async function transcribe(samples, lang) {
   const asr = await loadAsr();
   const r = await asr(samples, { language: LANG[lang], task: 'transcribe', chunk_length_s: 30, stride_length_s: 5 });
-  const text = (r.text || '').trim();
+  const text = collapseRepeats((r.text || '').trim());
   return lang === 'zh' ? simplify(text) : text;
 }

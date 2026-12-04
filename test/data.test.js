@@ -195,3 +195,23 @@ test('profiles: separate progress per person, first profile keeps the original k
   assert.equal(st.removeProfile('default'), false);                   // never the last one
   delete globalThis.localStorage;
 });
+
+test('scripted conversations: three scenes in three languages, readable by the scorers', async () => {
+  const { SCRIPTS } = await import('../src/data/scripts.js');
+  const { SCENES } = await import('../src/ui/talk-screen.js');
+  for (const [id, byLang] of Object.entries(SCRIPTS)) {
+    assert.ok(SCENES.some((s) => s.id === id), id);
+    for (const lang of ['ja', 'zh', 'en']) {
+      assert.equal(byLang[lang].length, 5, `${id} ${lang}`);
+      for (const l of byLang[lang]) assert.ok(l.t && l.vi && l.hint && l.hintVi);
+    }
+  }
+});
+
+test('transcripts: a phrase looped by the recogniser is kept once', async () => {
+  const { collapseRepeats } = await import('../src/asr/whisper.js');
+  assert.equal(collapseRepeats('彼の名前を言うと、彼の名前を言うと、彼の名前を言うと、彼の名前を言うと、'), '彼の名前を言うと、');
+  assert.equal(collapseRepeats('Thank you. Thank you. Thank you. Thank you.'), 'Thank you.');
+  assert.equal(collapseRepeats('I said no, no, no way.'), 'I said no, no, no way.');           // short repeats are speech
+  assert.equal(collapseRepeats('今日は雨です。明日は晴れです。'), '今日は雨です。明日は晴れです。');
+});

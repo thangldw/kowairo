@@ -360,3 +360,14 @@ test('placement sound cover and goal pace', async () => {
   const g = goalSession(p.perDay);
   assert.equal(buildQueue(lesson, {}, '2026-12-04', g.size, null, g.maxSelfRated).length > 10, true);
 });
+
+test('dictation compares by sound: kana, pinyin syllables, words', async () => {
+  const { tokensOf, compare } = await import('../src/ui/dictation-screen.js');
+  assert.deepEqual(tokensOf('en', "He built a WiFi door-bell, he said."), ['he', 'built', 'a', 'wifi', 'door', 'bell', 'he', 'said']);
+  assert.deepEqual(tokensOf('ja', '東京', { target: 'トーキョー' }), ['と', 'ー', 'き', 'ょ', 'ー']);
+  assert.deepEqual(tokensOf('zh', '你好', { target: ['ni3', 'hao3'] }), ['ni3', 'hao3']);
+  const c = compare(['he', 'built', 'a', 'wifi', 'door', 'bell'], ['he', 'build', 'a', 'door', 'bell', 'today']);
+  assert.deepEqual(c.marks, [true, false, true, false, true, true]);
+  assert.deepEqual([c.right, c.extra], [4, 2]);
+  assert.deepEqual(compare(['a'], []).marks, [false]);
+});

@@ -189,6 +189,16 @@ export function saveGoal(lang, goal) {
   write(data);
 }
 
+// Dictation: best share heard per clip, { file: 0..1 }.
+export function getDictation(lang) {
+  return read().dictation?.[lang] || {};
+}
+
+export function saveDictation(lang, file, score) {
+  const data = read(), d = ((data.dictation ||= {})[lang] ||= {});
+  if (!(d[file] >= score)) { d[file] = Math.round(score * 100) / 100; write(data); }
+}
+
 // Level-up tests passed: { levelId: { day, right, total } }. A later fail does not remove a pass.
 export function getLevelPasses(lang) {
   return read().levels?.[lang] || {};

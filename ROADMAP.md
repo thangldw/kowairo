@@ -15,14 +15,14 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 8. partly — Shadowing library: 24 native clips per language with text and translation (general topics, FLEURS); work-topic clips still open.
 9. open — Goal courses: interview, client meeting, presentation, phone, keigo, IT English. Paid.
 10. open — Course built around the typical errors of Vietnamese speakers. Paid.
-11. open — Dictation at natural speed.
+11. done — Dictation at natural speed on the library clips, compared by sound.
 12. open — Numbers, dates, names, addresses.
-13. open — Import a podcast or video and cut it into shadowing sentences.
+13. partly — Imported audio is cut into sentences (max 3 minutes) and each can be transcribed on the device; no link import.
 14. partly — Native recordings for the whole course: 24 of 313 found words (run tools/fetch-native-audio.py).
 15. open — Several model voices (male, female, slow, regional). Paid.
 
 ## C. Conversation and free speaking
-16. open — Conversation without an API key (scripted).
+16. done — Scripted conversation without an API key (3 scenes per language).
 17. open — Hands-free voice conversation. Paid.
 18. done — Scenes you describe yourself (meeting, job description).
 19. done — Report after a conversation. Paid.

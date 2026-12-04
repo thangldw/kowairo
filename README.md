@@ -18,7 +18,7 @@ shadowing references are held in memory only.
 
 ```sh
 npm start          # python3 -m http.server 8080, then open http://localhost:8080
-npm test           # 58 unit tests, Node >= 20
+npm test           # 61 unit tests, Node >= 20
 ```
 
 The microphone needs a secure context: `localhost` or HTTPS. All paths are relative, so the folder can be
@@ -220,6 +220,13 @@ model's alignment) run the app's code on recorded words; `tools/prosody-bench-ma
 - Shadowing library (`audio/shadow/`): 24 native clips per language from FLEURS (CC BY 4.0), 4 to 11
   seconds, short to long, each with its text and the Vietnamese sentence FLEURS pairs with it. They
   load into the same shadowing flow as an imported file.
+- Dictation (`src/ui/dictation-screen.js`): library clips at natural speed; what is typed is compared
+  with the clip by sound (kana reading, pinyin syllables with tone, English words) with an LCS diff.
+- Scripted conversation (`src/data/scripts.js`): without an API key the partner's lines come from a
+  script (meeting, stand-up, restaurant; five lines each per language) with a model answer to reveal;
+  the learner's answers are transcribed and scored on the device and nothing is sent.
+- Profiles, goal, placement: several people per device (`kowairo.profiles`; the first keeps the original
+  storage key), a goal date that sizes the daily session, and a check that also samples the sound inventory.
 - Browser memory per model (Chrome, private memory): Japanese about 0.45 GB, English 1.1 GB,
   Mandarin 1.2 GB once loaded, with peaks about 0.1-0.25 GB higher while loading.
 

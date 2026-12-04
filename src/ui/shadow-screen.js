@@ -9,6 +9,7 @@ import { compareShadow, referenceContour, segmentPhrases, slice } from '../scori
 import { drawChart } from './chart.js';
 import { ICON, QUALITY_TEXT, micErrorText } from './common.js';
 import { esc } from './notation.js';
+import { ASR_MB, transcribe } from '../asr/whisper.js';
 
 const MAX_REF_SEC = 180;
 
@@ -234,6 +235,9 @@ function paint() {
     <div class="practice" id="shadow">${head}
       <main>
         <p class="ref-name">${esc(s.ref.name)}</p>
+        ${!s.ref.text ? (p.heard === undefined
+          ? `<p class="hint"><button type="button" class="linkish" id="ref-asr">Chép lời câu này</button> (nhận dạng trên máy, lần đầu tải ${ASR_MB} MB)</p>`
+          : `<p class="ref-text" lang="${deps.lang === 'zh' ? 'zh-CN' : deps.lang}">${p.heard === null ? 'Đang chép lời…' : esc(p.heard || '(không nghe ra)')}</p>`) : ''}
         ${s.ref.text ? `<p class="ref-text" lang="${deps.lang === 'zh' ? 'zh-CN' : deps.lang}">${esc(s.ref.text)}</p><details class="ref-vi"><summary>Dịch</summary><p>${esc(s.ref.vi)}</p></details>` : ''}
         <div class="chips" role="group" aria-label="Chọn câu">${chips}</div>
         <div class="chips steps" role="group" aria-label="Bước luyện">${STEPS.map((st, i) => `<button type="button" data-step="${i}" ${i === s.step ? 'aria-pressed="true"' : ''}>${i + 1}. ${st.name}</button>`).join('')}</div>
@@ -261,6 +265,13 @@ function paint() {
   $root.querySelectorAll('[data-rate]').forEach((b) => { b.onclick = () => { if (!busy) { stopPlayback(); s.rate = Number(b.dataset.rate); paint(); } }; });
   document.getElementById('loop').onclick = () => { if (!busy) { stopPlayback(); s.loop = !s.loop; paint(); } };
   document.getElementById('ref-play').onclick = () => playReference(p);
+  const asrBtn = document.getElementById('ref-asr');
+  if (asrBtn) asrBtn.onclick = async () => {
+    // Text for an imported clip, phrase by phrase, so there is something to read along with.
+    p.heard = null; paint();
+    try { p.heard = await transcribe(slice(s.ref.x, SR, p), deps.lang); } catch { p.heard = undefined; s.error = 'Chưa chép lời được câu này.'; }
+    if (document.getElementById('shadow') && s.ref) paint();
+  };
   document.getElementById('ref-change').onclick = () => { stopPlayback(); s.ref = null; s.cmp = s.take = s.blocked = null; paint(); };
   document.getElementById('rec').onclick = () => record(false);
   document.getElementById('replay').onclick = () => s.take && deps.player.playSamples(s.take.samples, s.take.sampleRate);

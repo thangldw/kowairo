@@ -11,6 +11,7 @@ import { scoreMandarin, spokenPinyin } from './phoneme/mandarin.js';
 import { partEdges } from './scoring/sentence.js';
 import { leaveFree, renderFree } from './ui/free-screen.js';
 import { leaveTalk, renderTalk } from './ui/talk-screen.js';
+import { leaveDictation, renderDictation } from './ui/dictation-screen.js';
 import { mouthSvg } from './ui/mouth.js';
 import { analyze } from './scoring/analyze.js';
 import { DRIVERS } from './scoring/langs.js';
@@ -24,7 +25,7 @@ import { readingOf } from './g2p/index.js';
 import { addResults, soundKeysOf, soundLabel, soundResults, weakSounds } from './scoring/sound-profile.js';
 import { nPVI, vowelOnsets } from './scoring/rhythm.js';
 import { addDays, buildCheck, buildLevelTest, buildQueue, buildSoundDrill, buildSoundCover, planPace, goalSession, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
-import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile } from './store.js';
+import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation } from './store.js';
 import { drawChart } from './ui/chart.js';
 import { ICON, QUALITY_TEXT, micErrorText } from './ui/common.js';
 import { compactHtml, esc, headText, shortLabel, ttsText, wordHtml } from './ui/notation.js';
@@ -68,7 +69,7 @@ function syncMine(lang) {
 function parseHash() {
   const [lang, groupId, idx] = location.hash.replace(/^#\/?/, '').split('/');
   if (lang === 'welcome') { state.screen = 'welcome'; state.group = null; state.session = null; return; }
-  if (lang === 'shadow' || lang === 'free' || lang === 'talk') { state.screen = lang; state.group = null; state.lang = getLang() || state.lang; return; }
+  if (lang === 'shadow' || lang === 'free' || lang === 'talk' || lang === 'dictation') { state.screen = lang; state.group = null; state.lang = getLang() || state.lang; return; }
   // A language in the URL is an explicit choice and is remembered; otherwise use the stored one.
   if (LANGS.includes(lang)) saveLang(lang);
   const chosen = getLang();
@@ -118,9 +119,12 @@ function route() {
   leaveShadow();
   leaveFree();
   leaveTalk();
+  leaveDictation();
   parseHash();
   Object.assign(state, { phase: 'idle', outcome: null, take: null, error: null, rated: null, ear: null, sounds: null });
   if (state.screen === 'shadow') renderShadow($app, { recorder, player, lang: state.lang, backHref: `#/${state.lang}` });
+  else if (state.screen === 'dictation') renderDictation($app, { player, lang: state.lang, backHref: `#/${state.lang}`, readingOf,
+    getBest: () => getDictation(state.lang), saveBest: (file, score) => saveDictation(state.lang, file, score) });
   else if (state.screen === 'talk') renderTalk($app, { recorder, player, lang: state.lang, ttsLang: DRIVERS[state.lang].ttsLang, backHref: `#/${state.lang}`,
     scoreSounds: supports(state.lang) && getSoundScoring(state.lang) ? (x, text, reading) => scoreSaid(state.lang, x, text, reading) : null,
     keep: (text, vi) => keepSentence(state.lang, text, vi) });
@@ -434,6 +438,12 @@ function renderHome() {
             <span class="group-text">
               <span class="group-title">Câu của tôi</span>
               <span class="group-desc">Dán câu bạn sắp phải nói; app tự phiên âm và tạo bài luyện có chấm từng âm.${getMine(state.lang).length ? ` Đang có ${getMine(state.lang).length} câu.` : ''}</span>
+            </span>
+          </a>
+          <a class="group" href="#/dictation">
+            <span class="group-text">
+              <span class="group-title">Nghe chép</span>
+              <span class="group-desc">Nghe người bản ngữ nói ở tốc độ thật rồi gõ lại. App so theo âm và chỉ ra chỗ bạn chưa nghe ra.</span>
             </span>
           </a>
           <a class="group" href="#/talk">
