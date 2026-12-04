@@ -532,6 +532,21 @@ with sync_playwright() as p:
         print(f"{'PASS' if ok else 'FAIL'} reverse interpreting: prompt {vi[:30]!r}, heard {heard[:40]!r}, compared {marks} words {errs}")
         if not ok: failures.append(('interpret', errs))
         b.close()
+        # Goal packs: every sentence gets a reading from on-device g2p and lands in "Câu của tôi".
+        b, page, errs = launch('free-en')
+        got = {}
+        for lang in ('ja', 'zh', 'en'):
+            page.goto(BASE + Q + f'#/{lang}/mine'); page.wait_for_selector('[data-pack]')
+            for k in range(4):
+                page.click(f'[data-pack] >> nth={k}'); page.wait_for_function(f"document.querySelectorAll('.mine-list .card').length === {6 * (k + 1)}", timeout=180000)
+            got[lang] = page.evaluate(f"JSON.parse(localStorage.getItem('kowairo.progress.v1')).mine.{lang}.map((e) => e.text + ' = ' + e.reading)")
+            note = page.inner_text('#mine-note')
+        for lang in got:
+            for line in got[lang]: print('   ', line)
+        ok = all(len(v) == 24 for v in got.values()) and '6/6' in note and not errs
+        print(f"{'PASS' if ok else 'FAIL'} goal packs: {[len(v) for v in got.values()]} sentences with readings, {note!r} {errs}")
+        if not ok: failures.append(('packs', errs))
+        b.close()
         # Mini-story: listen, words, a spoken answer is transcribed and checked, then the retelling.
         b, page, errs = launch('free-en')
         page.goto(BASE + Q + '#/en'); page.wait_for_selector('.home'); page.click('a[href="#/story"]'); page.wait_for_selector('[data-story]')

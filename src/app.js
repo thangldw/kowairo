@@ -13,6 +13,8 @@ import { leaveFree, renderFree } from './ui/free-screen.js';
 import { leaveTalk, renderTalk } from './ui/talk-screen.js';
 import { leaveDictation, renderDictation } from './ui/dictation-screen.js';
 import { leaveInterpret, renderInterpret } from './ui/interpret-screen.js';
+import { PACKS } from './data/packs.js';
+import { VI_ERRORS } from './data/vi-errors.js';
 import { leaveStory, renderStory } from './ui/story-screen.js';
 import { leaveHandsfree, renderHandsfree } from './ui/handsfree-screen.js';
 import { mouthSvg } from './ui/mouth.js';
@@ -430,6 +432,16 @@ function weakSoundsHtml(lang) {
     <p class="hint">Buổi luyện hằng ngày cũng ưu tiên các từ chứa những âm này.</p></section>`;
 }
 
+// Sounds Vietnamese speakers are known to find hard, each opening a drill on words that contain it.
+function viErrorsHtml(lang) {
+  if (!supports(lang) || !getSoundScoring(lang)) return '';
+  return `<details class="weak-sounds vi-errors"><summary>Âm người Việt hay sai</summary>
+    <ul>${VI_ERRORS[lang].map((e) => `<li><span class="ws-label" lang="${htmlLang(lang)}">${esc(soundLabel(lang, e.key))}</span>
+      <span class="ws-rate">${esc(e.why)}</span>
+      <a class="start alt small" href="#/${lang}/snd~${encodeURIComponent(e.key)}/0">Luyện</a></li>`).join('')}</ul>
+    <p class="hint">Danh sách theo tài liệu giảng dạy, không phải đo từ giọng bạn. Khi mục "Âm bạn hay sai" đã có dữ liệu thì ưu tiên mục đó.</p></details>`;
+}
+
 function renderHome() {
   const lesson = LESSONS[state.lang];
   const progress = getProgress(state.lang);
@@ -478,6 +490,7 @@ function renderHome() {
       ${profileHtml(state.lang)}
       ${soundsCardHtml(state.lang)}
       ${weakSoundsHtml(state.lang)}
+      ${viErrorsHtml(state.lang)}
       </div>
       <div class="home-main">
       ${levels}
@@ -660,6 +673,7 @@ function renderMine(note = '') {
           <button type="submit" class="start">Thêm câu</button>
         </form>
         <p class="hint" id="mine-note" role="status">${esc(note)}</p>
+        <p class="backup-row packs">Thêm gói câu theo mục tiêu: ${PACKS.map((pk) => `<button type="button" class="start alt small" data-pack="${pk.id}">${esc(pk.title)} (${pk.items[lang].length} câu)</button>`).join(' ')}</p>
         ${group.items.length ? `<ul class="mine-list">${group.items.map((it, i) => `
           <li><a class="card wide" href="${practiceHref(lang, 'mine', i)}">
             <span class="card-top"><span class="mem mem-${memoryState(progress[it.id])}"></span><span class="card-vi">${esc(it.vi)}</span></span>
@@ -682,6 +696,14 @@ function renderMine(note = '') {
     addMine(lang, { text, vi, reading: r.shown, custom: lang === 'ja' ? { kana: r.target } : lang === 'zh' ? { pinyin: r.target } : { phones: r.target } });
     renderMine(r.skipped.length ? `Đã thêm. Không có phiên âm cho: ${r.skipped.join(', ')} (phần này không được chấm).` : 'Đã thêm.');
   });
+  $app.querySelectorAll('[data-pack]').forEach((b) => b.addEventListener('click', async () => {
+    const pack = PACKS.find((pk) => pk.id === b.dataset.pack), noteEl = document.getElementById('mine-note');
+    $app.querySelectorAll('[data-pack]').forEach((x) => { x.disabled = true; });
+    noteEl.textContent = 'Đang phân tích các câu… (lần đầu cần tải từ điển)';
+    let n = 0;
+    for (const it of pack.items[lang]) { try { await keepSentence(lang, it.t, it.vi); n++; } catch { /* unreadable: skipped */ } }
+    if (state.lang === lang && document.getElementById('mine')) renderMine(`Đã có ${n}/${pack.items[lang].length} câu của gói ${pack.title} trong danh sách.`);
+  }));
   $app.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => { removeMine(lang, b.dataset.del); renderMine('Đã xoá.'); }));
 }
 

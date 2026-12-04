@@ -13,8 +13,8 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 
 ## B. Content
 8. partly — Shadowing library: 24 native clips per language with text and translation (general topics, FLEURS); work-topic clips still open.
-9. open — Goal courses: interview, client meeting, presentation, phone, keigo, IT English. Paid.
-10. open — Course built around the typical errors of Vietnamese speakers. Paid.
+9. partly — Goal packs: interview, client meeting, phone, presentation (six sentences each per language, added to own sentences). No keigo or IT-English course yet.
+10. partly — Sounds Vietnamese speakers find hard, each opening a drill (list from teaching literature, not measured). Not a full course.
 11. done — Dictation at natural speed on the library clips, compared by sound.
 12. partly — Numbers, prices, times and dates generated daily by rule (names and addresses open).
 13. partly — Imported audio is cut into sentences (max 3 minutes) and each can be transcribed on the device; no link import.

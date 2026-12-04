@@ -242,3 +242,34 @@ test('mini-stories: bundled stories are valid and every answer key is checkable'
   assert.equal(answerOk(key, tokensOf('en', 'He bought a coat.')), false);
   assert.equal(answerOk([], ['a']), false);
 });
+
+test('sounds Vietnamese speakers find hard: every key has words to drill', async () => {
+  const { VI_ERRORS } = await import('../src/data/vi-errors.js');
+  const { LESSONS } = await import('../src/data/index.js');
+  const { soundKeysOf } = await import('../src/scoring/sound-profile.js');
+  for (const lang of ['ja', 'zh', 'en']) {
+    const items = LESSONS[lang].groups.flatMap((g) => g.items).map((it) => soundKeysOf(lang, it));
+    for (const e of VI_ERRORS[lang]) {
+      assert.ok(e.why.length > 20, e.key);
+      assert.ok(items.filter((k) => k.includes(e.key)).length >= 2, `${lang} ${e.key}`);
+    }
+  }
+});
+
+test('goal packs: four packs, six short sentences per language, English fully in the lexicon', async () => {
+  const { PACKS } = await import('../src/data/packs.js');
+  const { STORIES } = await import('../src/data/stories.js');
+  const { parseLexicon, phonesFromText } = await import('../src/g2p/index.js');
+  const { readFileSync } = await import('node:fs');
+  const lex = parseLexicon(readFileSync(new URL('../data/en-lexicon.txt', import.meta.url), 'utf8'));
+  assert.equal(PACKS.length, 4);
+  for (const pk of PACKS) for (const lang of ['ja', 'zh', 'en']) {
+    assert.equal(pk.items[lang].length, 6, `${pk.id} ${lang}`);
+    for (const it of pk.items[lang]) {
+      assert.ok(it.t.length <= 160 && it.vi, it.t);
+      if (lang !== 'en') assert.doesNotMatch(it.t, /[A-Za-z0-9]/, it.t);
+      else assert.deepEqual(phonesFromText(it.t, lex).skipped, [], it.t);
+    }
+  }
+  for (const s of STORIES.en) for (const t of [...s.lines.map((l) => l.t), ...s.qa.map((q) => q.key)]) assert.deepEqual(phonesFromText(t, lex).skipped, [], t);
+});

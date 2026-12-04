@@ -1156,3 +1156,4 @@ button, a, summary, label { touch-action: manipulation; }
 .story-a { border-left: 3px solid var(--line); padding-left: 0.75rem; }
 .story-a[data-ok="true"] { border-left-color: var(--ok, var(--model)); }
 .story-a[data-ok="false"] { border-left-color: var(--warn); }
+.vi-errors summary { font-family: var(--display); font-size: 1.15rem; cursor: pointer; padding: 0.3rem 0; }
