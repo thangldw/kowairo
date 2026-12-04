@@ -234,6 +234,9 @@ model's alignment) run the app's code on recorded words; `tools/prosody-bench-ma
   with monthly snapshots (`pronunciationIndex`); first and latest takes of own sentences in IndexedDB
   (`src/audio/takes.js`); hands-free conversation; a daily reminder in the desktop shell
   (`desktop/preload.js`, `reminder:*` IPC in `desktop/main.js`).
+- Mini-stories (`src/ui/story-screen.js`, `src/data/stories.js`): listen-and-answer practice in the
+  TPRS / Effortless English manner. A spoken answer passes when 80% of the key phrase's tokens are
+  heard (`answerOk`); this checks content, not pronunciation, and the 80% is a design choice, not measured.
 - Browser memory per model (Chrome, private memory): Japanese about 0.45 GB, English 1.1 GB,
   Mandarin 1.2 GB once loaded, with peaks about 0.1-0.25 GB higher while loading.
 

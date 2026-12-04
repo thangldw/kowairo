@@ -13,6 +13,7 @@ import { leaveFree, renderFree } from './ui/free-screen.js';
 import { leaveTalk, renderTalk } from './ui/talk-screen.js';
 import { leaveDictation, renderDictation } from './ui/dictation-screen.js';
 import { leaveInterpret, renderInterpret } from './ui/interpret-screen.js';
+import { leaveStory, renderStory } from './ui/story-screen.js';
 import { leaveHandsfree, renderHandsfree } from './ui/handsfree-screen.js';
 import { mouthSvg } from './ui/mouth.js';
 import { analyze } from './scoring/analyze.js';
@@ -31,7 +32,7 @@ import { numberItems } from './data/numbers.js';
 import { addResults, MIN_INDEX, pronunciationIndex, soundKeysOf, soundLabel, soundResults, weakSounds } from './scoring/sound-profile.js';
 import { nPVI, vowelOnsets } from './scoring/rhythm.js';
 import { addDays, buildCheck, buildLevelTest, buildQueue, buildSoundDrill, buildSoundCover, planPace, goalSession, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
-import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory } from './store.js';
+import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory, getStories, saveStory, getStoryDone, saveStoryDone } from './store.js';
 import { drawChart } from './ui/chart.js';
 import { ICON, QUALITY_TEXT, micErrorText } from './ui/common.js';
 import { compactHtml, esc, headText, shortLabel, ttsText, wordHtml } from './ui/notation.js';
@@ -84,7 +85,7 @@ function syncNumbers(lang) {
 function parseHash() {
   const [lang, groupId, idx] = location.hash.replace(/^#\/?/, '').split('/');
   if (lang === 'welcome') { state.screen = 'welcome'; state.group = null; state.session = null; return; }
-  if (lang === 'shadow' || lang === 'free' || lang === 'talk' || lang === 'dictation' || lang === 'interpret' || lang === 'handsfree') { state.screen = lang; state.group = null; state.lang = getLang() || state.lang; return; }
+  if (lang === 'shadow' || lang === 'free' || lang === 'talk' || lang === 'dictation' || lang === 'interpret' || lang === 'handsfree' || lang === 'story') { state.screen = lang; state.group = null; state.lang = getLang() || state.lang; return; }
   // A language in the URL is an explicit choice and is remembered; otherwise use the stored one.
   if (LANGS.includes(lang)) saveLang(lang);
   const chosen = getLang();
@@ -136,6 +137,7 @@ function route() {
   leaveTalk();
   leaveDictation();
   leaveInterpret();
+  leaveStory();
   leaveHandsfree();
   parseHash();
   Object.assign(state, { phase: 'idle', outcome: null, take: null, error: null, rated: null, ear: null, sounds: null });
@@ -148,6 +150,14 @@ function route() {
     const items = [...new Set([...lesson.groups.find((g) => g.id === 'mine').items, ...queue])];
     renderHandsfree($app, { player, lang, backHref: `#/${lang}`, items, textOf: (it) => ttsText(lang, it),
       say: (it) => { const n = nativeFor(lang, it.id); return n ? player.playUrl(nativeUrl(n)) : player.speakAsync(ttsText(lang, it), d.ttsLang); } });
+  }
+  else if (state.screen === 'story') {
+    const lang = state.lang, passes = getLevelPasses(lang);
+    const next = LESSONS[lang].levels.find((l) => !passes[l.id]) || LESSONS[lang].levels.at(-1);
+    renderStory($app, { recorder, player, lang, htmlLang: htmlLang(lang), ttsLang: DRIVERS[lang].ttsLang, backHref: `#/${lang}`, readingOf,
+      level: LEVELS.find((l) => l.id === next.id).title, getStories: () => getStories(lang), saveStory: (st) => saveStory(lang, st),
+      getDone: () => getStoryDone(lang), markDone: (id, right, total) => { saveStoryDone(lang, id, right, total); markDayDone(); },
+      keep: (text, vi) => keepSentence(lang, text, vi) });
   }
   else if (state.screen === 'interpret') renderInterpret($app, { recorder, player, lang: state.lang, backHref: `#/${state.lang}`, readingOf });
   else if (state.screen === 'dictation') renderDictation($app, { player, lang: state.lang, backHref: `#/${state.lang}`, readingOf,
@@ -502,6 +512,12 @@ function renderHome() {
             <span class="group-text">
               <span class="group-title">Nghe và nhắc lại rảnh tay</span>
               <span class="group-desc">App đọc, chừa khoảng lặng cho bạn nói theo, rồi sang mục kế. Không cần nhìn màn hình.</span>
+            </span>
+          </a>
+          <a class="group" href="#/story">
+            <span class="group-text">
+              <span class="group-title">Truyện ngắn: nghe và trả lời</span>
+              <span class="group-desc">Nghe một truyện ngắn, trả lời thành tiếng nhiều câu hỏi dễ, rồi nghe lại ở thì hoặc ngôi khác. Luyện phản xạ nói mà không dịch trong đầu.</span>
             </span>
           </a>
           <a class="group" href="#/interpret">

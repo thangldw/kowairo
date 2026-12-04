@@ -532,6 +532,22 @@ with sync_playwright() as p:
         print(f"{'PASS' if ok else 'FAIL'} reverse interpreting: prompt {vi[:30]!r}, heard {heard[:40]!r}, compared {marks} words {errs}")
         if not ok: failures.append(('interpret', errs))
         b.close()
+        # Mini-story: listen, words, a spoken answer is transcribed and checked, then the retelling.
+        b, page, errs = launch('free-en')
+        page.goto(BASE + Q + '#/en'); page.wait_for_selector('.home'); page.click('a[href="#/story"]'); page.wait_for_selector('[data-story]')
+        n = page.locator('[data-story]').count(); page.click('[data-story="0"]'); page.wait_for_selector('.story-lines')
+        lines = page.locator('.story-lines li').count()
+        page.click('#story-vi'); vi = page.locator('.story-lines small').count()
+        page.click('[data-step=words]'); words = page.locator('.story-words li').count()
+        page.click('[data-step=qa]'); page.wait_for_selector('.story-q'); page.click('#rec'); page.wait_for_selector('.story-a', timeout=600000)
+        verdict = page.get_attribute('.story-a', 'data-ok'); heard = page.inner_text('.story-a .hint')
+        page.screenshot(path=f'{SHOTS}/story.png', full_page=True)
+        page.click('#qa-next'); page.click('#qa-show'); shown = page.get_attribute('.story-a', 'data-ok')
+        page.click('[data-step=retell]'); pov = page.locator('.story-lines li').count()
+        ok = n >= 2 and lines >= 5 and vi == lines and words >= 5 and verdict == 'false' and len(heard) > 15 and shown == 'null' and pov == lines and not errs
+        print(f"{'PASS' if ok else 'FAIL'} mini-story: {n} stories, {lines} lines, {words} words, answer {verdict}, {heard[:40]!r}, pov {pov} {errs}")
+        if not ok: failures.append(('story', errs))
+        b.close()
         # Explaining flagged sounds: Claude (stubbed) gets the word and the flags as text only.
         b, page, errs = launch('ja-ashita0')
         page.add_init_script("localStorage.setItem('kowairo-secret.anthropic-key', 'sk-ant-test')")

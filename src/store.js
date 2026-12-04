@@ -203,6 +203,28 @@ export function saveDictation(lang, file, score) {
   if (!(d[file] >= score)) { d[file] = Math.round(score * 100) / 100; write(data); }
 }
 
+// Mini-stories: stories written by Claude (newest first, at most 20) and results per story id.
+export function getStories(lang) {
+  return read().stories?.[lang] || [];
+}
+
+export function saveStory(lang, story) {
+  const data = read();
+  ((data.stories ||= {})[lang] ||= []).unshift(story);
+  data.stories[lang].length = Math.min(data.stories[lang].length, 20);
+  write(data);
+}
+
+export function getStoryDone(lang) {
+  return read().storyDone?.[lang] || {};
+}
+
+export function saveStoryDone(lang, id, right, total) {
+  const data = read();
+  ((data.storyDone ||= {})[lang] ||= {})[id] = { right, total, day: today() };
+  write(data);
+}
+
 // { 'YYYY-MM': index } per language (see pronunciationIndex).
 export function getIndexHistory(lang) {
   return read().index?.[lang] || {};

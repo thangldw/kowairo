@@ -48,3 +48,6 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 ## F. People
 34. open — Periodic review by a native teacher. Paid.
 35. open — Practising in pairs.
+
+## G. Added on request
+36. done — Mini-stories (listen and answer, after Effortless English / TPRS): hear a story, its words, answer easy questions aloud (transcribed on the device, checked by sound against the key phrase), then hear it retold in another tense or person. Two bundled stories per language; new ones written by Claude with a key.

@@ -221,3 +221,24 @@ test('explaining flagged sounds: the request carries the word and the flags, not
   assert.ok(explainPrompt('Japanese').includes('Vietnamese') && explainPrompt('Japanese').includes('Japanese'));
   assert.equal(explainRequest('つき', 'tsuki', [{ shown: 'つ', note: 'nghe như ち' }, { shown: 'き', note: '' }]), 'Target: つき (tsuki)\nFlagged sounds:\n- つ: nghe như ち\n- き: unclear');
 });
+
+test('mini-stories: bundled stories are valid and every answer key is checkable', async () => {
+  const { STORIES, validStory } = await import('../src/data/stories.js');
+  const { answerOk, storyPrompt } = await import('../src/ui/story-screen.js');
+  const { tokensOf } = await import('../src/ui/dictation-screen.js');
+  for (const lang of ['ja', 'zh', 'en']) {
+    assert.ok(STORIES[lang].length >= 2, lang);
+    const ids = new Set();
+    for (const s of STORIES[lang]) {
+      assert.ok(validStory(s), `${lang} ${s.id}`);
+      assert.ok(!ids.has(s.id)); ids.add(s.id);
+      assert.equal(s.pov.lines.length, s.lines.length, `${lang} ${s.id} pov`);
+    }
+    assert.match(storyPrompt(lang, 'Sơ cấp', 'họp'), /JSON only/);
+  }
+  assert.equal(validStory({ title: 'x', lines: [] }), false);
+  const key = tokensOf('en', 'an umbrella');
+  assert.equal(answerOk(key, tokensOf('en', 'He bought an umbrella.')), true);
+  assert.equal(answerOk(key, tokensOf('en', 'He bought a coat.')), false);
+  assert.equal(answerOk([], ['a']), false);
+});
