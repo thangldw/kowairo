@@ -1084,3 +1084,10 @@ button, a, summary, label { touch-action: manipulation; }
 .lib-vi, .lib-meta { color: var(--muted); font-size: 0.86rem; }
 .ref-text { font-size: 1.2rem; line-height: 1.6; margin: 0.25rem 0; }
 .ref-vi { color: var(--muted); font-size: 0.9rem; margin-bottom: 0.5rem; }
+
+#talk-report h2 { font-size: 1.1rem; margin: 1.5rem 0 0.4rem; }
+#talk-report ul { margin: 0; padding-left: 1.2rem; }
+.talk-list { list-style: none; padding: 0 !important; display: grid; gap: 0.7rem; }
+.talk-list small { color: var(--muted); }
+.talk-list s { color: var(--muted); }
+.talk-sounds { display: flex; flex-wrap: wrap; gap: 0.4rem; }

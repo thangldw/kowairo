@@ -24,9 +24,9 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 ## C. Conversation and free speaking
 16. open — Conversation without an API key (scripted).
 17. open — Hands-free voice conversation. Paid.
-18. open — Scenes you describe yourself (meeting, job description).
-19. open — Report after a conversation. Paid.
-20. open — Corrections saved as review cards.
+18. done — Scenes you describe yourself (meeting, job description).
+19. done — Report after a conversation. Paid.
+20. done — Corrections saved as review cards.
 21. open — Presentation practice (pace, pauses, fillers).
 22. open — Reverse interpreting (hear Vietnamese, say it in the target language).
 

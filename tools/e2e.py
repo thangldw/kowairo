@@ -408,6 +408,9 @@ with sync_playwright() as p:
         def claude(route):
             body = json.loads(route.request.post_data); calls.append(body)
             first = len(calls) == 1
+            if 'speaking coach' in body['system']:
+                rep = {'overall': 'Bạn trả lời được nhưng câu còn cụt.', 'good': ['Phản xạ nhanh.'], 'work_on': ['Thêm động từ vào câu.'], 'phrases': [{'text': '傘を持っていません', 'vi': 'Tôi không mang ô'}, {'text': '雨がやみました', 'vi': 'Mưa tạnh rồi'}, {'text': '晴れています', 'vi': 'Trời nắng'}]}
+                return route.fulfill(status=200, content_type='application/json', body=json.dumps({'content': [{'type': 'text', 'text': json.dumps(rep, ensure_ascii=False)}]}))
             out = {'reply': 'こんにちは。今日はどんな天気ですか。', 'reading': None, 'fix': None, 'translation': 'Xin chào. Hôm nay thời tiết thế nào?'} if first else \
                   {'reply': 'そうですか。傘はありますか。', 'reading': 'あめを', 'fix': {'said': 'あめを', 'better': '雨が降っています', 'why': 'Cần động từ để thành câu.'}, 'translation': 'Vậy à. Bạn có ô không?'}
             route.fulfill(status=200, content_type='application/json', body=json.dumps({'content': [{'type': 'text', 'text': json.dumps(out, ensure_ascii=False)}]}))
@@ -417,7 +420,8 @@ with sync_playwright() as p:
         page.goto(BASE + Q + '#/talk'); page.wait_for_selector('[data-scene]')
         page.click('[data-scene=meeting]'); page.wait_for_selector('.talk-ai')
         page.reload(); page.wait_for_selector('[data-scene]')               # restart the fake microphone
-        calls.clear(); page.click('[data-scene=meeting]'); page.wait_for_selector('.talk-ai')
+        calls.clear()                                                        # this time a scene the learner describes
+        page.fill('#scene-own', 'Tôi nói chuyện với đồng nghiệp về thời tiết hôm nay.'); page.click('#scene-form button'); page.wait_for_selector('.talk-ai')
         page.click('#rec')
         page.wait_for_selector('.talk-me .talk-fix', timeout=600000)
         page.wait_for_function("!document.querySelector('.talk-me .hint')", timeout=180000)
@@ -425,8 +429,19 @@ with sync_playwright() as p:
         sent = calls[-1]['messages'][-1]['content'] if len(calls) >= 2 else ''
         chips = page.locator('.talk-me .snd').count() + page.locator('.talk-me .talk-ok').count()
         page.screenshot(path=f'{SHOTS}/talk.png', full_page=True)
-        ok = len(calls) == 2 and said and said in sent and 'hiragana' in calls[0]['system'] and page.locator('.talk-ai').count() == 2 and chips >= 1 and not errs
+        ok = len(calls) == 2 and said and said in sent and 'hiragana' in calls[0]['system'] and 'thời tiết' in calls[0]['system'] and page.locator('.talk-ai').count() == 2 and chips >= 1 and not errs
         print(f"{'PASS' if ok else 'FAIL'} conversation: heard {said!r}, sent {sent!r}, sound chips {chips}, calls {len(calls)} {errs}")
+        if not ok: failures.append(('talk', errs))
+        # End of the conversation: report from the stub, a correction and a phrase saved for review.
+        page.click('#talk-end'); page.wait_for_selector('#talk-report h2', timeout=60000)
+        heads = page.locator('#talk-report h2').all_inner_texts()
+        for i in range(2):
+            page.click('#talk-report [data-keep] >> nth=%d' % i)
+        page.wait_for_function("document.querySelectorAll('#talk-report [data-keep]:disabled').length >= 2 && [...document.querySelectorAll('#talk-report [data-keep]:disabled')].every((b) => b.textContent === 'Đã lưu')", timeout=120000)
+        kept = page.evaluate("JSON.parse(localStorage.getItem('kowairo.progress.v1')).mine.ja.map((e) => e.text + '=' + e.custom.kana)")
+        page.screenshot(path=f'{SHOTS}/talk-report.png', full_page=True)
+        ok = 'Cần luyện thêm' in heads and 'Câu đã được sửa' in heads and len(kept) == 2 and len(calls) == 3 and not errs
+        print(f"{'PASS' if ok else 'FAIL'} conversation report: sections {heads}, kept for review {kept} {errs}")
         if not ok: failures.append(('talk', errs))
         b.close()
         # Own sentences: the reading comes from on-device g2p in all three languages, and the new

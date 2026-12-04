@@ -42,12 +42,39 @@ Answer with JSON only, no other text:
 Only give "fix" for a real error or a clearly unnatural phrase, not for style. For the opening turn (no learner utterance yet) set "reading" and "fix" to null.`;
 }
 
+// Scenes the learner wrote themselves, most recent first (kept with the progress data).
+const OWN_KEY = 'kowairo.talk-scenes';
+export function ownScenes() { try { return JSON.parse(localStorage.getItem(OWN_KEY)) || []; } catch { return []; } }
+function rememberScene(text) {
+  try { localStorage.setItem(OWN_KEY, JSON.stringify([text, ...ownScenes().filter((t) => t !== text)].slice(0, 6))); } catch { /* private mode */ }
+}
+export const ownScene = (text) => ({ id: 'own', vi: text.length > 48 ? `${text.slice(0, 46)}…` : text,
+  en: `a situation the learner described in their own words: "${text.replace(/"/g, "'")}". Play the other person in it; the learner plays themselves` });
+
+// After the conversation: what to keep working on.
+export function reportPrompt(lang, scene) {
+  return `You are a speaking coach for a Vietnamese adult learning ${LANG_NAME[lang]}. Below is a role-play (${scene.en}); the learner's turns come from speech recognition.
+Answer with JSON only:
+{"overall": "two sentences in Vietnamese on how the learner did",
+ "good": ["up to 2 short points in Vietnamese on what went well"],
+ "work_on": ["up to 3 short, concrete points in Vietnamese on what to improve (grammar, word choice, register), each with an example from the conversation"],
+ "phrases": [{"text": "a useful ${LANG_NAME[lang]} phrase for this scene the learner did not use", "vi": "its Vietnamese meaning"}]}
+Give exactly 3 phrases. Do not comment on pronunciation: you only see text.`;
+}
+
+// Sounds the phoneme model flagged across the learner's turns, most frequent first.
+export function flaggedSounds(turns, max = 6) {
+  const count = new Map();
+  for (const t of turns) if (Array.isArray(t.sounds)) for (const c of t.sounds) if (c.verdict !== 'ok') count.set(c.shown, (count.get(c.shown) || 0) + 1);
+  return [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, max).map(([shown, n]) => ({ shown, n }));
+}
+
 let deps = null, $root = null;
-const s = { scene: null, turns: [], phase: 'idle', error: null, status: '' };
+const s = { scene: null, turns: [], phase: 'idle', error: null, status: '', report: null };
 
 export function renderTalk($app, d) {
   deps = d; $root = $app;
-  Object.assign(s, { scene: null, turns: [], phase: 'idle', error: null, status: '' });
+  Object.assign(s, { scene: null, turns: [], phase: 'idle', error: null, status: '', report: null });
   paint();
 }
 
@@ -75,6 +102,41 @@ async function aiTurn() {
   } catch (e) { s.error = e.message; }
   s.phase = 'idle'; s.status = '';
   paint();
+}
+
+async function endTalk() {
+  if (s.phase !== 'idle' || !s.turns.some((t) => t.who === 'me')) return;
+  deps.player.stop();
+  s.report = { fixes: s.turns.filter((t) => t.fix), sounds: flaggedSounds(s.turns), said: s.turns.filter((t) => t.who === 'me').length, coach: null, error: null };
+  s.phase = 'thinking'; paint();
+  try {
+    const script = s.turns.map((t) => `${t.who === 'ai' ? 'Partner' : 'Learner'}: ${t.text}`).join('\n');
+    s.report.coach = parseJson(await ask(reportPrompt(deps.lang, s.scene), [{ role: 'user', content: script }], { maxTokens: 900 }));
+  } catch (e) { s.report.error = e.message; }
+  s.phase = 'idle'; paint();
+}
+
+// Saves a sentence to "Câu của tôi" so it comes back in practice and review.
+async function keep(btn, text, vi) {
+  btn.disabled = true; btn.textContent = 'Đang lưu…';
+  try { await deps.keep(text, vi); btn.textContent = 'Đã lưu'; } catch { btn.disabled = false; btn.textContent = 'Lưu để ôn'; }
+}
+
+function reportHtml() {
+  const r = s.report, l = deps.lang === 'zh' ? 'zh-CN' : deps.lang, c = r.coach;
+  const keepBtn = (text, vi) => (deps.keep ? `<button type="button" class="linkish" data-keep="${esc(text)}" data-vi="${esc(vi)}">Lưu để ôn</button>` : '');
+  return `<main class="lesson" id="talk-report">
+    <h1>Sau buổi nói</h1>
+    <p>Bạn đã nói ${r.said} lượt.${c?.overall ? ` ${esc(c.overall)}` : ''}</p>
+    ${s.phase === 'thinking' ? '<p class="hint">Claude đang viết nhận xét…</p>' : ''}
+    ${r.error ? `<p class="caution">Chưa lấy được nhận xét của Claude (${esc(r.error)}).</p>` : ''}
+    ${c?.good?.length ? `<h2>Làm tốt</h2><ul>${c.good.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    ${c?.work_on?.length ? `<h2>Cần luyện thêm</h2><ul>${c.work_on.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    ${r.fixes.length ? `<h2>Câu đã được sửa</h2><ul class="talk-list">${r.fixes.map((t) => `<li><s>${esc(t.fix.said)}</s> → <b lang="${l}">${esc(t.fix.better)}</b><br><small>${esc(t.fix.why)}</small> ${keepBtn(t.fix.better, t.fix.why)}</li>`).join('')}</ul>` : ''}
+    ${r.sounds.length ? `<h2>Âm model nghe chưa rõ</h2><p lang="${l}" class="talk-sounds">${r.sounds.map((x) => `<span class="snd snd-unclear"><b>${esc(x.shown)}</b><small lang="vi">${x.n} lần</small></span>`).join('')}</p>` : ''}
+    ${c?.phrases?.length ? `<h2>Câu nên biết cho tình huống này</h2><ul class="talk-list">${c.phrases.map((x) => `<li><b lang="${l}">${esc(x.text)}</b><br><small>${esc(x.vi)}</small> ${keepBtn(x.text, x.vi)}</li>`).join('')}</ul>` : ''}
+    <p><button type="button" class="start" id="talk-again">Tình huống khác</button></p>
+  </main>`;
 }
 
 async function toggle() {
@@ -120,7 +182,7 @@ function turnHtml(t, i) {
       <button type="button" class="talk-say" data-say="${i}" aria-label="Nghe lại">${ICON.speaker}</button></li>`;
   }
   return `<li class="talk-me"><p lang="${deps.lang === 'zh' ? 'zh-CN' : deps.lang}">${esc(t.text)}</p>
-    ${t.fix ? `<p class="talk-fix"><s>${esc(t.fix.said)}</s> → <b lang="${deps.lang === 'zh' ? 'zh-CN' : deps.lang}">${esc(t.fix.better)}</b><br><small>${esc(t.fix.why)}</small></p>` : ''}
+    ${t.fix ? `<p class="talk-fix"><s>${esc(t.fix.said)}</s> → <b lang="${deps.lang === 'zh' ? 'zh-CN' : deps.lang}">${esc(t.fix.better)}</b><br><small>${esc(t.fix.why)}</small>${deps.keep ? ` <button type="button" class="linkish" data-keep="${esc(t.fix.better)}" data-vi="${esc(t.fix.why)}">Lưu để ôn</button>` : ''}</p>` : ''}
     ${soundsHtml(t)}</li>`;
 }
 
@@ -139,15 +201,31 @@ function paint() {
   if (!s.scene) {
     $root.innerHTML = `<div class="practice" id="talk">${head}<main class="lesson">
       <p class="lesson-kind">Chọn một tình huống. Claude mở lời, bạn trả lời bằng giọng nói.</p>
-      <ul class="talk-scenes">${SCENES.map((sc) => `<li><button type="button" class="group" data-scene="${sc.id}">${esc(sc.vi)}</button></li>`).join('')}</ul>
+      <ul class="talk-scenes">${SCENES.map((sc) => `<li><button type="button" class="group" data-scene="${sc.id}">${esc(sc.vi)}</button></li>`).join('')}
+        ${ownScenes().map((t, i) => `<li><button type="button" class="group" data-own="${i}">${esc(ownScene(t).vi)}</button></li>`).join('')}</ul>
+      <form id="scene-form" class="mine-form">
+        <textarea id="scene-own" rows="2" maxlength="400" placeholder="Hoặc tả tình huống của riêng bạn: ai nói với ai, về việc gì. Ví dụ: Tôi họp với khách hàng Nhật để giải thích vì sao dự án trễ một tuần."></textarea>
+        <button type="submit" class="start alt">Bắt đầu tình huống này</button>
+      </form>
       <p class="hint"><button type="button" class="linkish" id="key-clear">Xoá API key khỏi máy</button></p>
     </main></div>`;
-    $root.querySelectorAll('[data-scene]').forEach((b) => b.addEventListener('click', () => {
-      s.scene = SCENES.find((x) => x.id === b.dataset.scene);
-      loadAsr().catch(() => {}); // start fetching the recogniser while Claude opens
-      aiTurn();
-    }));
+    const begin = (scene) => { s.scene = scene; loadAsr().catch(() => {}); aiTurn(); }; // the recogniser loads while Claude opens
+    $root.querySelectorAll('[data-scene]').forEach((b) => b.addEventListener('click', () => begin(SCENES.find((x) => x.id === b.dataset.scene))));
+    $root.querySelectorAll('[data-own]').forEach((b) => b.addEventListener('click', () => begin(ownScene(ownScenes()[+b.dataset.own]))));
+    document.getElementById('scene-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = document.getElementById('scene-own').value.trim();
+      if (text.length < 8) return;
+      rememberScene(text); begin(ownScene(text));
+    });
     document.getElementById('key-clear').addEventListener('click', () => { saveApiKey(null); paint(); });
+    return;
+  }
+  const wireKeep = () => $root.querySelectorAll('[data-keep]').forEach((b) => b.addEventListener('click', () => keep(b, b.dataset.keep, b.dataset.vi)));
+  if (s.report) {
+    $root.innerHTML = `<div class="practice" id="talk" data-lang="${lang}">${head}${reportHtml()}</div>`;
+    document.getElementById('talk-again').addEventListener('click', () => { if (s.phase === 'idle') { Object.assign(s, { scene: null, turns: [], error: null, report: null }); paint(); } });
+    wireKeep();
     return;
   }
   const busy = s.phase !== 'idle' && s.phase !== 'recording';
@@ -161,8 +239,11 @@ function paint() {
       <button type="button" class="act" id="talk-new">${ICON.prev}<span>Tình huống khác</span></button>
       <span></span>
       <button type="button" class="rec" id="rec" ${busy ? 'disabled' : ''} aria-pressed="${s.phase === 'recording'}" data-phase="${s.phase}"><span class="rec-core"></span><span class="rec-label">${s.phase === 'recording' ? 'Dừng' : busy ? 'Chờ' : 'Nói'}</span></button>
-      <span></span><span></span>
+      <span></span>
+      <button type="button" class="act" id="talk-end" ${s.phase === 'idle' && s.turns.some((t) => t.who === 'me') ? '' : 'disabled'}>${ICON.next}<span>Kết thúc</span></button>
     </footer></div>`;
+  document.getElementById('talk-end').addEventListener('click', endTalk);
+  wireKeep();
   document.getElementById('rec').addEventListener('click', toggle);
   document.getElementById('talk-new').addEventListener('click', () => { if (s.phase === 'idle') { Object.assign(s, { scene: null, turns: [], error: null }); paint(); } });
   $root.querySelectorAll('[data-say]').forEach((b) => b.addEventListener('click', () => deps.player.speak(s.turns[+b.dataset.say].text, deps.ttsLang)));

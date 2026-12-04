@@ -118,7 +118,8 @@ function route() {
   Object.assign(state, { phase: 'idle', outcome: null, take: null, error: null, rated: null, ear: null, sounds: null });
   if (state.screen === 'shadow') renderShadow($app, { recorder, player, lang: state.lang, backHref: `#/${state.lang}` });
   else if (state.screen === 'talk') renderTalk($app, { recorder, player, lang: state.lang, ttsLang: DRIVERS[state.lang].ttsLang, backHref: `#/${state.lang}`,
-    scoreSounds: supports(state.lang) && getSoundScoring(state.lang) ? (x, text, reading) => scoreSaid(state.lang, x, text, reading) : null });
+    scoreSounds: supports(state.lang) && getSoundScoring(state.lang) ? (x, text, reading) => scoreSaid(state.lang, x, text, reading) : null,
+    keep: (text, vi) => keepSentence(state.lang, text, vi) });
   else if (state.screen === 'free') renderFree($app, { recorder, player, lang: state.lang, ttsLang: DRIVERS[state.lang].ttsLang, backHref: `#/${state.lang}`,
     scoreSounds: supports(state.lang) && getSoundScoring(state.lang) ? (x, text) => scoreSaid(state.lang, x, text) : null,
     rhythm: state.lang === 'en' && supports('en') && getSoundScoring('en') ? async (x) => {
@@ -1081,6 +1082,14 @@ async function scoreSpoken(lang, x, reading) {
   const chips = SOUNDS[lang].score(await engine.run(x), engine.vocab, target, ctx) || null;
   saveSoundResults(lang, ctx.results);
   return chips;
+}
+
+// Adds a sentence to "Câu của tôi" (reading from on-device g2p); used by conversation corrections.
+async function keepSentence(lang, text, vi = '') {
+  if (getMine(lang).some((e) => e.text === text)) return;
+  const r = await readingOf(lang, text);
+  if (!r) throw new Error('unreadable');
+  addMine(lang, { text, vi, reading: r.shown, custom: lang === 'ja' ? { kana: r.target } : lang === 'zh' ? { pinyin: r.target } : { phones: r.target } });
 }
 
 // Chips for free speech: the reading of what was heard comes from on-device g2p; a reading from

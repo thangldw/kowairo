@@ -160,3 +160,15 @@ test('conversation: Claude request shape, JSON parsing, and the key stays out of
   assert.ok(systemPrompt('zh', SCENES[1]).includes('tone numbers'));
   delete globalThis.localStorage;
 });
+
+test('conversation extras: own scene, report prompt, flagged sounds', async () => {
+  const t = await import('../src/ui/talk-screen.js');
+  const sc = t.ownScene('Tôi họp với khách hàng "Nhật" để giải thích vì sao dự án trễ một tuần.');
+  assert.equal(sc.id, 'own');
+  assert.ok(sc.en.includes("'Nhật'") && !sc.en.includes('"Nhật"') && sc.vi.endsWith('…'));
+  assert.ok(t.systemPrompt('en', sc).includes('dự án trễ'));
+  const rp = t.reportPrompt('ja', sc);
+  assert.ok(rp.includes('speaking coach') && rp.includes('"work_on"') && rp.includes('exactly 3 phrases'));
+  const turns = [{ who: 'me', sounds: [{ shown: 'つ', verdict: 'wrong' }, { shown: 'か', verdict: 'ok' }] }, { who: 'ai' }, { who: 'me', sounds: [{ shown: 'つ', verdict: 'unclear' }, { shown: 'ー', verdict: 'short' }] }, { who: 'me', sounds: 'loading' }];
+  assert.deepEqual(t.flaggedSounds(turns), [{ shown: 'つ', n: 2 }, { shown: 'ー', n: 1 }]);
+});
