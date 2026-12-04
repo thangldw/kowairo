@@ -5,7 +5,7 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 ## A. Scoring and feedback
 1. done — Score any sentence of your own ("Câu của tôi"): on-device g2p for all three languages.
 2. done — Per-sound scoring of free speech in English (and Japanese, Mandarin) from the transcript.
-3. open — One overall score on a standard scale, tracked monthly. Paid.
+3. partly — Pronunciation index (share of sounds heard as intended) with month-to-month change; the app's own measure, not a standard scale. Paid.
 4. open — Animated mouth diagrams per sound. Paid.
 5. partly — Native pitch contour on the chart and alternating playback, where a native recording exists (no spectrogram).
 6. done — Flagged sounds explained in words by Claude (text only is sent).
@@ -23,17 +23,17 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 
 ## C. Conversation and free speaking
 16. done — Scripted conversation without an API key (3 scenes per language).
-17. open — Hands-free voice conversation. Paid.
+17. partly — Hands-free conversation: recording starts when the partner stops speaking and ends on silence (no interrupting). Paid.
 18. done — Scenes you describe yourself (meeting, job description).
 19. done — Report after a conversation. Paid.
 20. done — Corrections saved as review cards.
-21. open — Presentation practice (pace, pauses, fillers).
+21. partly — Free speaking covers pace, pauses, range and (English) rhythm; fillers are not counted because the recogniser drops them.
 22. done — Reverse interpreting on the library sentences (Vietnamese prompt, compared by sound).
 
 ## D. Path and motivation
 23. done — Placement: the quick check also samples the sound inventory when per-sound scoring is on. Paid.
 24. done — Goal with a date: pace per day, daily session sized to match. Paid.
-25. partly — Weekly progress (done); old-versus-new recordings of the same sentence (open).
+25. done — Weekly progress; first and latest recordings kept for your own sentences.
 26. partly — Daily reminder in the desktop app (while it is running); none on the web.
 27. done — Family profiles: separate progress, goal, own sentences and weak sounds per person. Paid.
 28. open — Sync across devices. Paid.

@@ -483,9 +483,14 @@ with sync_playwright() as p:
         page.wait_for_selector('#sounds[data-status=done], #sounds[data-status=short], #sounds[data-status=error]', timeout=90000)
         chips = page.locator('#sounds .snd').count(); status = page.get_attribute('#sounds', 'data-status')
         page.screenshot(path=f'{SHOTS}/mine.png', full_page=True)
+        # The take is kept (first and latest). Backdate the first one: the screen then offers both.
+        page.wait_for_timeout(500)
+        kept = page.evaluate("""() => new Promise((res) => { const r = indexedDB.open('kowairo-takes', 1); r.onsuccess = () => { const st = r.result.transaction('takes', 'readwrite').objectStore('takes'); const all = st.getAll(); all.onsuccess = () => { const f = all.result.find((x) => x.key.endsWith('|first')); f.day = '2026-11-01'; st.put(f).onsuccess = () => res(all.result.map((x) => x.key.split('|').pop() + ':' + x.pcm.length)); }; }; })""")
+        page.reload(); page.wait_for_selector('#first-take:not([hidden])', timeout=10000)
+        first_note = page.inner_text('#first-take')
         ok = (mine['ja'] == 'アシタワトーキョーエイキマス' and mine['zh'].startswith('hěn gāo xìng') and stored['zh'][0]['custom']['pinyin'][:2] == ['hen3', 'gao1']
-              and stored['en'][0]['custom']['phones'][:3] == ['n', 'aɪ', 's'] and status == 'done' and chips >= 1 and not errs)
-        print(f"{'PASS' if ok else 'FAIL'} own sentences: ja {mine['ja']!r}, zh {mine['zh']!r}, en phones {stored['en'][0]['custom']['phones']}, practice status {status} chips {chips} {errs}")
+              and stored['en'][0]['custom']['phones'][:3] == ['n', 'aɪ', 's'] and status == 'done' and chips >= 1 and len(kept) == 2 and '2026-11-01' in first_note and not errs)
+        print(f"{'PASS' if ok else 'FAIL'} own sentences: ja {mine['ja']!r}, zh {mine['zh']!r}, en phones {stored['en'][0]['custom']['phones']}, practice status {status} chips {chips}, takes kept {kept} {errs}")
         if not ok: failures.append(('mine', errs))
         b.close()
         # Dictation: typed text is compared with the clip by sound (kana reading for Japanese).

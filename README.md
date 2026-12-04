@@ -18,7 +18,7 @@ shadowing references are held in memory only.
 
 ```sh
 npm start          # python3 -m http.server 8080, then open http://localhost:8080
-npm test           # 64 unit tests, Node >= 20
+npm test           # 66 unit tests, Node >= 20
 ```
 
 The microphone needs a secure context: `localhost` or HTTPS. All paths are relative, so the folder can be
@@ -227,6 +227,13 @@ model's alignment) run the app's code on recorded words; `tools/prosody-bench-ma
   the learner's answers are transcribed and scored on the device and nothing is sent.
 - Profiles, goal, placement: several people per device (`kowairo.profiles`; the first keeps the original
   storage key), a goal date that sizes the daily session, and a check that also samples the sound inventory.
+- Later additions, each in its own module: daily number/price/time/date drills read by rule
+  (`src/data/numbers.js`); the native recording's contour on the chart and alternating playback;
+  reverse interpreting and hands-free listen-and-repeat (`src/ui/interpret-screen.js`,
+  `handsfree-screen.js`); flagged sounds explained by Claude (`explainPrompt`); a pronunciation index
+  with monthly snapshots (`pronunciationIndex`); first and latest takes of own sentences in IndexedDB
+  (`src/audio/takes.js`); hands-free conversation; a daily reminder in the desktop shell
+  (`desktop/preload.js`, `reminder:*` IPC in `desktop/main.js`).
 - Browser memory per model (Chrome, private memory): Japanese about 0.45 GB, English 1.1 GB,
   Mandarin 1.2 GB once loaded, with peaks about 0.1-0.25 GB higher while loading.
 

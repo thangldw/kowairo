@@ -25,12 +25,13 @@ import { assessAccent } from './scoring/ja-accent.js';
 import { loadNative, nativeContour, nativeFor, nativeUrl } from './audio/native.js';
 import { extractContour } from './dsp/contour.js';
 import { readingOf } from './g2p/index.js';
+import { loadTakes, saveTake } from './audio/takes.js';
 import { ask, explainPrompt, explainRequest, getApiKey } from './ai/claude.js';
 import { numberItems } from './data/numbers.js';
-import { addResults, soundKeysOf, soundLabel, soundResults, weakSounds } from './scoring/sound-profile.js';
+import { addResults, MIN_INDEX, pronunciationIndex, soundKeysOf, soundLabel, soundResults, weakSounds } from './scoring/sound-profile.js';
 import { nPVI, vowelOnsets } from './scoring/rhythm.js';
 import { addDays, buildCheck, buildLevelTest, buildQueue, buildSoundDrill, buildSoundCover, planPace, goalSession, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
-import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation } from './store.js';
+import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory } from './store.js';
 import { drawChart } from './ui/chart.js';
 import { ICON, QUALITY_TEXT, micErrorText } from './ui/common.js';
 import { compactHtml, esc, headText, shortLabel, ttsText, wordHtml } from './ui/notation.js';
@@ -405,8 +406,14 @@ function wireGoal() {
 function weakSoundsHtml(lang) {
   if (!supports(lang) || !getSoundScoring(lang)) return '';
   const weak = weakSounds(getSoundTally(lang));
-  if (!weak.length) return '<section class="weak-sounds"><h2>Âm bạn hay sai</h2><p class="hint">Sau vài buổi có chấm từng âm, app sẽ liệt kê ở đây những âm bạn hay đọc sai và lồng chúng vào buổi luyện hằng ngày.</p></section>';
-  return `<section class="weak-sounds"><h2>Âm bạn hay sai</h2>
+  const idx = pronunciationIndex(getSoundTally(lang)), hist = getIndexHistory(lang);
+  const prevMonth = Object.keys(hist).sort().filter((m) => m < today().slice(0, 7)).pop();
+  const indexHtml = `<section class="pron-index"><h2>Chỉ số phát âm</h2>${idx === null
+    ? `<p class="hint">Hiện sau khoảng ${MIN_INDEX} âm được chấm: tỉ lệ âm model nghe đúng ý trong các lần đọc gần đây.</p>`
+    : `<p><b class="pron-num">${idx}</b><span>/100</span>${prevMonth ? ` <span class="pron-prev">${idx >= hist[prevMonth] ? '+' : ''}${idx - hist[prevMonth]} so với tháng ${Number(prevMonth.slice(5))}</span>` : ''}</p>
+       <p class="hint">Tỉ lệ âm model nghe đúng ý trong các lần đọc gần đây. Đây là thước đo riêng của app để theo dõi tiến bộ, không phải thang điểm chuẩn.</p>`}</section>`;
+  if (!weak.length) return indexHtml + '<section class="weak-sounds"><h2>Âm bạn hay sai</h2><p class="hint">Sau vài buổi có chấm từng âm, app sẽ liệt kê ở đây những âm bạn hay đọc sai và lồng chúng vào buổi luyện hằng ngày.</p></section>';
+  return `${indexHtml}<section class="weak-sounds"><h2>Âm bạn hay sai</h2>
     <ul>${weak.map((w) => `<li><span class="ws-label" lang="${htmlLang(lang)}">${esc(soundLabel(lang, w.key))}</span>
       <span class="ws-rate">sai ${w.wrong}/${w.n} lần gần đây</span>
       <a class="start alt small" href="#/${lang}/snd~${encodeURIComponent(w.key)}/0">Luyện</a></li>`).join('')}</ul>
@@ -772,6 +779,7 @@ function renderPractice() {
         </section>
         <section class="result" id="result" aria-live="polite"></section>
         <section class="sounds" id="sounds" aria-live="polite"></section>
+        <p class="first-take" id="first-take" hidden></p>
       </main>
       <footer class="actions">
         <button type="button" class="act" id="tts" ${native ? 'data-native="1"' : hasVoice ? '' : 'disabled'} title="${native || hasVoice ? '' : 'Thiết bị này không có giọng đọc cho ngôn ngữ này'}">${ICON.speaker}<span>${native ? 'Giọng thật' : 'Đọc mẫu'}</span></button>
@@ -781,6 +789,7 @@ function renderPractice() {
         <a class="act" id="next" href="${nextHref}">${ICON.next}<span>${last ? 'Xong' : 'Mục sau'}</span></a>
       </footer>
     </div>`;
+  paintFirstTake();
   document.getElementById('tts').onclick = () => (native ? player.playUrl(nativeUrl(native)) : player.speak(ttsText(lang, item), d.ttsLang));
   document.getElementById('hum').onclick = () => {
     const tpl = expectedTemplate();
@@ -1199,6 +1208,8 @@ async function finishRecording() {
   state.take = take;
   state.outcome = { ...out, info: take.info };
   state.phase = 'idle';
+  // Own sentences: the first take is kept and the latest replaces the one before, to hear the change.
+  if (item.mine && !out.quality?.blocking?.length) saveTake(takeOwner(), item.id, resample(take.samples, take.sampleRate, 16000), today()).then(paintFirstTake);
   if (out.contour) saveVoiceHz(out.contour.medianHz);
   if (out.result) saveAttempt(lang, item.id, out.result.verdict, out.result.score);
   if (out.result && !out.result.kind && out.result.verdict !== 'uncertain') {
@@ -1328,6 +1339,21 @@ function applyAssist(result, assist) {
     score: Math.min(band[1], Math.max(band[0], result.score)), source: 'model', flat: false });
   // A wrong tone the pattern list cannot name (a neutral tone heard) is reported as undecided.
   if (result.verdict === 'mismatch' && result.detectedId === result.expectedId) result.verdict = 'uncertain';
+}
+
+const takeOwner = () => `${getProfiles().current}|${state.lang}`;
+
+// For the learner's own sentences: offer the very first recording next to today's.
+async function paintFirstTake() {
+  const item = currentItem(), el = document.getElementById('first-take');
+  if (!el || !item?.mine) return;
+  const { first, latest } = await loadTakes(takeOwner(), item.id);
+  if (currentItem() !== item || !document.getElementById('first-take')) return;
+  if (!first || !latest || first.day === latest.day) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = `Bản thu đầu tiên của bạn (${esc(first.day)}): <button type="button" class="linkish" id="first-play">nghe lại</button>, rồi so với <button type="button" class="linkish" id="latest-play">bản hôm nay</button>.`;
+  document.getElementById('first-play').onclick = () => player.playSamples(first.samples, 16000);
+  document.getElementById('latest-play').onclick = () => player.playSamples(latest.samples, 16000);
 }
 
 function paintSounds() {

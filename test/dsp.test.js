@@ -78,3 +78,11 @@ test('quality gate flags clipping, silence and heavy noise, passes clean audio',
   const noisy = synth(() => 150, () => 1, 0.5, { noiseDb: -12, level: 0.2 });
   assert.ok(checkQuality(noisy, trackPitch(noisy, SR)).blocking.includes('noisy'));
 });
+
+test('takes are stored as 16-bit PCM and read back', async () => {
+  const { toPcm16, fromPcm16 } = await import('../src/audio/takes.js');
+  const x = Float32Array.from([0, 0.5, -0.5, 1.2, -1.2]);
+  const back = fromPcm16(toPcm16(x));
+  assert.ok(Math.abs(back[1] - 0.5) < 1e-3 && Math.abs(back[2] + 0.5) < 1e-3);
+  assert.ok(back[3] <= 1 && back[4] >= -1.001); // clipped, not wrapped
+});

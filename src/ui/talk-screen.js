@@ -71,11 +71,11 @@ export function flaggedSounds(turns, max = 6) {
 }
 
 let deps = null, $root = null;
-const s = { scene: null, turns: [], phase: 'idle', error: null, status: '', report: null, script: null };
+const s = { scene: null, turns: [], phase: 'idle', error: null, status: '', report: null, script: null, auto: false };
 
 export function renderTalk($app, d) {
   deps = d; $root = $app;
-  Object.assign(s, { scene: null, turns: [], phase: 'idle', error: null, status: '', report: null, script: null });
+  Object.assign(s, { scene: null, turns: [], phase: 'idle', error: null, status: '', report: null, script: null, auto: false });
   paint();
 }
 
@@ -97,7 +97,7 @@ async function scriptTurn() {
   const said = s.turns.filter((t) => t.who === 'ai').length, next = s.script[said];
   if (!next) return endTalk();
   s.turns.push({ who: 'ai', text: next.t, vi: next.vi, hint: next.hint, hintVi: next.hintVi });
-  deps.player.speak(next.t, deps.ttsLang);
+  sayThenListen(next.t);
   paint();
 }
 
@@ -112,7 +112,7 @@ async function aiTurn() {
     const last = s.turns.at(-1);
     if (last?.who === 'me') { last.fix = out.fix || null; last.reading = out.reading || null; }
     s.turns.push({ who: 'ai', text: String(out.reply || ''), vi: out.translation || '' });
-    deps.player.speak(out.reply, deps.ttsLang);
+    sayThenListen(out.reply);
     if (last?.who === 'me' && deps.scoreSounds) {
       last.sounds = 'loading'; paint();
       try { last.sounds = await deps.scoreSounds(last.x, last.text, last.reading); } catch { last.sounds = null; }
@@ -120,6 +120,16 @@ async function aiTurn() {
   } catch (e) { s.error = e.message; }
   s.phase = 'idle'; s.status = '';
   paint();
+}
+
+// Hands-free: when the partner has finished speaking, recording starts by itself and stops on
+// silence, so a whole conversation runs without touching the screen. (No interrupting the partner.)
+async function sayThenListen(text) {
+  if (!s.auto) return deps.player.speak(text, deps.ttsLang);
+  const turns = s.turns.length;
+  await deps.player.speakAsync(text, deps.ttsLang);
+  for (let i = 0; i < 100 && s.phase === 'thinking'; i++) await new Promise((r) => setTimeout(r, 200)); // scoring of the last take
+  if (s.auto && s.phase === 'idle' && s.turns.length === turns && !s.report && s.scene && document.getElementById('talk')) toggle();
 }
 
 async function endTalk() {
@@ -267,12 +277,13 @@ function paint() {
     </main>
     <footer class="actions">
       <button type="button" class="act" id="talk-new">${ICON.prev}<span>Tình huống khác</span></button>
-      <span></span>
+      <button type="button" class="act" id="talk-auto" aria-pressed="${s.auto}">${ICON.replay}<span>Rảnh tay: ${s.auto ? 'bật' : 'tắt'}</span></button>
       <button type="button" class="rec" id="rec" ${busy ? 'disabled' : ''} aria-pressed="${s.phase === 'recording'}" data-phase="${s.phase}"><span class="rec-core"></span><span class="rec-label">${s.phase === 'recording' ? 'Dừng' : busy ? 'Chờ' : 'Nói'}</span></button>
       <span></span>
       <button type="button" class="act" id="talk-end" ${s.phase === 'idle' && s.turns.some((t) => t.who === 'me') ? '' : 'disabled'}>${ICON.next}<span>Kết thúc</span></button>
     </footer></div>`;
   document.getElementById('talk-end').addEventListener('click', endTalk);
+  document.getElementById('talk-auto').addEventListener('click', () => { s.auto = !s.auto; paint(); if (s.auto && s.phase === 'idle') toggle(); });
   wireKeep();
   document.getElementById('rec').addEventListener('click', toggle);
   document.getElementById('talk-new').addEventListener('click', () => { if (s.phase === 'idle') { Object.assign(s, { scene: null, turns: [], error: null, script: null }); paint(); } });

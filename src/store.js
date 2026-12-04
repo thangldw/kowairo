@@ -4,7 +4,7 @@ import { nextSchedule, nextStreak } from './session.js';
 
 const KEY = 'kowairo.progress.v1';
 const OLD_KEY = 'intona.progress.v1'; // the app's working name before release; read once so early progress carries over
-import { addResults } from './scoring/sound-profile.js';
+import { addResults, pronunciationIndex } from './scoring/sound-profile.js';
 
 export const today = () => new Date().toLocaleDateString('sv'); // YYYY-MM-DD in local time
 
@@ -154,6 +154,9 @@ export function saveSoundResults(lang, results) {
   if (!results?.length) return;
   const data = read();
   (data.sounds ||= {})[lang] = addResults(data.sounds[lang] || {}, results);
+  // The index at the last practice of each month, for the month-to-month trend.
+  const idx = pronunciationIndex(data.sounds[lang]);
+  if (idx !== null) ((data.index ||= {})[lang] ||= {})[today().slice(0, 7)] = idx;
   write(data);
 }
 
@@ -198,6 +201,11 @@ export function getDictation(lang) {
 export function saveDictation(lang, file, score) {
   const data = read(), d = ((data.dictation ||= {})[lang] ||= {});
   if (!(d[file] >= score)) { d[file] = Math.round(score * 100) / 100; write(data); }
+}
+
+// { 'YYYY-MM': index } per language (see pronunciationIndex).
+export function getIndexHistory(lang) {
+  return read().index?.[lang] || {};
 }
 
 // Level-up tests passed: { levelId: { day, right, total } }. A later fail does not remove a pass.

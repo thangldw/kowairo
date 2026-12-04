@@ -74,3 +74,13 @@ export function addResults(tally, results) {
   for (const r of results) out[r.key] = { h: ((out[r.key]?.h || '') + (r.ok ? '1' : '0')).slice(-HISTORY) };
   return out;
 }
+
+// One number for "how much of what I say does the model hear as intended": the share of right
+// outcomes over every sound's recent history, 0-100. Needs MIN_INDEX outcomes to mean anything.
+// It is this app's own index, not a standard scale.
+export const MIN_INDEX = 40;
+export function pronunciationIndex(tally) {
+  let right = 0, n = 0;
+  for (const { h } of Object.values(tally)) for (const c of h) { n++; if (c === '1') right++; }
+  return n >= MIN_INDEX ? Math.round((100 * right) / n) : null;
+}

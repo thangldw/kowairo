@@ -412,3 +412,12 @@ test('hands-free: the gap for the learner scales with the model, never under two
   assert.equal(gapMs(600), 2000);
   assert.equal(gapMs(4000), 5200);
 });
+
+test('pronunciation index: share of sounds heard as intended, only with enough data', async () => {
+  const { pronunciationIndex, addResults, MIN_INDEX } = await import('../src/scoring/sound-profile.js');
+  let t = addResults({}, Array.from({ length: 10 }, () => ({ key: 'a', ok: true })));
+  assert.equal(pronunciationIndex(t), null);
+  t = addResults(t, Array.from({ length: 30 }, (_, i) => ({ key: `k${i % 3}`, ok: i % 5 !== 0 })));
+  assert.equal(Object.values(t).reduce((n, v) => n + v.h.length, 0), MIN_INDEX);
+  assert.equal(pronunciationIndex(t), 85); // 34 right of 40
+});
