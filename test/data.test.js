@@ -215,3 +215,9 @@ test('transcripts: a phrase looped by the recogniser is kept once', async () => 
   assert.equal(collapseRepeats('I said no, no, no way.'), 'I said no, no, no way.');           // short repeats are speech
   assert.equal(collapseRepeats('今日は雨です。明日は晴れです。'), '今日は雨です。明日は晴れです。');
 });
+
+test('explaining flagged sounds: the request carries the word and the flags, nothing else', async () => {
+  const { explainPrompt, explainRequest } = await import('../src/ai/claude.js');
+  assert.ok(explainPrompt('Japanese').includes('Vietnamese') && explainPrompt('Japanese').includes('Japanese'));
+  assert.equal(explainRequest('つき', 'tsuki', [{ shown: 'つ', note: 'nghe như ち' }, { shown: 'き', note: '' }]), 'Target: つき (tsuki)\nFlagged sounds:\n- つ: nghe như ち\n- き: unclear');
+});

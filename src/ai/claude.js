@@ -36,3 +36,10 @@ export function parseJson(text) {
   if (a < 0 || b < a) throw new Error('Phản hồi không đúng định dạng.');
   return JSON.parse(text.slice(a, b + 1));
 }
+
+// A coach's explanation of sounds the phoneme model flagged, in Vietnamese.
+// flagged: [{ shown, note }] (note: what the model heard instead, in the app's own words).
+export function explainPrompt(langName) {
+  return `You are a pronunciation coach for Vietnamese adults learning ${langName}. A phoneme recogniser flagged some sounds in the learner's recording. For each flagged sound, explain in Vietnamese, in two or three short sentences: what the learner most likely did, and exactly what to change (tongue, lips, jaw, voicing, air, length), comparing with the nearest Vietnamese sound when that helps. The recogniser can be wrong: say so briefly if a flag looks implausible. Plain text, one short paragraph per sound starting with the sound itself, no headings, no markdown.`;
+}
+export const explainRequest = (text, reading, flagged) => `Target: ${text}${reading ? ` (${reading})` : ''}\nFlagged sounds:\n${flagged.map((f) => `- ${f.shown}: ${f.note || 'unclear'}`).join('\n')}`;

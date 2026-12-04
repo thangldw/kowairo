@@ -25,6 +25,7 @@ import { assessAccent } from './scoring/ja-accent.js';
 import { loadNative, nativeContour, nativeFor, nativeUrl } from './audio/native.js';
 import { extractContour } from './dsp/contour.js';
 import { readingOf } from './g2p/index.js';
+import { ask, explainPrompt, explainRequest, getApiKey } from './ai/claude.js';
 import { numberItems } from './data/numbers.js';
 import { addResults, soundKeysOf, soundLabel, soundResults, weakSounds } from './scoring/sound-profile.js';
 import { nPVI, vowelOnsets } from './scoring/rhythm.js';
@@ -334,6 +335,19 @@ function profilesHtml() {
   </details>`;
 }
 
+// Desktop app only: the reminder lives in the shell, which outlives the window.
+function wireReminder() {
+  const desk = globalThis.kowairoDesktop, input = document.getElementById('reminder-time'), status = document.getElementById('reminder-status');
+  if (!desk || !input) return;
+  desk.getReminder().then((t) => { if (t) { input.value = t; status.textContent = `Đang nhắc lúc ${t}.`; } });
+  document.getElementById('reminder-save').addEventListener('click', async () => {
+    if (!input.value) { status.textContent = 'Chọn giờ trước.'; return; }
+    const t = await desk.setReminder(input.value);
+    status.textContent = t ? `Đang nhắc lúc ${t}.` : 'Chưa lưu được.';
+  });
+  document.getElementById('reminder-off').addEventListener('click', async () => { await desk.setReminder(null); input.value = ''; status.textContent = 'Đã tắt nhắc.'; });
+}
+
 function wireProfiles() {
   // Everything on screen belongs to the current profile: switching re-reads the route.
   // The new person's own language, not the one in the address bar (which would be saved as theirs).
@@ -513,6 +527,12 @@ function renderHome() {
         <p>Dùng micro của máy, giữ cách miệng một gang tay, ở chỗ yên tĩnh. Tai nghe Bluetooth nén âm thanh rất mạnh khi bật micro, nên tháo ra khi luyện.</p>
         <p>Âm thanh được phân tích ngay trên máy và không gửi đi đâu. App chạy được khi không có mạng.</p>
       </details>
+      ${globalThis.kowairoDesktop ? `<details class="note reminder">
+        <summary>Nhắc luyện hằng ngày</summary>
+        <p>Tới giờ đã chọn mà hôm đó bạn chưa luyện, app gửi một thông báo. App cần đang chạy (đóng cửa sổ vẫn được, miễn là chưa thoát hẳn).</p>
+        <p class="backup-row"><input type="time" id="reminder-time" aria-label="Giờ nhắc"><button type="button" class="start alt small" id="reminder-save">Lưu giờ nhắc</button>
+          <button type="button" class="linkish" id="reminder-off">Tắt nhắc</button><span id="reminder-status" role="status"></span></p>
+      </details>` : ''}
       ${profilesHtml()}
       <details class="note backup">
         <summary>Sao lưu tiến độ</summary>
@@ -529,6 +549,7 @@ function renderHome() {
   wireBackup();
   wireGoal();
   wireProfiles();
+  wireReminder();
   // Close the menu when a click lands outside it.
   $app.querySelector('.home').addEventListener('click', (e) => {
     const menu = document.getElementById('menu');
@@ -1323,7 +1344,19 @@ function paintSounds() {
     <h3>Từng âm${long ? `: ${s.chips.length - bad.length}/${s.chips.length} đúng` : ''}</h3>
     <div class="snds" lang="${htmlLang(s.lang)}">${shown.map((c) => `
       <span class="snd snd-${c.verdict}" data-verdict="${c.verdict}"><b>${esc(c.shown)}</b><small lang="vi">${esc(c.note)}</small></span>`).join('')}</div>
-    <p class="hint">${bad.length ? `Đọc lại và chú ý các ô được đánh dấu. ${SOUNDS[s.lang].hint}` : 'Model nghe đủ và đúng mọi âm.'}</p>`;
+    <p class="hint">${bad.length ? `Đọc lại và chú ý các ô được đánh dấu. ${SOUNDS[s.lang].hint}` : 'Model nghe đủ và đúng mọi âm.'}</p>
+    ${bad.length && getApiKey() ? (s.explain === undefined ? '<p><button type="button" class="start alt small" id="explain">Giải thích lỗi bằng lời (Claude)</button></p>'
+      : s.explain === null ? '<p class="hint">Claude đang giải thích…</p>'
+      : `<div class="explain">${s.explain.split(/\n+/).filter(Boolean).map((line) => `<p>${esc(line)}</p>`).join('')}</div>`) : ''}`;
+  document.getElementById('explain')?.addEventListener('click', async () => {
+    // Only text goes to Claude: the word and what the model flagged, never the recording.
+    const item = currentItem(), mine = s;
+    mine.explain = null; paintSounds();
+    try {
+      mine.explain = await ask(explainPrompt({ ja: 'Japanese', zh: 'Mandarin Chinese', en: 'English' }[s.lang]), [{ role: 'user', content: explainRequest(ttsText(s.lang, item), item.reading || '', bad.slice(0, 6)) }], { maxTokens: 500 });
+    } catch (e) { mine.explain = `Chưa lấy được giải thích (${e.message}).`; }
+    if (state.sounds === mine) paintSounds();
+  });
 }
 
 // In a daily session: a correct take moves on by itself; a miss is queued once more at the end.

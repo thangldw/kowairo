@@ -1,6 +1,6 @@
 // Thin macOS shell around the Kowairo web app: serves ./web over a secure custom scheme so
 // ES modules, WebAssembly, Cache Storage and the microphone behave as on the web.
-const { app, BrowserWindow, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, Notification, protocol, session, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { Readable } = require('node:stream');
@@ -36,13 +36,38 @@ function serve(request) {
 }
 
 function createWindow() {
-  const win = new BrowserWindow({ width: 1100, height: 820, minWidth: 420, minHeight: 600, title: 'Kowairo', backgroundColor: '#ffffff', webPreferences: { contextIsolation: true, sandbox: true } });
+  const win = new BrowserWindow({ width: 1100, height: 820, minWidth: 420, minHeight: 600, title: 'Kowairo', backgroundColor: '#ffffff', webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(__dirname, 'preload.js') } });
   // Models and the ONNX runtime ship inside the app, so nothing is downloaded.
   win.loadURL('kowairo://app/index.html?ort=/ort/&hf=/hf/&tjs=/tjs/&g2p=/g2p/');
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
 }
 
+// Daily reminder: one notification a day at the chosen time if no practice was recorded that day.
+// It needs the app to be running; on macOS it keeps running after its window is closed.
+const REMINDER = path.join(app.getPath('userData'), 'reminder.json');
+const readReminder = () => { try { return JSON.parse(fs.readFileSync(REMINDER, 'utf8')); } catch { return {}; } };
+const writeReminder = (r) => { try { fs.writeFileSync(REMINDER, JSON.stringify(r)); } catch { /* read-only profile: no reminder */ } };
+const localDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// Pure decision, exported for a check: should a reminder fire now?
+function reminderDue(r, now) {
+  if (!/^\d\d:\d\d$/.test(r.time || '')) return false;
+  const day = localDay(now), hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  return hm >= r.time && r.done !== day && r.notified !== day;
+}
+function checkReminder() {
+  const r = readReminder(), now = new Date();
+  if (!reminderDue(r, now) || !Notification.isSupported()) return;
+  writeReminder({ ...r, notified: localDay(now) });
+  const n = new Notification({ title: 'Kowairo', body: 'Hôm nay bạn chưa luyện. Một buổi chỉ khoảng 5 phút.' });
+  n.on('click', () => { const w = BrowserWindow.getAllWindows()[0]; if (w) { w.show(); w.focus(); } else createWindow(); });
+  n.show();
+}
+ipcMain.handle('reminder:get', () => readReminder().time || null);
+ipcMain.handle('reminder:set', (e, time) => { const r = readReminder(); writeReminder({ ...r, time: /^\d\d:\d\d$/.test(time || '') ? time : null }); return readReminder().time || null; });
+ipcMain.handle('reminder:done', (e, day) => { if (/^\d{4}-\d\d-\d\d$/.test(day || '')) writeReminder({ ...readReminder(), done: day }); });
+
 app.whenReady().then(() => {
+  setInterval(checkReminder, 60 * 1000);
   protocol.handle('kowairo', serve);
   // Microphone only, only for our own origin.
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(permission === 'media' && wc.getURL().startsWith('kowairo://app/')));

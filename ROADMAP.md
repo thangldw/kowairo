@@ -8,7 +8,7 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 3. open — One overall score on a standard scale, tracked monthly. Paid.
 4. open — Animated mouth diagrams per sound. Paid.
 5. partly — Native pitch contour on the chart and alternating playback, where a native recording exists (no spectrogram).
-6. open — Errors explained in words (needs the Claude API).
+6. done — Flagged sounds explained in words by Claude (text only is sent).
 7. open — Sentence intonation scoring (emphasis, phrasing): no labelled data yet.
 
 ## B. Content
@@ -34,7 +34,7 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 23. done — Placement: the quick check also samples the sound inventory when per-sound scoring is on. Paid.
 24. done — Goal with a date: pace per day, daily session sized to match. Paid.
 25. partly — Weekly progress (done); old-versus-new recordings of the same sentence (open).
-26. open — Daily reminders.
+26. partly — Daily reminder in the desktop app (while it is running); none on the web.
 27. done — Family profiles: separate progress, goal, own sentences and weak sounds per person. Paid.
 28. open — Sync across devices. Paid.
 

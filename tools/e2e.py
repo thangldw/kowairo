@@ -527,6 +527,24 @@ with sync_playwright() as p:
         print(f"{'PASS' if ok else 'FAIL'} reverse interpreting: prompt {vi[:30]!r}, heard {heard[:40]!r}, compared {marks} words {errs}")
         if not ok: failures.append(('interpret', errs))
         b.close()
+        # Explaining flagged sounds: Claude (stubbed) gets the word and the flags as text only.
+        b, page, errs = launch('ja-ashita0')
+        page.add_init_script("localStorage.setItem('kowairo-secret.anthropic-key', 'sk-ant-test')")
+        asked = []
+        def coach(route):
+            asked.append(json.loads(route.request.post_data))
+            route.fulfill(status=200, content_type='application/json', body=json.dumps({'content': [{'type': 'text', 'text': 'あ: Bạn đọc gần giống âm khác.\n\nき: Đầu lưỡi đặt sai chỗ.'}]}))
+        page.route('https://api.anthropic.com/**', coach)
+        page.goto(BASE + Q + '#/ja'); page.wait_for_selector('#sounds-toggle')
+        page.click('#sounds-toggle'); page.wait_for_selector('#sounds-card[data-on=true]', timeout=180000)
+        page.goto(BASE + Q + '#/ja/f1/9'); page.wait_for_selector('#rec'); page.reload(); page.wait_for_selector('#rec')
+        page.click('#rec'); page.wait_for_selector('#explain', timeout=90000)
+        page.click('#explain'); page.wait_for_selector('.explain p', timeout=30000)
+        paras = page.locator('.explain p').count(); body = asked[0]['messages'][0]['content'] if asked else ''
+        ok = paras == 2 and len(asked) == 1 and body.startswith('Target:') and 'Flagged sounds' in body and 'Vietnamese' in asked[0]['system'] and not errs
+        print(f"{'PASS' if ok else 'FAIL'} explaining flagged sounds: {paras} paragraphs; sent {body[:60]!r} {errs}")
+        if not ok: failures.append(('explain', errs))
+        b.close()
         msrv.shutdown()
 
     # Installability and offline behaviour.

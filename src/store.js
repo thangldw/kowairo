@@ -91,6 +91,7 @@ export function getStreak() {
 }
 
 export function markDayDone() {
+  globalThis.kowairoDesktop?.markDone(today()); // desktop app: no reminder today
   const data = read();
   data.days = nextStreak(data.days, today());
   write(data);
