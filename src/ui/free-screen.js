@@ -73,6 +73,15 @@ export function judgeRhythm(npvi) {
     advice: even ? 'Các âm tiết dài gần bằng nhau, nghe như đọc từng chữ. Kéo dài và nhấn âm tiết mang trọng âm, nói lướt và rút gọn âm tiết không nhấn (to, a, the, -tion).' : 'Có nhịp mạnh nhẹ như người bản ngữ.' };
 }
 
+function soundsHtml(sounds, lang) {
+  if (sounds === 'loading') return '<p class="hint" id="free-sounds-pending">Đang chấm từng âm…</p>';
+  if (!sounds?.length) return '';
+  const bad = sounds.filter((c) => c.verdict !== 'ok');
+  if (!bad.length) return '<p class="hint" id="free-sounds">Chấm từng âm: model nghe rõ mọi âm trong câu.</p>';
+  return `<h3 id="free-sounds">Âm model nghe chưa rõ (${bad.length}/${sounds.length})</h3>
+    <div class="snds" lang="${lang === 'zh' ? 'zh-CN' : lang}">${bad.slice(0, 16).map((c) => `<span class="snd snd-${c.verdict}"><b>${esc(c.shown)}</b><small lang="vi">${esc(c.note)}</small></span>`).join('')}</div>`;
+}
+
 let deps = null, $root = null;
 const s = { idx: 0, phase: 'idle', report: null, take: null, error: null };
 
@@ -136,7 +145,7 @@ function paint() {
         <li class="${row.state}"><span class="free-label">${esc(row.label)}</span><span class="free-value">${esc(row.value)}</span><span class="free-advice">${esc(row.advice)}</span></li>`).join('')}</ul>
       ${s.report.pending ? '<p class="hint" id="rhythm-pending">Đang đo nhịp bằng model…</p>' : ''}
       <div class="free-transcript" id="free-transcript">${s.report.transcript !== undefined
-        ? (s.report.transcript === null ? '<p class="hint">Đang chép lời…</p>' : `<h3>App nghe được</h3><p lang="${lang === 'zh' ? 'zh-CN' : lang}">${esc(s.report.transcript || '(không nghe ra câu nào)')}</p><p class="hint">Chỗ nào khác với điều bạn định nói là chỗ người nghe dễ hiểu nhầm: luyện lại các từ đó.</p>`)
+        ? (s.report.transcript === null ? '<p class="hint">Đang chép lời…</p>' : `<h3>App nghe được</h3><p lang="${lang === 'zh' ? 'zh-CN' : lang}">${esc(s.report.transcript || '(không nghe ra câu nào)')}</p><p class="hint">Chỗ nào khác với điều bạn định nói là chỗ người nghe dễ hiểu nhầm: luyện lại các từ đó.</p>${soundsHtml(s.report.sounds, lang)}`)
         : `<button type="button" class="start alt" id="free-asr">Chép lời bạn vừa nói</button><p class="hint">Nhận dạng chạy ngay trên máy, lần đầu tải ${ASR_MB} MB.</p>`}</div>
       <p class="lesson-kind">Khoảng so sánh lấy từ người bản ngữ đọc từng câu. Nói tự do thường chậm hơn và ngắt nhiều hơn đọc, nên hãy coi đây là hướng điều chỉnh, không phải điểm số. App không kiểm tra nội dung hay ngữ pháp của câu trả lời.</p>
       <button type="button" class="start alt" id="free-replay">Nghe lại bản thu</button>
@@ -168,5 +177,11 @@ function paint() {
     report.transcript = null; paint();
     try { report.transcript = await transcribe(s.take.x, deps.lang); } catch (e) { report.transcript = undefined; s.error = `Chưa chép lời được (${e.message}).`; }
     if (document.getElementById('free') && s.report === report) paint();
+    // With per-sound scoring on, the sounds of what was heard are scored too.
+    if (report.transcript && deps.scoreSounds) {
+      report.sounds = 'loading'; if (s.report === report) paint();
+      try { report.sounds = await deps.scoreSounds(s.take.x, report.transcript); } catch { report.sounds = null; }
+      if (document.getElementById('free') && s.report === report) paint();
+    }
   });
 }

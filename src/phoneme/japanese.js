@@ -14,6 +14,7 @@ export const isKana = (s) => !!s && KANA.test(s);
 
 // What the learner is asked to say, in kana, or null when the item has no kana reading.
 export function spokenKana(item) {
+  if (item.custom?.kana) return item.custom.kana; // the learner's own sentence, read by src/g2p
   if (!item.kind) return item.kana + (item.particle || '');
   if (['terminal', 'focus', 'chunk'].includes(item.kind) && item.reading) {
     // Sentence readings are spaced by word; a word-final は or へ is the particle, said わ and え.

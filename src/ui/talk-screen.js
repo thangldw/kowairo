@@ -68,9 +68,9 @@ async function aiTurn() {
     if (last?.who === 'me') { last.fix = out.fix || null; last.reading = out.reading || null; }
     s.turns.push({ who: 'ai', text: String(out.reply || ''), vi: out.translation || '' });
     deps.player.speak(out.reply, deps.ttsLang);
-    if (last?.who === 'me' && last.reading && deps.scoreSounds) {
+    if (last?.who === 'me' && deps.scoreSounds) {
       last.sounds = 'loading'; paint();
-      try { last.sounds = await deps.scoreSounds(last.x, last.reading); } catch { last.sounds = null; }
+      try { last.sounds = await deps.scoreSounds(last.x, last.text, last.reading); } catch { last.sounds = null; }
     }
   } catch (e) { s.error = e.message; }
   s.phase = 'idle'; s.status = '';

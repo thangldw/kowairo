@@ -114,6 +114,28 @@ export function saveSoundResults(lang, results) {
   write(data);
 }
 
+// The learner's own sentences: [{ id, text, reading, custom, skipped }] per language.
+export function getMine(lang) {
+  return read().mine?.[lang] || [];
+}
+
+export function addMine(lang, entry) {
+  const data = read();
+  const list = ((data.mine ||= {})[lang] ||= []);
+  const id = `M:${Date.now().toString(36)}${list.length}`;
+  list.push({ id, ...entry });
+  write(data);
+  return id;
+}
+
+export function removeMine(lang, id) {
+  const data = read();
+  if (!data.mine?.[lang]) return;
+  data.mine[lang] = data.mine[lang].filter((e) => e.id !== id);
+  if (data.items?.[lang]) delete data.items[lang][id];
+  write(data);
+}
+
 // Level-up tests passed: { levelId: { day, right, total } }. A later fail does not remove a pass.
 export function getLevelPasses(lang) {
   return read().levels?.[lang] || {};

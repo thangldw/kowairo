@@ -141,3 +141,18 @@ test('sentence drills get a kana target, with particle は and へ said as わ a
   assert.equal(spokenKana({ kind: 'terminal', reading: 'たべる' }), 'たべる');
   assert.equal(spokenKana({ kind: 'focus', reading: '東京 に' }), null);
 });
+
+test('g2p helpers: kana from tokens, phones from the lexicon, pinyin numbering, custom targets', async () => {
+  const g = await import('../src/g2p/index.js');
+  const tok = (surface_form, pronunciation, pos = '名詞') => ({ surface_form, pronunciation, pos });
+  assert.deepEqual(g.kanaFromTokens([tok('私', 'ワタシ'), tok('は', 'ワ', '助詞'), tok('東京', 'トーキョー'), tok('を', 'ヲ', '助詞'), tok('。', '。', '記号'), tok('API', undefined), tok('です', 'デス')]), { kana: 'ワタシワトーキョーオデス', skipped: ['API'] });
+  const lex = g.parseLexicon('nice\tn aɪ s\nto\ttə\nmeet\tm iː t\nyou\tj uː\nteam\tt iː m\n');
+  assert.deepEqual(g.phonesFromText("Nice to meet you, Kowairo! The team's", lex), { phones: ['n', 'aɪ', 's', 'tə', 'm', 'iː', 't', 'j', 'uː', 't', 'iː', 'm'], skipped: ['kowairo', 'the'] });
+  assert.deepEqual(g.numberedFromPinyin(['ni3', 'hao3', 'de0', 'lv4', 'x']), ['ni3', 'hao3', 'de5', 'lv4']);
+  const { spokenKana } = await import('../src/phoneme/japanese.js');
+  const { spokenPinyin } = await import('../src/phoneme/mandarin.js');
+  const { spokenPhones } = await import('../src/phoneme/english.js');
+  assert.equal(spokenKana({ kind: 'listen', text: '東京', custom: { kana: 'トーキョー' } }), 'トーキョー');
+  assert.deepEqual(spokenPinyin({ kind: 'listen', custom: { pinyin: ['ni3', 'hao3'] } }), [{ shown: 'ni3', numbered: 'ni3' }, { shown: 'hao3', numbered: 'hao3' }]);
+  assert.deepEqual(spokenPhones({ id: 'M:x', custom: { phones: ['n', 'aɪ', 's'] } }), ['n', 'aɪ', 's']);
+});

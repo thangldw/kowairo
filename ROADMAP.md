@@ -1,0 +1,50 @@
+# Roadmap
+
+Status: done / partly / open. "Paid" marks what people usually pay for in comparable apps.
+
+## A. Scoring and feedback
+1. done — Score any sentence of your own ("Câu của tôi"): on-device g2p for all three languages.
+2. done — Per-sound scoring of free speech in English (and Japanese, Mandarin) from the transcript.
+3. open — One overall score on a standard scale, tracked monthly. Paid.
+4. open — Animated mouth diagrams per sound. Paid.
+5. open — Side-by-side view of your take and a native one (spectrogram, pitch, alternating playback).
+6. open — Errors explained in words (needs the Claude API).
+7. open — Sentence intonation scoring (emphasis, phrasing): no labelled data yet.
+
+## B. Content
+8. open — Shadowing library of native clips by work topic, with text and translation.
+9. open — Goal courses: interview, client meeting, presentation, phone, keigo, IT English. Paid.
+10. open — Course built around the typical errors of Vietnamese speakers. Paid.
+11. open — Dictation at natural speed.
+12. open — Numbers, dates, names, addresses.
+13. open — Import a podcast or video and cut it into shadowing sentences.
+14. partly — Native recordings for the whole course: 24 of 313 found words (run tools/fetch-native-audio.py).
+15. open — Several model voices (male, female, slow, regional). Paid.
+
+## C. Conversation and free speaking
+16. open — Conversation without an API key (scripted).
+17. open — Hands-free voice conversation. Paid.
+18. open — Scenes you describe yourself (meeting, job description).
+19. open — Report after a conversation. Paid.
+20. open — Corrections saved as review cards.
+21. open — Presentation practice (pace, pauses, fillers).
+22. open — Reverse interpreting (hear Vietnamese, say it in the target language).
+
+## D. Path and motivation
+23. open — Detailed placement test. Paid.
+24. open — Plan towards a goal and a date. Paid.
+25. partly — Weekly progress (done); old-versus-new recordings of the same sentence (open).
+26. open — Daily reminders.
+27. open — Family profiles. Paid.
+28. open — Sync across devices. Paid.
+
+## E. Platform
+29. open — Native iPhone and iPad app. Paid.
+30. open — Hands-free listening and repeating (commute, CarPlay).
+31. open — Look-up helper for any word on the Mac.
+32. open — Review of your own recorded meetings. Paid.
+33. open — Auto-update and code signing.
+
+## F. People
+34. open — Periodic review by a native teacher. Paid.
+35. open — Practising in pairs.

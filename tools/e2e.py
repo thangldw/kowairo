@@ -318,7 +318,7 @@ with sync_playwright() as p:
         msrv = http.server.ThreadingHTTPServer(('127.0.0.1', PORT + 1), functools.partial(Cors, directory=MODELS))
         threading.Thread(target=msrv.serve_forever, daemon=True).start()
         M = f'http://localhost:{PORT + 1}/'
-        Q = f'?ort={M}ort/&hf={M}hf/&zh={M}zhm/&tjs={M}tjs/'
+        Q = f'?ort={M}ort/&hf={M}hf/&zh={M}zhm/&tjs={M}tjs/&g2p={M}g2p/'
         # A native speaker's clip of one app word per language: asked for that word, then for another.
         for lang, wav, mb, right, other in (('ja', 'ja-ashita0', '63', 'i3/7', 'f1/9'), ('en', 'en-word', '197', 'i1/1', 'i1/0'), ('zh', 'zh-word', '241', 'i1/4', 'i1/0')):
             b, page, errs = launch(wav)
@@ -382,8 +382,11 @@ with sync_playwright() as p:
         page.click('#free-asr'); page.wait_for_selector('#free-transcript h3', timeout=600000)
         heard = page.inner_text('#free-transcript p[lang]')
         page.screenshot(path=f'{SHOTS}/free-transcript.png', full_page=True)
-        ok = len(heard) > 20 and sum(c.isascii() and c.isalpha() for c in heard) > 15 and not errs
-        print(f"{'PASS' if ok else 'FAIL'} free speaking transcript: {heard[:120]!r} {errs}")
+        page.wait_for_selector('#free-sounds', timeout=300000)
+        scored = page.inner_text('#free-sounds')
+        page.screenshot(path=f'{SHOTS}/free-transcript.png', full_page=True)
+        ok = len(heard) > 20 and sum(c.isascii() and c.isalpha() for c in heard) > 15 and scored and not errs
+        print(f"{'PASS' if ok else 'FAIL'} free speaking transcript: {heard[:120]!r}; sounds: {scored[:80]!r} {errs}")
         if not ok: failures.append(('free-asr', errs))
         b.close()
         # Conversation: Claude is stubbed (no network, no cost). A native あめを is transcribed on the
@@ -414,6 +417,28 @@ with sync_playwright() as p:
         ok = len(calls) == 2 and said and said in sent and 'hiragana' in calls[0]['system'] and page.locator('.talk-ai').count() == 2 and chips >= 1 and not errs
         print(f"{'PASS' if ok else 'FAIL'} conversation: heard {said!r}, sent {sent!r}, sound chips {chips}, calls {len(calls)} {errs}")
         if not ok: failures.append(('talk', errs))
+        b.close()
+        # Own sentences: the reading comes from on-device g2p in all three languages, and the new
+        # item is practised like a course item with per-sound chips.
+        b, page, errs = launch('ja-ame-hll')
+        mine = {}
+        for lang, text in (('ja', '明日は東京へ行きます。'), ('zh', '很高兴认识您。'), ('en', 'Nice to meet you all.')):
+            page.goto(BASE + Q + f'#/{lang}/mine'); page.wait_for_selector('#mine-form')
+            page.fill('#mine-text', text); page.fill('#mine-vi', 'thử'); page.click('#mine-form button')
+            page.wait_for_selector('.mine-list .card', timeout=120000)
+            mine[lang] = page.inner_text('.mine-list .card-read')
+        stored = page.evaluate("JSON.parse(localStorage.getItem('kowairo.progress.v1')).mine")
+        page.goto(BASE + Q + '#/ja'); page.wait_for_selector('#sounds-toggle')
+        page.click('#sounds-toggle'); page.wait_for_selector('#sounds-card[data-on=true]', timeout=180000)
+        page.goto(BASE + Q + '#/ja/mine/0'); page.wait_for_selector('#rec'); page.reload(); page.wait_for_selector('#rec')
+        page.click('#rec')
+        page.wait_for_selector('#sounds[data-status=done], #sounds[data-status=short], #sounds[data-status=error]', timeout=90000)
+        chips = page.locator('#sounds .snd').count(); status = page.get_attribute('#sounds', 'data-status')
+        page.screenshot(path=f'{SHOTS}/mine.png', full_page=True)
+        ok = (mine['ja'] == 'アシタワトーキョーエイキマス' and mine['zh'].startswith('hěn gāo xìng') and stored['zh'][0]['custom']['pinyin'][:2] == ['hen3', 'gao1']
+              and stored['en'][0]['custom']['phones'][:3] == ['n', 'aɪ', 's'] and status == 'done' and chips >= 1 and not errs)
+        print(f"{'PASS' if ok else 'FAIL'} own sentences: ja {mine['ja']!r}, zh {mine['zh']!r}, en phones {stored['en'][0]['custom']['phones']}, practice status {status} chips {chips} {errs}")
+        if not ok: failures.append(('mine', errs))
         b.close()
         msrv.shutdown()
 

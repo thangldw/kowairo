@@ -20,10 +20,11 @@ import { alignForDisplay, unitDeviations } from './scoring/score.js';
 import { buildTemplate } from './scoring/template.js';
 import { assessAccent } from './scoring/ja-accent.js';
 import { loadNative, nativeFor, nativeUrl } from './audio/native.js';
+import { readingOf } from './g2p/index.js';
 import { soundKeysOf, soundLabel, soundResults, weakSounds } from './scoring/sound-profile.js';
 import { nPVI, vowelOnsets } from './scoring/rhythm.js';
 import { addDays, buildCheck, buildLevelTest, buildQueue, buildSoundDrill, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
-import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily } from './store.js';
+import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine } from './store.js';
 import { drawChart } from './ui/chart.js';
 import { ICON, QUALITY_TEXT, micErrorText } from './ui/common.js';
 import { compactHtml, esc, headText, shortLabel, ttsText, wordHtml } from './ui/notation.js';
@@ -54,6 +55,16 @@ const htmlLang = (l) => (l === 'zh' ? 'zh-CN' : l);
 
 // ---------- routing ----------
 
+// The learner's own sentences live in the progress store and appear as one more group, "mine",
+// so practice, per-sound scoring, the daily session and spaced review treat them like course items.
+function syncMine(lang) {
+  const lesson = LESSONS[lang];
+  let g = lesson.groups.find((x) => x.id === 'mine');
+  if (!g) { g = { id: 'mine', title: 'Câu của tôi', concept: [''], items: [] }; lesson.groups.push(g); }
+  g.items = getMine(lang).map((e) => ({ id: e.id, kind: 'listen', text: e.text, reading: e.reading || '', vi: e.vi || '', custom: e.custom, mine: true }));
+  return g;
+}
+
 function parseHash() {
   const [lang, groupId, idx] = location.hash.replace(/^#\/?/, '').split('/');
   if (lang === 'welcome') { state.screen = 'welcome'; state.group = null; state.session = null; return; }
@@ -64,6 +75,7 @@ function parseHash() {
   state.session = null;
   if (!chosen) { state.screen = 'welcome'; state.group = null; return; }
   state.lang = chosen;
+  if (LESSONS[state.lang]) syncMine(state.lang);
   const testLevel = groupId?.startsWith('test-') ? LESSONS[state.lang].levels.find((l) => `test-${l.id}` === groupId) : null;
   const soundKey = groupId?.startsWith('snd~') ? decodeURIComponent(groupId.slice(4)) : null;
   if (groupId === 'today' || groupId === 'check' || testLevel || soundKey) {
@@ -106,8 +118,9 @@ function route() {
   Object.assign(state, { phase: 'idle', outcome: null, take: null, error: null, rated: null, ear: null, sounds: null });
   if (state.screen === 'shadow') renderShadow($app, { recorder, player, backHref: `#/${state.lang}` });
   else if (state.screen === 'talk') renderTalk($app, { recorder, player, lang: state.lang, ttsLang: DRIVERS[state.lang].ttsLang, backHref: `#/${state.lang}`,
-    scoreSounds: supports(state.lang) && getSoundScoring(state.lang) && state.lang !== 'en' ? (x, reading) => scoreSpoken(state.lang, x, reading) : null });
+    scoreSounds: supports(state.lang) && getSoundScoring(state.lang) ? (x, text, reading) => scoreSaid(state.lang, x, text, reading) : null });
   else if (state.screen === 'free') renderFree($app, { recorder, player, lang: state.lang, ttsLang: DRIVERS[state.lang].ttsLang, backHref: `#/${state.lang}`,
+    scoreSounds: supports(state.lang) && getSoundScoring(state.lang) ? (x, text) => scoreSaid(state.lang, x, text) : null,
     rhythm: state.lang === 'en' && supports('en') && getSoundScoring('en') ? async (x) => {
       const engine = await loadEngine('en'), o = await engine.run(x);
       return nPVI(vowelOnsets(o.logp, o.frames, o.vocabSize, engine.vocab));
@@ -343,6 +356,12 @@ function renderHome() {
               <span class="group-desc">Nạp audio của người mẫu, nói theo từng câu và so nhịp, ngữ điệu, độ lên xuống.</span>
             </span>
           </a>
+          <a class="group" href="#/${state.lang}/mine">
+            <span class="group-text">
+              <span class="group-title">Câu của tôi</span>
+              <span class="group-desc">Dán câu bạn sắp phải nói; app tự phiên âm và tạo bài luyện có chấm từng âm.${getMine(state.lang).length ? ` Đang có ${getMine(state.lang).length} câu.` : ''}</span>
+            </span>
+          </a>
           <a class="group" href="#/talk">
             <span class="group-text">
               <span class="group-title">Hội thoại với AI</span>
@@ -435,8 +454,50 @@ function itemCard(lang, group, item, idx, progress) {
     </a>`;
 }
 
+function renderMine(note = '') {
+  const lang = state.lang, group = syncMine(lang), progress = getProgress(lang);
+  state.group = group;
+  const what = lang === 'ja' ? 'cách đọc kana' : lang === 'zh' ? 'pinyin và thanh điệu' : 'phiên âm';
+  $app.innerHTML = `
+    <div class="practice">
+      <header class="bar"><a class="bar-back" href="#/${lang}" aria-label="Về trang chính">${ICON.prev}</a><span class="bar-title">Câu của tôi</span><span></span></header>
+      <main class="lesson" id="mine">
+        <h1>Câu của tôi</h1>
+        <p class="lesson-kind">Dán câu bạn sắp phải nói (tự giới thiệu, câu trả lời phỏng vấn, câu báo cáo). App tự tìm ${what} ngay trên máy và tạo bài luyện có chấm từng âm; câu cũng được đưa vào lịch ôn.</p>
+        <form id="mine-form" class="mine-form">
+          <textarea id="mine-text" rows="2" maxlength="160" lang="${htmlLang(lang)}" placeholder="${lang === 'ja' ? 'よろしくお願いいたします。' : lang === 'zh' ? '很高兴认识您。' : 'Nice to meet you all.'}" required></textarea>
+          <input type="text" id="mine-vi" maxlength="120" placeholder="Nghĩa tiếng Việt (không bắt buộc)">
+          <button type="submit" class="start">Thêm câu</button>
+        </form>
+        <p class="hint" id="mine-note" role="status">${esc(note)}</p>
+        ${group.items.length ? `<ul class="mine-list">${group.items.map((it, i) => `
+          <li><a class="card wide" href="${practiceHref(lang, 'mine', i)}">
+            <span class="card-top"><span class="mem mem-${memoryState(progress[it.id])}"></span><span class="card-vi">${esc(it.vi)}</span></span>
+            <span class="card-head long" lang="${htmlLang(lang)}">${esc(it.text)}</span>
+            <span class="card-read" lang="${htmlLang(lang)}">${esc(it.reading)}</span></a>
+            <button type="button" class="mine-del" data-del="${esc(it.id)}" aria-label="Xoá câu này">Xoá</button></li>`).join('')}</ul>`
+          : '<p class="hint">Chưa có câu nào.</p>'}
+      </main>
+    </div>`;
+  document.getElementById('mine-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = document.getElementById('mine-text').value.trim(), vi = document.getElementById('mine-vi').value.trim();
+    const noteEl = document.getElementById('mine-note');
+    if (!text) return;
+    noteEl.textContent = 'Đang phân tích câu… (lần đầu cần tải từ điển)';
+    let r;
+    try { r = await readingOf(lang, text); } catch (err) { noteEl.textContent = err.message || 'Chưa phân tích được câu.'; return; }
+    if (state.lang !== lang || !document.getElementById('mine')) return;
+    if (!r) { noteEl.textContent = 'App không đọc được câu này. Kiểm tra lại ngôn ngữ của câu.'; return; }
+    addMine(lang, { text, vi, reading: r.shown, custom: lang === 'ja' ? { kana: r.target } : lang === 'zh' ? { pinyin: r.target } : { phones: r.target } });
+    renderMine(r.skipped.length ? `Đã thêm. Không có phiên âm cho: ${r.skipped.join(', ')} (phần này không được chấm).` : 'Đã thêm.');
+  });
+  $app.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => { removeMine(lang, b.dataset.del); renderMine('Đã xoá.'); }));
+}
+
 function renderLesson() {
   const { lang, group } = state;
+  if (group.id === 'mine') return renderMine();
   const level = LESSONS[lang].levels.find((l) => l.units.includes(group));
   const progress = getProgress(lang);
   const firstOpen = Math.max(0, group.items.findIndex((it) => !progress[it.id]?.passed));
@@ -1015,11 +1076,20 @@ const MAX_CHIPS = 16; // longer than this (a sentence): show only the sounds tha
 // pinyin syllables) from the conversation partner.
 async function scoreSpoken(lang, x, reading) {
   const engine = await loadEngine(lang);
-  const target = lang === 'zh' ? reading.map((n) => ({ shown: n, numbered: n })) : reading;
+  const target = lang === 'zh' ? reading.map((n) => ({ shown: n, numbered: n })) : reading; // ja: kana, en: phonemes
   const ctx = { prosody: false };
   const chips = SOUNDS[lang].score(await engine.run(x), engine.vocab, target, ctx) || null;
   saveSoundResults(lang, ctx.results);
   return chips;
+}
+
+// Chips for free speech: the reading of what was heard comes from on-device g2p; a reading from
+// the conversation partner is the fallback when g2p finds none.
+async function scoreSaid(lang, x, text, fallback = null) {
+  let target = null;
+  try { target = (await readingOf(lang, text))?.target || null; } catch { /* dictionaries unavailable */ }
+  target ||= fallback;
+  return target?.length ? scoreSpoken(lang, x, target) : null;
 }
 
 async function scoreSounds(item, take, out) {

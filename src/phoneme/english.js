@@ -7,7 +7,7 @@ import { REDUCED_SYMBOLS, stressScores, stressVerdict, unitStats } from './proso
 
 const WEAK = new Set(['ə', 'ɐ', 'ᵻ']);
 
-export const spokenPhones = (item) => EN_PHONES[item.id]?.split(' ') || null;
+export const spokenPhones = (item) => item.custom?.phones || EN_PHONES[item.id]?.split(' ') || null;
 
 export function scoreEnglish(logp, frames, vocabSize, vocab, phones) {
   const idOf = new Map(vocab.map((t, i) => [t, i])), calib = CALIB.en;

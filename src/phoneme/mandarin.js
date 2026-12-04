@@ -8,6 +8,7 @@ import { acceptedTones, markedToNumbered, parsePinyin, splitPinyin } from './pin
 // Items carry spoken tones (`tones`, 0 = neutral) next to marked pinyin (`py`); sentences without
 // them are split from their reading.
 export function spokenPinyin(item) {
+  if (item.custom?.pinyin) return item.custom.pinyin.map((n) => ({ shown: n, numbered: n }));
   const marked = item.py || (item.reading ? splitPinyin(item.reading) : null);
   if (!marked?.length) return null;
   const out = marked.map((shown, k) => {

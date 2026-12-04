@@ -3,7 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"; SRC=..; PHON=${PHON:-../phon/root}
 rm -rf app/web out; mkdir -p app/web
-cp -r $SRC/index.html $SRC/styles.css $SRC/manifest.webmanifest $SRC/sw.js $SRC/src $SRC/audio app/web/; mkdir -p app/web/icons; cp $SRC/icons/*.png app/web/icons/
+cp -r $SRC/index.html $SRC/styles.css $SRC/manifest.webmanifest $SRC/sw.js $SRC/src $SRC/audio $SRC/data app/web/; mkdir -p app/web/icons; cp $SRC/icons/*.png app/web/icons/
+cp -rL $PHON/g2p app/web/g2p
 mkdir -p app/web/tjs; cp -L $PHON/tjs/* app/web/tjs/
 mkdir -p app/web/ort; cp -L $PHON/ort/ort.all.min.mjs $PHON/ort/ort-wasm-simd-threaded.* app/web/ort/
 if [ "${1:-}" != "--no-models" ]; then

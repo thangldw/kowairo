@@ -18,7 +18,7 @@ shadowing references are held in memory only.
 
 ```sh
 npm start          # python3 -m http.server 8080, then open http://localhost:8080
-npm test           # 54 unit tests, Node >= 20
+npm test           # 55 unit tests, Node >= 20
 ```
 
 The microphone needs a secure context: `localhost` or HTTPS. All paths are relative, so the folder can be
@@ -210,6 +210,13 @@ model's alignment) run the app's code on recorded words; `tools/prosody-bench-ma
   Commons rate-limits shared servers, so `tools/fetch-native-audio.py` is meant to run on your own
   computer; then `tools/native-infer.py` and `tools/native-audio.mjs` process what it fetched. In ear
   training, recordings are used only when every choice has one.
+- Own sentences and free speech (`src/g2p/index.js`): free text becomes a scoring target on the device.
+  Japanese through kuromoji 0.1.2 (IPA dictionary; particles は/へ read as ワ/エ), Mandarin through
+  pinyin-pro 3.29.5, English through `data/en-lexicon.txt` (124,082 CMUdict words transcribed with
+  espeak-ng into the phoneme model's symbols, so calibration still applies). "Câu của tôi" stores such
+  sentences as items of a virtual group `mine`, so practice, per-sound chips and spaced review apply.
+  Free speaking and conversation score the transcript the same way. Pitch accent of free Japanese
+  text is not scored (no accent dictionary on the device).
 - Browser memory per model (Chrome, private memory): Japanese about 0.45 GB, English 1.1 GB,
   Mandarin 1.2 GB once loaded, with peaks about 0.1-0.25 GB higher while loading.
 
