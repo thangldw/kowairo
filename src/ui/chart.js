@@ -77,6 +77,22 @@ export function drawChart(canvas, model) {
     g.stroke();
   }
 
+  // A native speaker's own contour for this word, thin and dashed, between the model and the take.
+  if (model.native) {
+    const { st, voiced } = model.native;
+    g.strokeStyle = color('--native');
+    g.lineWidth = 2;
+    g.setLineDash([5, 4]);
+    for (let i = 1; i < st.length; i++) {
+      if (!(voiced[i - 1] && voiced[i])) continue;
+      g.beginPath();
+      g.moveTo(xi(i - 1, st.length), Y(st[i - 1]));
+      g.lineTo(xi(i, st.length), Y(st[i]));
+      g.stroke();
+    }
+    g.setLineDash([]);
+  }
+
   if (!model.user) return;
   const { st, voiced } = model.user;
   g.strokeStyle = color('--you');

@@ -20,7 +20,8 @@ import { pitchItem } from './scoring/listen-pitch.js';
 import { alignForDisplay, unitDeviations } from './scoring/score.js';
 import { buildTemplate } from './scoring/template.js';
 import { assessAccent } from './scoring/ja-accent.js';
-import { loadNative, nativeFor, nativeUrl } from './audio/native.js';
+import { loadNative, nativeContour, nativeFor, nativeUrl } from './audio/native.js';
+import { extractContour } from './dsp/contour.js';
 import { readingOf } from './g2p/index.js';
 import { numberItems } from './data/numbers.js';
 import { addResults, soundKeysOf, soundLabel, soundResults, weakSounds } from './scoring/sound-profile.js';
@@ -720,7 +721,7 @@ function renderPractice() {
         </section>
         <section class="staff">
           <canvas id="chart" role="img" aria-label="Đường cao độ mẫu và đường cao độ của bạn"></canvas>
-          <p class="legend">${kind === 'listen' && !model ? '' : '<span class="key key-model">Mẫu</span>'}<span class="key key-you">Giọng bạn</span></p>
+          <p class="legend">${kind === 'listen' && !model ? '' : '<span class="key key-model">Mẫu</span>'}${native ? '<span class="key key-native" hidden>Người bản ngữ</span>' : ''}<span class="key key-you">Giọng bạn</span></p>
         </section>
         <section class="result" id="result" aria-live="polite"></section>
         <section class="sounds" id="sounds" aria-live="polite"></section>
@@ -729,7 +730,7 @@ function renderPractice() {
         <button type="button" class="act" id="tts" ${native ? 'data-native="1"' : hasVoice ? '' : 'disabled'} title="${native || hasVoice ? '' : 'Thiết bị này không có giọng đọc cho ngôn ngữ này'}">${ICON.speaker}<span>${native ? 'Giọng thật' : 'Đọc mẫu'}</span></button>
         <button type="button" class="act" id="hum" ${model ? '' : 'disabled'}>${ICON.melody}<span>Giai điệu</span></button>
         <button type="button" class="rec" id="rec" aria-pressed="false"><span class="rec-core"></span><span class="rec-label">Thu âm</span></button>
-        <button type="button" class="act" id="replay" disabled>${ICON.replay}<span>Nghe lại</span></button>
+        <button type="button" class="act" id="replay" disabled>${ICON.replay}<span>${native ? 'Mẫu rồi bạn' : 'Nghe lại'}</span></button>
         <a class="act" id="next" href="${nextHref}">${ICON.next}<span>${last ? 'Xong' : 'Mục sau'}</span></a>
       </footer>
     </div>`;
@@ -740,9 +741,39 @@ function renderPractice() {
   };
   document.getElementById('rec').onclick = toggleRecord;
   if (document.getElementById('ear')) document.getElementById('ear').onclick = startEar;
-  document.getElementById('replay').onclick = () => state.take && player.playSamples(state.take.samples, state.take.sampleRate);
+  // With a native recording: it plays first, then the learner's take, for a direct comparison by ear.
+  document.getElementById('replay').onclick = async () => {
+    if (!state.take) return;
+    const take = state.take;
+    if (native) await player.playUrl(nativeUrl(native));
+    if (state.take === take && state.screen === 'practice') player.playSamples(take.samples, take.sampleRate);
+  };
   paintChart();
   paintResult();
+}
+
+// Decodes a native recording and returns its contour in the chart's own form.
+async function decodeContour(url) {
+  const audio = await player.context().decodeAudioData(await (await fetch(url)).arrayBuffer());
+  return extractContour(trackPitch(resample(audio.getChannelData(0), audio.sampleRate, 16000), 16000), N_POINTS);
+}
+
+// The chart model plus, when this item has a native recording, that speaker's contour. The
+// recording loads in the background; the chart is drawn again when it is ready.
+function withNative(model) {
+  const n = nativeFor(state.lang, currentItem().id);
+  if (!n) return model;
+  if (state.nativeContour?.file === n.file) {
+    // Some recordings are too short or too creaky for the tracker: then there is no line, and no legend entry.
+    document.querySelector('.key-native')?.toggleAttribute('hidden', !state.nativeContour.contour);
+    return { ...model, native: state.nativeContour.contour || undefined };
+  }
+  const item = currentItem();
+  nativeContour(n, decodeContour).then((contour) => {
+    state.nativeContour = { file: n.file, contour };
+    if (state.screen === 'practice' && currentItem() === item) paintChart();
+  });
+  return model;
 }
 
 function paintChart() {
@@ -752,23 +783,23 @@ function paintChart() {
   const item = currentItem(), kind = kindOf(item);
   const out = state.outcome, user = out?.contour || undefined;
   if (kind === 'listen') {
-    if (!modelItem()) return drawChart(canvas, { edges: [], labels: [], user });
+    if (!modelItem()) return drawChart(canvas, withNative({ edges: [], labels: [], user }));
     const tpl = expectedTemplate();
-    if (!out?.pitch) return drawChart(canvas, { target: tpl.st, edges: tpl.edges, labels: tpl.labels, user });
+    if (!out?.pitch) return drawChart(canvas, withNative({ target: tpl.st, edges: tpl.edges, labels: tpl.labels, user }));
     const { target, edges } = alignForDisplay(out.pitch.expected, N_POINTS);
-    return drawChart(canvas, { target, edges, labels: tpl.labels, user });
+    return drawChart(canvas, withNative({ target, edges, labels: tpl.labels, user }));
   }
-  if (kind === 'focus') return drawChart(canvas, { edges: partEdges(item), labels: item.parts, user });
-  if (kind === 'chunk') return drawChart(canvas, { edges: [], labels: [], user });
+  if (kind === 'focus') return drawChart(canvas, withNative({ edges: partEdges(item), labels: item.parts, user }));
+  if (kind === 'chunk') return drawChart(canvas, withNative({ edges: [], labels: [], user }));
   if (kind === 'terminal') {
-    return drawChart(canvas, { edges: [], labels: [], user, tail: { from: out?.result?.tailFrom ?? 0.75, dir: item.mode === 'register' ? null : item.expect } });
+    return drawChart(canvas, withNative({ edges: [], labels: [], user, tail: { from: out?.result?.tailFrom ?? 0.75, dir: item.mode === 'register' ? null : item.expect } }));
   }
   const tpl = expectedTemplate();
   if (out?.result) {
     const { target, edges } = alignForDisplay(out.result.expected, N_POINTS);
-    drawChart(canvas, { target, edges, labels: tpl.labels, user });
+    drawChart(canvas, withNative({ target, edges, labels: tpl.labels, user }));
   } else {
-    drawChart(canvas, { target: tpl.st, edges: tpl.edges, labels: tpl.labels });
+    drawChart(canvas, withNative({ target: tpl.st, edges: tpl.edges, labels: tpl.labels }));
   }
 }
 

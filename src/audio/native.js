@@ -14,3 +14,10 @@ export async function loadNative() {
 // { file, source, author, license } or null.
 export const nativeFor = (lang, id) => table[lang]?.[id] || null;
 export const nativeUrl = (n) => `audio/${n.file}`;
+
+// The recording's own pitch contour (same shape as a take's), decoded once per recording.
+const contours = new Map();
+export function nativeContour(n, decode) {
+  if (!contours.has(n.file)) contours.set(n.file, decode(nativeUrl(n)).catch(() => null));
+  return contours.get(n.file);
+}

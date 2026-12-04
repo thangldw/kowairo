@@ -11,6 +11,7 @@
   --model: #0b7a75;
   --model-soft: rgba(11, 122, 117, 0.16);
   --you: #cf2f66;
+  --native: #6a5acd;
   --warn: #8a5a00;
   --radius: 14px;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans CJK JP", "PingFang SC", sans-serif;
@@ -29,6 +30,7 @@
     --model: #4fd1c5;
     --model-soft: rgba(79, 209, 197, 0.18);
     --you: #ff7aa8;
+    --native: #a99cff;
     --warn: #f0c36a;
   }
 }
@@ -320,6 +322,7 @@ svg {
 
 .key-model::before { height: 8px; border-radius: 4px; background: var(--model-soft); box-shadow: inset 0 3px 0 -1px var(--model), inset 0 -3px 0 -1px var(--model-soft); }
 .key-you::before { height: 3px; border-radius: 2px; background: var(--you); }
+.key-native::before { height: 0; border-top: 2px dashed var(--native); background: none; }
 
 .result { padding: 1.1rem 0.1rem 0; min-height: 8.5rem; }
 .result h2 { margin: 0 0 0.3rem; font-size: 1.3rem; line-height: 1.25; }

@@ -7,7 +7,7 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 2. done — Per-sound scoring of free speech in English (and Japanese, Mandarin) from the transcript.
 3. open — One overall score on a standard scale, tracked monthly. Paid.
 4. open — Animated mouth diagrams per sound. Paid.
-5. open — Side-by-side view of your take and a native one (spectrogram, pitch, alternating playback).
+5. partly — Native pitch contour on the chart and alternating playback, where a native recording exists (no spectrogram).
 6. open — Errors explained in words (needs the Claude API).
 7. open — Sentence intonation scoring (emphasis, phrasing): no labelled data yet.
 

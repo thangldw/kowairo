@@ -119,13 +119,20 @@ with sync_playwright() as p:
 
     # Native recordings: the play button uses the recording, the speaker is credited.
     b, page, errs = launch('ja-accent1')
-    page.goto(BASE + '#/en/f2/8'); page.wait_for_selector('#tts')
+    page.goto(BASE + '#/en/f2/5'); page.wait_for_selector('#tts')   # "bird": long voiced vowel, so the recording has a contour
     label = page.inner_text('#tts'); credit = page.inner_text('.native-credit') if page.locator('.native-credit').count() else ''
     page.evaluate("() => { window.__played = []; const P = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { window.__played.push(this.src); return P.call(this); }; }")
     page.click('#tts'); page.wait_for_timeout(500)
     played = page.evaluate('window.__played')
-    ok = 'Giọng thật' in label and 'CC' in credit and played and played[0].endswith('.mp3') and not errs
-    print(f"{'PASS' if ok else 'FAIL'} native recording: button {label!r}, credit {credit!r}, played {played} {errs}")
+    # After a take: the native contour is on the chart, and replay plays the recording, then the take.
+    page.click('#rec'); page.wait_for_selector('#result[data-verdict]', timeout=30000)
+    page.wait_for_function("document.querySelector('.key-native') && !document.querySelector('.key-native').hidden", timeout=15000)
+    page.evaluate("() => { window.__played.length = 0; const S = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { window.__played.push('take-buffer'); return S.apply(this, a); }; }")
+    page.click('#replay'); page.wait_for_timeout(2500)
+    again = page.evaluate('window.__played')
+    page.screenshot(path=f'{SHOTS}/native-compare.png', full_page=True)
+    ok = 'Giọng thật' in label and 'CC' in credit and played and played[0].endswith('.mp3') and len(again) >= 2 and again[0].endswith('.mp3') and again[1] == 'take-buffer' and not errs
+    print(f"{'PASS' if ok else 'FAIL'} native recording: button {label!r}, credit {credit!r}, played {played}, replay order {[a[-12:] for a in again]} {errs}")
     if not ok: failures.append(('native', errs))
     b.close()
 
