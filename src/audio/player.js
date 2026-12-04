@@ -128,6 +128,20 @@ export class Player {
       || null;
   }
 
+  // speak(), resolving when the voice has finished (or was stopped, or never started).
+  speakAsync(text, lang) {
+    this.stop();
+    return new Promise((resolve) => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = lang; u.rate = 0.85;
+      const v = this.voiceFor(lang);
+      if (v) u.voice = v;
+      const timer = setTimeout(resolve, 15000 + text.length * 200); // some engines never fire "end"
+      u.onend = u.onerror = () => { clearTimeout(timer); resolve(); };
+      speechSynthesis.speak(u);
+    });
+  }
+
   speak(text, lang) {
     this.stop();
     const u = new SpeechSynthesisUtterance(text);

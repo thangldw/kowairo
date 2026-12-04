@@ -147,6 +147,20 @@ with sync_playwright() as p:
     if not ok: failures.append(('library', errs))
     b.close()
 
+    # Hands-free: say, gap for the learner, say again, next item. The device voice is faked.
+    b, page, errs = launch('ja-accent1')
+    page.add_init_script("""Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => [{ lang: 'ja-JP', name: 'test' }], speak: (u) => { (window.__said ||= []).push(u.text); setTimeout(() => u.onend && u.onend(), 150); }, cancel() {}, addEventListener() {} } });""")
+    page.goto(BASE + '#/ja'); page.wait_for_selector('.home'); page.goto(BASE + '#/handsfree'); page.wait_for_selector('#hf-toggle')
+    page.click('#hf-toggle')
+    page.wait_for_selector('.hf-step[data-step=you]', timeout=5000)
+    page.wait_for_function("document.querySelector('.bar span:last-child').textContent.startsWith('2/')", timeout=15000)
+    said = page.evaluate('window.__said || []')                 # empty when the first items have native recordings
+    page.click('#hf-toggle'); stopped = page.inner_text('#hf-toggle')
+    ok = (len(said) == 0 or said[0] == said[1]) and stopped == 'Tiếp tục' and not errs
+    print(f"{'PASS' if ok else 'FAIL'} hands-free: said {said[:3]}, after stop the button reads {stopped!r} {errs}")
+    if not ok: failures.append(('handsfree', errs))
+    b.close()
+
     # Quick check: even sample of skills, then a ranked profile that the home screen keeps.
     b, page, errs = launch('ja-accent1')
     page.goto(BASE + '#/ja')
@@ -441,7 +455,7 @@ with sync_playwright() as p:
         print(f"{'PASS' if ok else 'FAIL'} conversation: heard {said!r}, sent {sent!r}, sound chips {chips}, calls {len(calls)} {errs}")
         if not ok: failures.append(('talk', errs))
         # End of the conversation: report from the stub, a correction and a phrase saved for review.
-        page.click('#talk-end'); page.wait_for_selector('#talk-report h2', timeout=60000)
+        page.click('#talk-end'); page.wait_for_selector("#talk-report h2:has-text('Cần luyện thêm')", timeout=60000)
         heads = page.locator('#talk-report h2').all_inner_texts()
         for i in range(2):
             page.click('#talk-report [data-keep] >> nth=%d' % i)
@@ -501,6 +515,17 @@ with sync_playwright() as p:
         ok = first.startswith('いらっしゃいませ') and hint == 2 and len(heard) == 1 and heard[0] and not sent and not errs
         print(f"{'PASS' if ok else 'FAIL'} scripted conversation: opens {first[:12]!r}, heard {heard}, API calls {len(sent)} {errs}")
         if not ok: failures.append(('script', errs))
+        b.close()
+        # Reverse interpreting: Vietnamese prompt, the learner's take is transcribed and compared by sound.
+        b, page, errs = launch('free-en')
+        page.goto(BASE + Q + '#/en'); page.wait_for_selector('.home'); page.goto(BASE + Q + '#/interpret'); page.wait_for_selector('.interp-vi')
+        page.reload(); page.wait_for_selector('.interp-vi')
+        vi = page.inner_text('.interp-vi'); page.click('#rec'); page.wait_for_selector('#interp-result', timeout=600000)
+        heard = page.inner_text('#interp-result .ref-text >> nth=0'); marks = page.locator('.dict-ref span').count()
+        page.screenshot(path=f'{SHOTS}/interpret.png', full_page=True)
+        ok = len(vi) > 10 and len(heard) > 10 and marks > 3 and not errs
+        print(f"{'PASS' if ok else 'FAIL'} reverse interpreting: prompt {vi[:30]!r}, heard {heard[:40]!r}, compared {marks} words {errs}")
+        if not ok: failures.append(('interpret', errs))
         b.close()
         msrv.shutdown()
 

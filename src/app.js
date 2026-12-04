@@ -12,6 +12,8 @@ import { partEdges } from './scoring/sentence.js';
 import { leaveFree, renderFree } from './ui/free-screen.js';
 import { leaveTalk, renderTalk } from './ui/talk-screen.js';
 import { leaveDictation, renderDictation } from './ui/dictation-screen.js';
+import { leaveInterpret, renderInterpret } from './ui/interpret-screen.js';
+import { leaveHandsfree, renderHandsfree } from './ui/handsfree-screen.js';
 import { mouthSvg } from './ui/mouth.js';
 import { analyze } from './scoring/analyze.js';
 import { DRIVERS } from './scoring/langs.js';
@@ -80,7 +82,7 @@ function syncNumbers(lang) {
 function parseHash() {
   const [lang, groupId, idx] = location.hash.replace(/^#\/?/, '').split('/');
   if (lang === 'welcome') { state.screen = 'welcome'; state.group = null; state.session = null; return; }
-  if (lang === 'shadow' || lang === 'free' || lang === 'talk' || lang === 'dictation') { state.screen = lang; state.group = null; state.lang = getLang() || state.lang; return; }
+  if (lang === 'shadow' || lang === 'free' || lang === 'talk' || lang === 'dictation' || lang === 'interpret' || lang === 'handsfree') { state.screen = lang; state.group = null; state.lang = getLang() || state.lang; return; }
   // A language in the URL is an explicit choice and is remembered; otherwise use the stored one.
   if (LANGS.includes(lang)) saveLang(lang);
   const chosen = getLang();
@@ -131,9 +133,21 @@ function route() {
   leaveFree();
   leaveTalk();
   leaveDictation();
+  leaveInterpret();
+  leaveHandsfree();
   parseHash();
   Object.assign(state, { phase: 'idle', outcome: null, take: null, error: null, rated: null, ear: null, sounds: null });
   if (state.screen === 'shadow') renderShadow($app, { recorder, player, lang: state.lang, backHref: `#/${state.lang}` });
+  else if (state.screen === 'handsfree') {
+    // Today's items (reviews due, then new ones), twice the usual session, plus the learner's own sentences.
+    const lang = state.lang, lesson = LESSONS[lang], d = DRIVERS[lang];
+    syncMine(lang);
+    const queue = buildQueue(lesson, getProgress(lang), today(), 20, null, 20).map((e) => lesson.groups.find((g) => g.id === e.unitId).items[e.idx]);
+    const items = [...new Set([...lesson.groups.find((g) => g.id === 'mine').items, ...queue])];
+    renderHandsfree($app, { player, lang, backHref: `#/${lang}`, items, textOf: (it) => ttsText(lang, it),
+      say: (it) => { const n = nativeFor(lang, it.id); return n ? player.playUrl(nativeUrl(n)) : player.speakAsync(ttsText(lang, it), d.ttsLang); } });
+  }
+  else if (state.screen === 'interpret') renderInterpret($app, { recorder, player, lang: state.lang, backHref: `#/${state.lang}`, readingOf });
   else if (state.screen === 'dictation') renderDictation($app, { player, lang: state.lang, backHref: `#/${state.lang}`, readingOf,
     getBest: () => getDictation(state.lang), saveBest: (file, score) => saveDictation(state.lang, file, score) });
   else if (state.screen === 'talk') renderTalk($app, { recorder, player, lang: state.lang, ttsLang: DRIVERS[state.lang].ttsLang, backHref: `#/${state.lang}`,
@@ -461,6 +475,18 @@ function renderHome() {
             <span class="group-text">
               <span class="group-title">Nghe chép</span>
               <span class="group-desc">Nghe người bản ngữ nói ở tốc độ thật rồi gõ lại. App so theo âm và chỉ ra chỗ bạn chưa nghe ra.</span>
+            </span>
+          </a>
+          <a class="group" href="#/handsfree">
+            <span class="group-text">
+              <span class="group-title">Nghe và nhắc lại rảnh tay</span>
+              <span class="group-desc">App đọc, chừa khoảng lặng cho bạn nói theo, rồi sang mục kế. Không cần nhìn màn hình.</span>
+            </span>
+          </a>
+          <a class="group" href="#/interpret">
+            <span class="group-text">
+              <span class="group-title">Nói lại bằng tiếng đích</span>
+              <span class="group-desc">Đọc câu tiếng Việt, nói ý đó bằng tiếng đang học. App chép lời bạn và so với câu của người bản ngữ.</span>
             </span>
           </a>
           <a class="group" href="#/talk">

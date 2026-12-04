@@ -28,7 +28,7 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 19. done — Report after a conversation. Paid.
 20. done — Corrections saved as review cards.
 21. open — Presentation practice (pace, pauses, fillers).
-22. open — Reverse interpreting (hear Vietnamese, say it in the target language).
+22. done — Reverse interpreting on the library sentences (Vietnamese prompt, compared by sound).
 
 ## D. Path and motivation
 23. done — Placement: the quick check also samples the sound inventory when per-sound scoring is on. Paid.
@@ -40,7 +40,7 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 
 ## E. Platform
 29. open — Native iPhone and iPad app. Paid.
-30. open — Hands-free listening and repeating (commute, CarPlay).
+30. partly — Hands-free listen and repeat in the app (no CarPlay).
 31. open — Look-up helper for any word on the Mac.
 32. open — Review of your own recorded meetings. Paid.
 33. open — Auto-update and code signing.

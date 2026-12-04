@@ -406,3 +406,9 @@ test('numbers: readings follow the rules and their exceptions, items are scoreab
     assert.deepEqual(n.numberItems(lang, '2026-12-04').map((i) => i.id), n.numberItems(lang, '2026-12-04').map((i) => i.id)); // same day, same set
   }
 });
+
+test('hands-free: the gap for the learner scales with the model, never under two seconds', async () => {
+  const { gapMs } = await import('../src/ui/handsfree-screen.js');
+  assert.equal(gapMs(600), 2000);
+  assert.equal(gapMs(4000), 5200);
+});
