@@ -1,0 +1,50 @@
+# Release checklist
+
+Version: `package.json`, `desktop/package.json` and `VERSION` in `src/app.js` must match (unit test).
+
+## Blockers before any public release
+
+1. **Mandarin phoneme model: no licence.** snu-nia-12/wav2vec2-large-xlsr-53_nia12_phone-pinyin_chinese
+   states no licence, so it may not be redistributed. Public builds leave it out (`build.sh --public`)
+   and Mandarin per-sound scoring then reports that the model is missing; tones are still scored from
+   pitch. To ship it: get written permission from the authors, or replace it with a model under an
+   open licence and recalibrate (`tools/phoneme-calibrate-zh.py`, `tools/zh-pairs.py`).
+2. **JSUT for the Japanese accent scorer.** JSUT allows research and personal use; commercial use needs
+   the author's consent. A free release is not clearly "personal use" either. Ask the author
+   (Shinnosuke Takamichi) before release, or refit `src/scoring/ja-accent.js` on data with an open
+   licence (none with per-mora H/L labels is known to this project).
+
+## Decisions for the owner
+
+- Price: free, or paid. Paid adds: 特定商取引法 page, tax handling, refunds, the store's commission.
+- Channels: web (PWA, free hosting), Mac outside the App Store (Developer ID, notarised), Mac App Store,
+  iPhone (needs a native wrapper). Every Apple channel needs the Apple Developer Program (USD 99 a year).
+- Licence for Kowairo's own code, if the repository becomes public.
+- Name: check "Kowairo" for trademarks in the target markets.
+
+## Mac build (outside the App Store)
+
+On a Mac with a "Developer ID Application" certificate in the keychain and an app-specific password:
+
+```
+cd desktop-build   # a folder with desktop/* copied in, `npm i -D @electron/packager electron`
+APPLE_SIGN_IDENTITY="Developer ID Application: NAME (TEAMID)" \
+APPLE_ID=you@example.com APPLE_TEAM_ID=TEAMID APPLE_APP_PASSWORD=xxxx-xxxx-xxxx-xxxx \
+./build.sh --public
+```
+
+`pack.js` signs with hardened runtime (`entitlements.plist`: JIT for Electron, microphone) and
+notarises; without the variables it builds unsigned. Then zip each `out/Kowairo-darwin-*` folder.
+Check on a clean Mac: the app opens without the Gatekeeper warning, asks for the microphone once,
+the shortcut and the sync folder work.
+
+## Web build
+
+Any static host. Serve with COOP `same-origin` and COEP `require-corp` (multi-threaded onnxruntime) and
+`Permissions-Policy: microphone=(self)`. Do not put `models/zh/` on a public host.
+
+## Before tagging
+
+- `npm test`, `python3 tools/e2e.py ...` (see README), Electron checks.
+- Update `ROADMAP.md`, the About screen credits (`src/data/credits.js`) and `THIRD_PARTY_NOTICES.md`
+  for any new model, library or recording.

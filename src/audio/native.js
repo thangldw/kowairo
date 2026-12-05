@@ -21,3 +21,10 @@ export function nativeContour(n, decode) {
   if (!contours.has(n.file)) contours.set(n.file, decode(nativeUrl(n)).catch(() => null));
   return contours.get(n.file);
 }
+
+// One entry per distinct source file, for the credits.
+export function nativeCredits() {
+  const seen = new Map();
+  for (const lang of Object.values(table)) for (const n of Object.values(lang)) if (!seen.has(n.source)) seen.set(n.source, n);
+  return [...seen.values()];
+}

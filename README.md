@@ -256,3 +256,8 @@ model's alignment) run the app's code on recorded words; `tools/prosody-bench-ma
 ## macOS app (Electron)
 
 `desktop/` wraps the web app in a Mac app. `main.js` serves the files over a secure `kowairo://` scheme (cross-origin isolated, so onnxruntime runs multi-threaded) and allows only the microphone. The three models are read from `~/Library/Application Support/Kowairo/{hf,models/zh}`, or from the app bundle's `web/` if built with models. `engine.js` detects the non-http scheme (`LOCAL`) and skips Cache Storage. Build: copy `main.js` + `package.json` into an `app/` folder, then run `build.sh` (needs `@electron/packager`, `electron`, and `../phon/root/{ort,hf,zhm}`); output is unsigned, so `Cai-dat.command` clears quarantine and ad-hoc signs it on the Mac.
+
+## Release
+
+See `RELEASE.md` (blockers, decisions, signed Mac build), `THIRD_PARTY_NOTICES.md` and `PRIVACY.md`.
+The About screen (`#/about`) shows the same credits in the app.

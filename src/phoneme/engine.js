@@ -68,7 +68,7 @@ export function loadEngine(lang, onProgress) {
       // Cached like the model, so scoring keeps working offline.
       let vocabJson;
       try { vocabJson = JSON.parse(new TextDecoder().decode(await fetchCached(urlOf(lang, 'vocab.json')))); } catch (e) {
-        throw new Error(m.base ? 'chưa thấy file model trong thư mục models/zh' : e.message);
+        throw new Error(m.base ? 'bản này chưa kèm model chấm từng âm tiếng Trung (giấy phép của model chưa rõ nên chưa được phát hành). Thanh điệu vẫn được chấm theo cao độ như trước' : e.message);
       }
       const vocab = Object.entries(vocabJson).sort((a, b) => a[1] - b[1]).map(([t]) => t);
       const session = await ort.InferenceSession.create(await fetchCached(urlOf(lang, m.file), onProgress), { executionProviders: ['wasm'] });

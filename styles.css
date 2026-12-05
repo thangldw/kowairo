@@ -1164,3 +1164,6 @@ button, a, summary, label { touch-action: manipulation; }
 .board tr[aria-current] td:first-child { font-weight: 600; }
 .voice-pref select { font: inherit; padding: 0.45rem 0.6rem; border-radius: 0.6rem; border: 1px solid var(--line); background: var(--bg); color: inherit; max-width: 100%; }
 label.linkish { cursor: pointer; }
+.credits { padding-left: 1.1rem; display: grid; gap: 0.55rem; overflow-wrap: anywhere; }
+.credits.small { font-size: 0.88rem; }
+.about h2 { margin-top: 1.4rem; }

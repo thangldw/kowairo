@@ -298,3 +298,19 @@ test('folder sync decisions and language guess for looked-up text', async () => 
   assert.equal(guessLang('on the same page', 'ja'), 'en');
   assert.equal(guessLang('123', 'zh'), 'zh');
 });
+
+test('release: versions match and every shipped native recording has a credit', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+  const v = JSON.parse(read('package.json')).version;
+  assert.equal(JSON.parse(read('desktop/package.json')).version, v);
+  assert.match(read('src/app.js'), new RegExp(`const VERSION = '${v.replace(/\./g, '\\.')}'`));
+  for (const lang of Object.values(JSON.parse(read('audio/native.json')))) for (const n of Object.values(lang)) {
+    assert.ok(n.source?.startsWith('https://commons.wikimedia.org/') && n.license, n.file);
+    if (n.license !== 'Public domain') assert.ok(n.author, n.file);
+  }
+  assert.match(JSON.parse(read('audio/shadow/library.json')).source, /CC BY 4\.0/);
+  const { MODELS } = await import('../src/data/credits.js');
+  assert.ok(MODELS.every((m) => m.licence && m.url));
+  for (const f of ['THIRD_PARTY_NOTICES.md', 'PRIVACY.md']) assert.ok(read(f).length > 500);
+});

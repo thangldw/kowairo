@@ -15,6 +15,8 @@ import { leaveTalk, renderTalk } from './ui/talk-screen.js';
 import { leaveDictation, renderDictation } from './ui/dictation-screen.js';
 import { leaveInterpret, renderInterpret } from './ui/interpret-screen.js';
 import { PACKS } from './data/packs.js';
+import { MODELS as CREDIT_MODELS, LIBRARIES, DATA } from './data/credits.js';
+import { nativeCredits } from './audio/native.js';
 import { VI_ERRORS } from './data/vi-errors.js';
 import { leaveStory, renderStory } from './ui/story-screen.js';
 import { leaveHandsfree, renderHandsfree } from './ui/handsfree-screen.js';
@@ -89,7 +91,7 @@ function syncNumbers(lang) {
 function parseHash() {
   const [lang, groupId, idx] = location.hash.replace(/^#\/?/, '').split('/');
   if (lang === 'welcome') { state.screen = 'welcome'; state.group = null; state.session = null; return; }
-  if (lang === 'shadow' || lang === 'free' || lang === 'talk' || lang === 'dictation' || lang === 'interpret' || lang === 'handsfree' || lang === 'story') { state.screen = lang; state.group = null; state.lang = getLang() || state.lang; return; }
+  if (lang === 'shadow' || lang === 'free' || lang === 'talk' || lang === 'dictation' || lang === 'interpret' || lang === 'handsfree' || lang === 'story' || lang === 'about') { state.screen = lang; state.group = null; state.lang = getLang() || state.lang; return; }
   // A language in the URL is an explicit choice and is remembered; otherwise use the stored one.
   if (LANGS.includes(lang)) saveLang(lang);
   const chosen = getLang();
@@ -155,6 +157,7 @@ function route() {
     renderHandsfree($app, { player, lang, backHref: `#/${lang}`, items, textOf: (it) => ttsText(lang, it),
       say: (it) => { const n = nativeFor(lang, it.id); return n ? player.playUrl(nativeUrl(n)) : player.speakAsync(ttsText(lang, it), d.ttsLang); } });
   }
+  else if (state.screen === 'about') renderAbout();
   else if (state.screen === 'story') {
     const lang = state.lang, passes = getLevelPasses(lang);
     const next = LESSONS[lang].levels.find((l) => !passes[l.id]) || LESSONS[lang].levels.at(-1);
@@ -363,6 +366,26 @@ function wireReminder() {
     status.textContent = t ? `Đang nhắc lúc ${t}.` : 'Chưa lưu được.';
   });
   document.getElementById('reminder-off').addEventListener('click', async () => { await desk.setReminder(null); input.value = ''; status.textContent = 'Đã tắt nhắc.'; });
+}
+
+const VERSION = '1.0.0-rc.1';
+
+// About: version, privacy in short, and what the app is built on with each licence.
+function renderAbout() {
+  const row = (x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>${x.what ? `<br><span class="hint">${esc(x.what)}</span>` : ''}<br><span class="hint">Giấy phép: ${esc(x.licence)}</span></li>`;
+  const files = nativeCredits();
+  $app.innerHTML = `<div class="practice" id="about">
+    <header class="bar"><a class="bar-back" href="${getLang() ? `#/${getLang()}` : '#/welcome'}" aria-label="Về trang chính">${ICON.prev}</a><span class="bar-title">Giới thiệu và giấy phép</span><span></span></header>
+    <main class="lesson about">
+      <p>Kowairo ${VERSION}. Luyện phát âm tiếng Nhật, tiếng Trung và tiếng Anh cho người Việt.</p>
+      <h2>Quyền riêng tư</h2>
+      <p>Giọng nói được phân tích ngay trên máy và không gửi đi đâu. Tiến độ lưu trong trình duyệt hoặc trong app trên máy này. Chỉ khi bạn tự nhập API key của Claude và dùng các mục Hội thoại, Giải thích hay Tạo truyện, phần chữ (không phải giọng nói) mới được gửi thẳng tới Anthropic bằng key của bạn. App không có máy chủ riêng, không có tài khoản, không có quảng cáo hay theo dõi.</p>
+      <p class="hint">Điểm số do app tự đo bằng các model nhận dạng âm vị, không phải đánh giá của giáo viên hay chuẩn thi nào.</p>
+      <h2>Model</h2><ul class="credits">${CREDIT_MODELS.map(row).join('')}</ul>
+      <h2>Thư viện</h2><ul class="credits">${LIBRARIES.map(row).join('')}</ul>
+      <h2>Dữ liệu</h2><ul class="credits">${DATA.map(row).join('')}</ul>
+      ${files.length ? `<h2>Bản ghi âm người bản ngữ</h2><ul class="credits small">${files.map((f) => `<li><a href="${esc(f.source)}" target="_blank" rel="noopener">${esc(decodeURIComponent(f.source.split('File:').pop()))}</a>, ${esc(f.author || 'không rõ tác giả')}, ${esc(f.license)}. Đã chuyển sang mp3.</li>`).join('')}</ul>` : ''}
+    </main></div>`;
 }
 
 // Desktop app: writes the backup to the sync folder when this device has changes, and reports
@@ -658,6 +681,7 @@ function renderHome() {
           <button type="button" class="start alt small" id="voice-test">Nghe thử</button></p>
       </details>` : ''}
       ${profilesHtml()}
+      <p class="hint about-link"><a href="#/about">Giới thiệu, quyền riêng tư và giấy phép</a></p>
       ${globalThis.kowairoDesktop?.sync ? `<details class="note sync">
         <summary>Đồng bộ qua thư mục</summary>
         <p>Chọn một thư mục dùng chung giữa các máy (iCloud Drive, Dropbox, ổ mạng). App ghi toàn bộ tiến độ vào file kowairo-sync.json ở đó mỗi khi có thay đổi, và hỏi bạn khi thấy dữ liệu từ máy khác. Trên iPhone, dùng Sao lưu tiến độ, Nhập file để lấy file này. API key của Claude không nằm trong file.</p>
