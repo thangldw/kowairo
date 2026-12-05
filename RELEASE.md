@@ -7,14 +7,19 @@ Version: `package.json`, `desktop/package.json` and `VERSION` in `src/app.js` mu
 1. **Mandarin phoneme model: no licence.** snu-nia-12/wav2vec2-large-xlsr-53_nia12_phone-pinyin_chinese
    states no licence, so it may not be redistributed. Public builds leave it out (`build.sh --public`)
    and Mandarin per-sound scoring then reports that the model is missing; tones are still scored from
-   pitch. To ship it: get written permission from the authors, or replace it with a model under an
+   pitch. Users can build the model themselves from the original (`desktop/Tao-model-tieng-Trung.command`,
+   which runs `tools/zh-model/make_zh_model.py`), so the project never distributes it. To ship it: get written permission from the authors, or replace it with a model under an
    open licence and recalibrate (`tools/phoneme-calibrate-zh.py`, `tools/zh-pairs.py`).
 2. **JSUT for the Japanese accent scorer.** JSUT allows research and personal use; commercial use needs
    the author's consent. A free release is not clearly "personal use" either. Ask the author
    (Shinnosuke Takamichi) before release, or refit `src/scoring/ja-accent.js` on data with an open
    licence (none with per-mora H/L labels is known to this project).
 
-## Decisions for the owner
+## Decided (2026-12-05)
+
+Free. Mac outside the App Store. Public repository under Apache-2.0. Mandarin model: user-built (above).
+
+## Decisions for the owner (original list)
 
 - Price: free, or paid. Paid adds: 特定商取引法 page, tax handling, refunds, the store's commission.
 - Channels: web (PWA, free hosting), Mac outside the App Store (Developer ID, notarised), Mac App Store,

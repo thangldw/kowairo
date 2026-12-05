@@ -21,3 +21,12 @@ if [ "$MODE" != "--no-models" ]; then
   rm -f app/web/hf/onnx-community/*/resolve/main/onnx/model_int8.onnx
 fi
 node pack.js
+# Installer folder per architecture: the app, the installer script and the Mandarin model maker, zipped.
+VERSION=$(node -p "require('./app/package.json').version")
+for A in arm64 x64; do
+  D=out/Kowairo-darwin-$A
+  cp $SRC/desktop/Cai-dat.command $SRC/desktop/Tao-model-tieng-Trung.command $SRC/tools/zh-model/make_zh_model.py $SRC/LICENSE $SRC/THIRD_PARTY_NOTICES.md "$D"/
+  chmod +x "$D"/*.command
+  (cd "$D" && rm -f LICENSES.chromium.html.zip && zip -qry "../Kowairo-$VERSION-mac-$A.zip" .)
+done
+ls -la out/*.zip

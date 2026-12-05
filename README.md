@@ -261,3 +261,16 @@ model's alignment) run the app's code on recorded words; `tools/prosody-bench-ma
 
 See `RELEASE.md` (blockers, decisions, signed Mac build), `THIRD_PARTY_NOTICES.md` and `PRIVACY.md`.
 The About screen (`#/about`) shows the same credits in the app.
+
+## Install on a Mac
+
+Download `Kowairo-<version>-mac-arm64.zip` (Apple Silicon) or `-x64.zip` (Intel) from the
+[Releases](https://github.com/thangldw/kowairo/releases) page, unzip, and double-click
+`Cai-dat.command`. The build is not signed with an Apple Developer ID yet: if macOS blocks the script,
+right-click it, choose Open, then Open again. Japanese, English and speech recognition models are
+inside the app. For Mandarin per-sound scoring, run `Tao-model-tieng-Trung.command` once (it builds the
+model from its authors' original on your Mac; see THIRD_PARTY_NOTICES.md for why it is not bundled).
+
+## Licence
+
+Apache-2.0 (LICENSE, NOTICE). Third-party parts keep their own licences (THIRD_PARTY_NOTICES.md).

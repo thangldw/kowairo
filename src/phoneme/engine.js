@@ -68,7 +68,7 @@ export function loadEngine(lang, onProgress) {
       // Cached like the model, so scoring keeps working offline.
       let vocabJson;
       try { vocabJson = JSON.parse(new TextDecoder().decode(await fetchCached(urlOf(lang, 'vocab.json')))); } catch (e) {
-        throw new Error(m.base ? 'bản này chưa kèm model chấm từng âm tiếng Trung (giấy phép của model chưa rõ nên chưa được phát hành). Thanh điệu vẫn được chấm theo cao độ như trước' : e.message);
+        throw new Error(m.base ? 'bản này không kèm model chấm từng âm tiếng Trung vì giấy phép của model chưa được công bố. Trên Mac, chạy Tao-model-tieng-Trung.command (trong thư mục cài đặt) để tự tạo model từ bản gốc. Thanh điệu vẫn được chấm theo cao độ' : e.message);
       }
       const vocab = Object.entries(vocabJson).sort((a, b) => a[1] - b[1]).map(([t]) => t);
       const session = await ort.InferenceSession.create(await fetchCached(urlOf(lang, m.file), onProgress), { executionProviders: ['wasm'] });
