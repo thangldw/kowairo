@@ -8,7 +8,7 @@
 #   APPLE_SIGN_IDENTITY="Developer ID Application: Name (TEAMID)" APPLE_ID APPLE_TEAM_ID APPLE_APP_PASSWORD
 set -euo pipefail
 MODE=${1:-}
-cd "$(dirname "$0")"; SRC=../kowairo; PHON=${PHON:-../phon/root}
+cd "$(dirname "$0")"; SRC=${SRC_OVERRIDE:-../kowairo}; PHON=${PHON:-../phon/root}
 rm -rf app/web out; mkdir -p app/web
 cp -r $SRC/index.html $SRC/styles.css $SRC/manifest.webmanifest $SRC/sw.js $SRC/src $SRC/audio $SRC/data app/web/; mkdir -p app/web/icons; cp $SRC/icons/*.png app/web/icons/
 cp -rL $PHON/g2p app/web/g2p
