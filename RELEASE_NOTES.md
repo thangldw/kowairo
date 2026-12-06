@@ -1,8 +1,9 @@
 Kowairo, a free pronunciation trainer for Japanese, Mandarin and English, for Vietnamese speakers.
 
 **Install (Mac).** Download `-arm64.zip` for Apple Silicon or `-x64.zip` for Intel, unzip, double-click
-`Cai-dat.command`. This build is not signed with an Apple Developer ID: if macOS blocks the script,
-right-click it, choose Open, then Open again.
+`Cai-dat.command`. This build is not signed with an Apple Developer ID, so macOS first refuses to open
+the script: click Done, then System Settings → Privacy & Security → Open Anyway (next to the message
+about `Cai-dat.command`), and confirm with your password. The app opens normally after that.
 
 **Mandarin per-sound scoring.** The model is not included because its licence is not stated. Run
 `Tao-model-tieng-Trung.command` once to build it on your Mac from its authors' original (needs python3,
@@ -14,5 +15,6 @@ Everything runs on your Mac; recordings are never uploaded. See PRIVACY.md and T
 
 Kowairo là app luyện phát âm tiếng Nhật, tiếng Trung, tiếng Anh cho người Việt, miễn phí. Cài trên Mac:
 tải file zip đúng loại máy (arm64 cho Apple Silicon, x64 cho Intel), giải nén, bấm đúp `Cai-dat.command`.
-Nếu macOS chặn, bấm chuột phải vào file, chọn Mở, rồi Mở lần nữa. Muốn chấm từng âm tiếng Trung, chạy
+Lần đầu macOS sẽ từ chối mở vì bản này chưa được Apple ký: bấm Xong, vào Cài đặt hệ thống → Quyền riêng
+tư & Bảo mật, kéo xuống chỗ báo về `Cai-dat.command`, bấm Vẫn mở và nhập mật khẩu máy. Muốn chấm từng âm tiếng Trung, chạy
 `Tao-model-tieng-Trung.command` một lần.
