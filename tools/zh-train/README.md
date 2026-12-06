@@ -14,5 +14,5 @@ Compare with the current model on the same clips and measures:
 
     cd ../phon && python3 ../kowairo/tools/zh-train/compare.py eval-fleurs.zip <new vocab.json> lpq_zh root/zhm/vocab.json /tmp/cmp
 
-Pretraining caveat: the base model was pretrained by Tencent on WenetSpeech, whose own terms are
+Pretraining caveat (unverified): the base model was pretrained by Tencent on WenetSpeech, whose terms are believed to be
 non-commercial; the released weights carry MIT. Kowairo is free, which fits either reading.
