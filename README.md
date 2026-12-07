@@ -234,6 +234,12 @@ model's alignment) run the app's code on recorded words; `tools/prosody-bench-ma
   with monthly snapshots (`pronunciationIndex`); first and latest takes of own sentences in IndexedDB
   (`src/audio/takes.js`); hands-free conversation; a daily reminder in the desktop shell
   (`desktop/preload.js`, `reminder:*` IPC in `desktop/main.js`).
+- Japanese accent from open data (tested, not shipped): the step model refitted on FLEURS Japanese
+  (2,730 clips, many speakers) with Open JTalk's predicted H/L labels (`tools/ja-accent-fleurs.py`,
+  `tools/ja-accent-bench4.mjs`) loses to the shipped JSUT fit on hand-labelled JSUT: phrase set 63%
+  vs 74% first rank, 14% vs 5% natives flagged; sentence phrases 59% vs 67%, 21% vs 13%. Keeping only
+  phrases where the label agrees with plain pitch correlation does not change that. JSUT is a single
+  speaker, so this favours the shipped fit; a multi-speaker hand-checked set is needed to decide.
 - Phrasing, Japanese lesson sentences (`src/scoring/phrasing.js`): silences of 0.2 s or more are found by
   energy and placed at mora junctions from the phoneme alignment; one inside a word-with-particle is
   reported. On 200 JSUT sentences (one native speaker, read speech) no such pause occurred in 3421
