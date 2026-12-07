@@ -1,6 +1,6 @@
 // Thin macOS shell around the Kowairo web app: serves ./web over a secure custom scheme so
 // ES modules, WebAssembly, Cache Storage and the microphone behave as on the web.
-const { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Notification, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, net, Notification, protocol, session, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { Readable } = require('node:stream');
@@ -22,12 +22,43 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/jav
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'kowairo', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
 
+// Model files are asked for as /hf/<org>/<model>/resolve/<rev>/<file> (or /hf/<org>/<model>/<file>
+// by transformers.js). Bundled copies sit under resolve/main and are the pinned revisions; the light
+// build downloads a missing file from Hugging Face once and keeps it in the profile folder.
+// Revisions for files asked for without one (transformers.js local paths); kept equal to ASR_REV.
+const PINNED = { 'onnx-community/whisper-small': '36050c46d777d46dc4b5f43f6d90574fc38f8732' };
+const HUB = /^\/hf\/([\w.-]+\/[\w.-]+)\/(?:resolve\/([\w.-]+)\/)?([\w./-]+)$/;
+const downloading = new Map();
+function fromHub(rel, m, headers) {
+  const [, repo, given, file] = m, rev = given || PINNED[repo] || 'main';
+  if (file.split('/').includes('..')) return new Response('bad path', { status: 400, headers });
+  const dest = path.join(EXTRA, 'hf', repo, 'resolve', rev, file);
+  return net.fetch(`https://huggingface.co/${repo}/resolve/${rev}/${file}`).then((r) => {
+    if (!r.ok) return new Response(`HTTP ${r.status}`, { status: r.status, headers });
+    const [toDisk, toPage] = r.body.tee();
+    if (!downloading.has(dest)) {
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      const tmp = `${dest}.part`;
+      downloading.set(dest, new Promise((done) => {
+        const out = fs.createWriteStream(tmp);
+        Readable.fromWeb(toDisk).on('error', () => { out.destroy(); fs.rm(tmp, { force: true }, () => {}); downloading.delete(dest); done(); })
+          .pipe(out).on('finish', () => { fs.renameSync(tmp, dest); downloading.delete(dest); done(); });
+      }));
+    } else toDisk.cancel();
+    headers['Content-Type'] = MIME[path.extname(file)] || 'application/octet-stream';
+    const len = r.headers.get('content-length');
+    if (len) headers['Content-Length'] = len;
+    return new Response(toPage, { status: 200, headers });
+  }, () => new Response('offline', { status: 503, headers }));
+}
+
 function serve(request) {
   const url = new URL(request.url);
   const rel = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
-  // Local model files are asked for as /hf/<org>/<model>/<file>; they are stored like the Hugging Face URL, under resolve/main.
-  const file = find(rel) || find(rel.replace(/^\/hf\/([^/]+\/[^/]+)\/(?!resolve\/)/, '/hf/$1/resolve/main/'));
+  const hub = HUB.exec(rel);
+  const file = find(rel) || (hub && (find(`/hf/${hub[1]}/resolve/${hub[2] || 'main'}/${hub[3]}`) || find(`/hf/${hub[1]}/resolve/main/${hub[3]}`)));
   const headers = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'same-origin' };
+  if (!file && hub && request.method === 'GET') return fromHub(rel, hub, headers);
   if (!file) return new Response('not found', { status: 404, headers });
   const size = fs.statSync(file).size;
   headers['Content-Type'] = MIME[path.extname(file)] || 'application/octet-stream';
@@ -46,7 +77,8 @@ function serve(request) {
 function createWindow() {
   const win = new BrowserWindow({ width: 1100, height: 820, minWidth: 420, minHeight: 600, title: 'Kowairo', backgroundColor: '#ffffff', webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(__dirname, 'preload.js') } });
   // Models and the ONNX runtime ship inside the app, so nothing is downloaded.
-  win.loadURL('kowairo://app/index.html?ort=/ort/&hf=/hf/&tjs=/tjs/&g2p=/g2p/');
+  const bundled = fs.existsSync(path.join(WEB, 'hf')) ? '&bundled=1' : '';
+  win.loadURL(`kowairo://app/index.html?ort=/ort/&hf=/hf/&tjs=/tjs/&g2p=/g2p/${bundled}`);
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
 }
 

@@ -314,3 +314,12 @@ test('release: versions match and every shipped native recording has a credit', 
   assert.ok(MODELS.every((m) => m.licence && m.url));
   for (const f of ['THIRD_PARTY_NOTICES.md', 'PRIVACY.md']) assert.ok(read(f).length > 500);
 });
+
+test('models are pinned to commits, and the desktop shell pins Whisper the same way', async () => {
+  const { MODELS } = await import('../src/phoneme/engine.js');
+  const { readFileSync } = await import('node:fs');
+  for (const lang of ['ja', 'en']) assert.match(MODELS[lang].rev, /^[0-9a-f]{40}$/, lang);
+  assert.ok(MODELS.zh.local && (MODELS.zh.repo === null || /^[0-9a-f]{40}$/.test(MODELS.zh.rev)));
+  const rev = /ASR_REV = '([0-9a-f]{40})'/.exec(readFileSync(new URL('../src/asr/whisper.js', import.meta.url), 'utf8'))[1];
+  assert.ok(readFileSync(new URL('../desktop/main.js', import.meta.url), 'utf8').includes(`'onnx-community/whisper-small': '${rev}'`));
+});

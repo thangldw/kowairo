@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reproducible public Mac build: fetches every dependency from npm and Hugging Face (all under open
 # licences; the Mandarin model is not fetched), lays out a build folder next to this repository and
-# runs desktop/build.sh --public. Output: ../kowairo-mac/out/Kowairo-<version>-mac-{arm64,x64}.zip
+# runs desktop/build.sh twice. Output: ../kowairo-mac/dist/Kowairo-<version>-mac-{arm64,x64}-{full,light}.zip
 # Signing: set the APPLE_* variables described in desktop/build.sh (macOS only).
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
@@ -44,3 +44,4 @@ cat > "$BUILD/package.json" <<'EOF'
 EOF
 cd "$BUILD" && npm install --silent --no-audit --no-fund
 SRC_OVERRIDE=$REPO PHON=$DEPS ./build.sh --public
+SRC_OVERRIDE=$REPO PHON=$DEPS ./build.sh --no-models

@@ -3,7 +3,7 @@ import { Recorder, looksLikeBluetooth } from './audio/recorder.js';
 import { kindOf, LANGS, LESSONS, LEVELS } from './data/index.js';
 import { N_POINTS } from './dsp/contour.js';
 import { resample } from './dsp/resample.js';
-import { isDownloaded, loadEngine, LOCAL, MODELS, PAD_SEC, removeModel, supports } from './phoneme/engine.js';
+import { BUNDLED, isDownloaded, loadEngine, MODELS, PAD_SEC, removeModel, supports } from './phoneme/engine.js';
 import { trackPitch } from './dsp/pitch.js';
 import { scoreEnglish, scoreStress, spokenPhones } from './phoneme/english.js';
 import { scoreJapanese, spokenKana, spokenWords } from './phoneme/japanese.js';
@@ -263,13 +263,13 @@ function soundsCardHtml(lang) {
   return `
     <section class="profile sounds-card" id="sounds-card" data-on="${on}">
       <div class="profile-head"><h2>Chấm từng âm</h2>
-        <button type="button" class="start alt small" id="sounds-toggle">${on ? 'Tắt' : (LOCAL ? 'Bật' : `Bật (tải ${mb} MB)`)}</button></div>
+        <button type="button" class="start alt small" id="sounds-toggle">${on ? 'Tắt' : (BUNDLED ? 'Bật' : `Bật (tải ${mb} MB)`)}</button></div>
       <p id="sounds-status">${on
         ? `Đang bật. Sau mỗi lần thu, app chỉ ra ${lang === 'ja' ? 'âm nào nghe thành âm khác và nhịp nào bị thiếu hoặc kéo dài' : lang === 'zh' ? 'âm đầu, vần và thanh nào nghe thành cái khác' : 'âm nào nghe thành âm khác'}. Các âm bạn hay sai được ghi lại và ưu tiên trong buổi luyện hằng ngày.`
-        : LOCAL
+        : lang === 'zh' && !MODELS.zh.repo
+          ? `Cần model tiếng Trung (${mb} MB) tự tạo trên máy bằng Tao-model-tieng-Trung.command (bản Mac). Model chạy ngay trên máy; bản thu không rời khỏi máy.`
+          : BUNDLED
           ? `Model nhận dạng âm đã có sẵn trong app (${mb} MB), chạy ngay trên máy; bản thu không rời khỏi máy. Lần bật đầu mất vài giây để nạp.`
-          : MODELS[lang].base
-          ? `Cần file model tiếng Trung (${mb} MB) đặt trong thư mục models/zh cạnh app. Model chạy ngay trên máy; bản thu không rời khỏi máy.`
           : `App tải một model nhận dạng âm (${mb} MB, một lần, nên dùng Wi-Fi) rồi chạy ngay trên máy; bản thu không rời khỏi máy.`}</p>
       <progress id="sounds-bar" value="0" max="1" hidden></progress>
     </section>`;

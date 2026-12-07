@@ -10,20 +10,39 @@ const HF = q.get('hf') || 'https://huggingface.co/';
 const CACHE = 'kowairo-phoneme-model';
 // Desktop app: models ship inside it and Cache Storage does not exist for its custom scheme.
 export const LOCAL = !/^https?:$/.test(globalThis.location?.protocol || 'https:');
+// Desktop app built with the models inside (the light build downloads them on first use).
+export const BUNDLED = LOCAL && q.get('bundled') === '1';
 export const PAD_SEC = 0.2; // the Japanese model hears nothing on a clip cut tight to the sound
 
-// `base` marks a model that is not published anywhere: it is read from a folder next to the app
-// (see README, "Mandarin model"). The others come from Hugging Face.
+// Models come from Hugging Face at a pinned commit (`rev`): the scoring thresholds in calib.js were
+// fitted to these exact weights, so a newer upload must not reach the app unannounced.
+// Mandarin: a model in ./models/zh/ (built by the user, see README) is used first; `repo` is the
+// openly licensed model Kowairo publishes, null until it is released.
 export const MODELS = {
-  ja: { repo: 'air-air/japanese-hubert-base-phoneme-ctc-v4-ONNX', file: 'onnx/model_q4.onnx', megabytes: 63, normalize: false },
-  en: { repo: 'onnx-community/wav2vec2-lv-60-espeak-cv-ft-ONNX', file: 'onnx/model_q4f16.onnx', megabytes: 197, normalize: true },
-  zh: { base: q.get('zh') || './models/zh/', file: 'model_q4.onnx', megabytes: 241, normalize: true },
+  ja: { repo: 'air-air/japanese-hubert-base-phoneme-ctc-v4-ONNX', rev: 'a36617c5fbf7cfde02caa067716961c03cf4d87e', file: 'onnx/model_q4.onnx', megabytes: 63, normalize: false },
+  en: { repo: 'onnx-community/wav2vec2-lv-60-espeak-cv-ft-ONNX', rev: 'c69750f5043e5e1f8a71ab95dd3b98338c280c92', file: 'onnx/model_q4f16.onnx', megabytes: 197, normalize: true },
+  zh: { local: q.get('zh') || './models/zh/', repo: null, rev: null, file: 'model_q4.onnx', megabytes: 241, normalize: true },
 };
 export const supports = (lang) => !!MODELS[lang] && typeof WebAssembly === 'object' && 'caches' in globalThis;
-const urlOf = (lang, file) => (MODELS[lang].base ? new URL(MODELS[lang].base + file, globalThis.location?.href).href : `${HF}${MODELS[lang].repo}/resolve/main/${file}`);
+const hubUrl = (m, file) => `${HF}${m.repo}/resolve/${m.rev || 'main'}/${file}`;
+const localUrl = (m, file) => new URL(m.local + file, globalThis.location?.href).href;
+// Where each model is read from: chosen once per session (a user-built Mandarin model wins).
+const source = new Map();
+const urlOf = (lang, file) => {
+  const m = MODELS[lang], s = source.get(lang) || (m.repo ? 'hub' : 'local');
+  return s === 'local' ? localUrl(m, file) : hubUrl(m, file);
+};
+async function pickSource(lang) {
+  const m = MODELS[lang];
+  if (!m.local) return source.set(lang, 'hub');
+  try { if ((await fetch(localUrl(m, 'vocab.json'), { method: 'HEAD' })).ok) return source.set(lang, 'local'); } catch { /* no local model */ }
+  source.set(lang, m.repo ? 'hub' : 'local');
+}
 
 export async function isDownloaded(lang) {
-  if (LOCAL) return true;
+  if (LOCAL) { // the desktop app answers HEAD from its own files only, never by downloading
+    try { return (await fetch(urlOf(lang, MODELS[lang].file), { method: 'HEAD' })).ok; } catch { return false; }
+  }
   try { return !!(await (await caches.open(CACHE)).match(urlOf(lang, MODELS[lang].file))); } catch { return false; }
 }
 
@@ -35,7 +54,16 @@ export async function removeModel(lang) {
 // Downloads straight into the browser cache while reporting progress, then reads the cached copy,
 // so the page never holds two copies of a large model while it loads.
 async function fetchCached(url, onProgress) {
-  if (LOCAL) { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }
+  if (LOCAL) { // the desktop app serves (and on a first use downloads and keeps) the file itself
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const total = Number(r.headers.get('content-length')) || 0;
+    if (!onProgress || !total || BUNDLED) return r.arrayBuffer();
+    const out = new Uint8Array(total), reader = r.body.getReader();
+    let at = 0;
+    for (;;) { const { done, value } = await reader.read(); if (done) break; out.set(value, at); at += value.length; onProgress(at / total); }
+    return out.buffer;
+  }
   const cache = await caches.open(CACHE);
   const hit = await cache.match(url);
   if (hit) return hit.arrayBuffer();
@@ -63,12 +91,13 @@ export function loadEngine(lang, onProgress) {
   if (!engines.has(lang)) {
     engines.set(lang, (async () => {
       const m = MODELS[lang];
+      await pickSource(lang);
       const ort = await import(/* @vite-ignore */ `${ORT_BASE}ort.all.min.mjs`);
       ort.env.wasm.wasmPaths = ORT_BASE;
       // Cached like the model, so scoring keeps working offline.
       let vocabJson;
       try { vocabJson = JSON.parse(new TextDecoder().decode(await fetchCached(urlOf(lang, 'vocab.json')))); } catch (e) {
-        throw new Error(m.base ? 'bản này không kèm model chấm từng âm tiếng Trung vì giấy phép của model chưa được công bố. Trên Mac, chạy Tao-model-tieng-Trung.command (trong thư mục cài đặt) để tự tạo model từ bản gốc. Thanh điệu vẫn được chấm theo cao độ' : e.message);
+        throw new Error(lang === 'zh' && !m.repo && source.get(lang) === 'local' ? 'bản này không kèm model chấm từng âm tiếng Trung vì giấy phép của model chưa được công bố. Trên Mac, chạy Tao-model-tieng-Trung.command (trong thư mục cài đặt) để tự tạo model từ bản gốc. Thanh điệu vẫn được chấm theo cao độ' : e.message);
       }
       const vocab = Object.entries(vocabJson).sort((a, b) => a[1] - b[1]).map(([t]) => t);
       const session = await ort.InferenceSession.create(await fetchCached(urlOf(lang, m.file), onProgress), { executionProviders: ['wasm'] });

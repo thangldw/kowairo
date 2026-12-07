@@ -264,12 +264,13 @@ The About screen (`#/about`) shows the same credits in the app.
 
 ## Install on a Mac
 
-Download `Kowairo-<version>-mac-arm64.zip` (Apple Silicon) or `-x64.zip` (Intel) from the
+Download `Kowairo-<version>-mac-arm64-light.zip` (Apple Silicon) or `-x64-light.zip` (Intel) from the
 [Releases](https://github.com/thangldw/kowairo/releases) page, unzip, and double-click
 `Cai-dat.command`. The build is not signed with an Apple Developer ID yet, so macOS (15 Sequoia and
 later) first refuses to open the script: click Done, open System Settings → Privacy & Security, scroll
 to the message about `Cai-dat.command`, click Open Anyway and confirm with your password. The script
-then installs the app and it opens normally from then on. Japanese, English and speech recognition models are
+then installs the app and it opens normally from then on. The light build downloads each model
+(pinned to a fixed revision) the first time it is needed and keeps it; the `-full` build has them inside. Japanese, English and speech recognition models are
 inside the app. For Mandarin per-sound scoring, run `Tao-model-tieng-Trung.command` once (it builds the
 model from its authors' original on your Mac; see THIRD_PARTY_NOTICES.md for why it is not bundled).
 

@@ -7,6 +7,7 @@ const TJS = params.get('tjs') || 'https://cdn.jsdelivr.net/npm/@huggingface/tran
 const HF = params.get('hf') || null;
 export const ASR_MODEL = 'onnx-community/whisper-small';
 export const ASR_MB = 240;
+export const ASR_REV = '36050c46d777d46dc4b5f43f6d90574fc38f8732'; // pinned: transcripts were measured on it
 const LANG = { ja: 'japanese', zh: 'chinese', en: 'english' };
 let toSimplified = null; // Whisper often writes Mandarin in traditional characters
 async function simplify(text) {
@@ -26,7 +27,7 @@ export function loadAsr(onProgress) {
       // The desktop app's own scheme has no Cache Storage; its files are on disk anyway.
       if (!/^https?:$/.test(location.protocol)) env.useBrowserCache = false;
       return pipeline('automatic-speech-recognition', ASR_MODEL, {
-        dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, device: 'wasm',
+        revision: ASR_REV, dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, device: 'wasm',
         progress_callback: onProgress && ((p) => { if (p.status === 'progress' && p.total) onProgress(p.loaded / p.total, p.file); }),
       });
     })().catch((e) => { loading = null; throw e; });

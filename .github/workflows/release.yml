@@ -28,5 +28,5 @@ jobs:
         run: |
           cd kowairo
           PRE=$([[ "$TAG" == *-* ]] && echo --prerelease || true)
-          gh release create "$TAG" ../kowairo-mac/out/Kowairo-*-mac-*.zip $PRE --target "$GITHUB_SHA" \
+          gh release create "$TAG" ../kowairo-mac/dist/Kowairo-*-mac-*.zip $PRE --target "$GITHUB_SHA" \
             --title "Kowairo ${TAG#v}" --notes-file RELEASE_NOTES.md
