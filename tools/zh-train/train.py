@@ -15,7 +15,7 @@ import logging; logging.getLogger("onnxruntime").setLevel(logging.WARNING)
 CFG = dict(
     base='TencentGameMate/chinese-wav2vec2-large',
     corpora=['thchs30', 'aishell3'],   # add 'aishell1' for 178 more hours (needs about 20 GB more disk)
-    epochs=10, budget_hours=11.0,      # Kaggle stops sessions at 12 h; export and eval need about 40 min
+    epochs=8, budget_hours=11.0,     # session 1 reached 1.5% token error at epoch 4-5      # Kaggle stops sessions at 12 h; export and eval need about 40 min
     max_sec=15.0, forward_sec=100.0, step_sec=200.0,  # audio seconds per forward pass / per optimiser step
     lr=5e-5, head_lr=1e-3, warmup=1000, freeze_encoder_steps=500,
     out=os.environ.get('OUT', '/kaggle/working/kowairo-zh'),
@@ -273,7 +273,6 @@ def edit(a, b):
 # ---------------------------------------------------------------- export and evaluation
 def export(model):
     import torch, onnx
-    from onnxruntime.quantization.matmul_nbits_quantizer import MatMulNBitsQuantizer
     class Logits(torch.nn.Module):
         def __init__(self, m): super().__init__(); self.m = m
         def forward(self, input_values): return self.m(input_values).logits
@@ -283,8 +282,13 @@ def export(model):
               dynamic_axes={'input_values': {0: 'batch', 1: 'samples'}, 'logits': {0: 'batch', 1: 'frames'}})
     try: torch.onnx.export(Logits(model), (torch.randn(1, 32000),), fp32, dynamo=False, **kw)
     except TypeError: torch.onnx.export(Logits(model), (torch.randn(1, 32000),), fp32, **kw)  # torch < 2.5
-    q = MatMulNBitsQuantizer(onnx.load(fp32), block_size=32, is_symmetric=True, accuracy_level=4); q.process()
-    onnx.save(q.model.model, f"{CFG['out']}/model_q4.onnx")
+    try:
+        from onnxruntime.quantization.matmul_nbits_quantizer import MatMulNBitsQuantizer
+        q = MatMulNBitsQuantizer(onnx.load(fp32), block_size=32, is_symmetric=True, accuracy_level=4); q.process()
+        onnx.save(q.model.model, f"{CFG['out']}/model_q4.onnx")
+    except Exception as e:  # keep the full-precision model rather than nothing
+        log('4-bit quantisation failed:', repr(e), '- keeping the fp32 model as model_q4.onnx')
+        m = onnx.load(fp32); onnx.save(m, f"{CFG['out']}/model_q4.onnx", save_as_external_data=False)
     for f in glob.glob(f"{CFG['tmp']}/model.onnx*"): os.remove(f)
     log('exported', f"{CFG['out']}/model_q4.onnx", round(os.path.getsize(f"{CFG['out']}/model_q4.onnx") / 1e6), 'MB')
 

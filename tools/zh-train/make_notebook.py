@@ -24,7 +24,7 @@ Gửi `eval-fleurs.zip` (khoảng 40 MB) cho Claude để so với model cũ b�
 cells = [
     {'cell_type': 'markdown', 'metadata': {}, 'source': md},
     {'cell_type': 'code', 'metadata': {}, 'execution_count': None, 'outputs': [],
-     'source': '!pip install -q pypinyin soundfile onnx onnxruntime\n'},
+     'source': '!pip install -q pypinyin soundfile onnx onnx-ir onnxscript onnxruntime\n'},
     {'cell_type': 'code', 'metadata': {}, 'execution_count': None, 'outputs': [],
      'source': 'import os\nos.makedirs("/kaggle/working/src", exist_ok=True)\n'
                f'open("/kaggle/working/src/syllable-tokens.json", "w").write({tok!r})\n'
