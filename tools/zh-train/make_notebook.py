@@ -1,41 +1,50 @@
-# Writes kowairo-zh-train.ipynb: one self-contained Kaggle notebook (train.py and the token table inside).
+# Writes the Kaggle notebooks (train.py and the token table inside each):
+#   kowairo-zh-data-a.ipynb, kowairo-zh-data-b.ipynb  CPU: download and convert corpora, save as output
+#   kowairo-zh-train.ipynb                           GPU: train run v2 on all corpora from the v1 model
 import json, os
 here = os.path.dirname(os.path.abspath(__file__))
 src = open(f'{here}/train.py').read()
 tok = open(f'{here}/syllable-tokens.json').read()
-md = """# Kowairo: model chấm phát âm tiếng Trung
+SETUP = ('import os\nos.makedirs("/kaggle/working/src", exist_ok=True)\n'
+         f'open("/kaggle/working/src/syllable-tokens.json", "w").write({tok!r})\n'
+         f'open("/kaggle/working/src/train.py", "w").write({src!r})\n'
+         'print("ok")\n')
 
-Train model nhận dạng âm đầu, vần và thanh điệu pinyin cho Kowairo, từ dữ liệu có giấy phép mở
-(AISHELL-3, THCHS-30: Apache-2.0) và model nền `TencentGameMate/chinese-wav2vec2-large` (MIT).
+def notebook(name, md, cfg, gpu):
+    cells = [
+        {'cell_type': 'markdown', 'metadata': {}, 'source': md},
+        {'cell_type': 'code', 'metadata': {}, 'execution_count': None, 'outputs': [],
+         'source': '!pip install -q pypinyin soundfile onnx onnx-ir onnxscript onnxruntime\n'},
+        {'cell_type': 'code', 'metadata': {}, 'execution_count': None, 'outputs': [], 'source': SETUP},
+        {'cell_type': 'code', 'metadata': {}, 'execution_count': None, 'outputs': [],
+         'source': f"!cd /kaggle/working/src && CFG='{json.dumps(cfg)}' python train.py\n"},
+    ]
+    kaggle = {'accelerator': 'nvidiaTeslaT4' if gpu else 'none', 'isInternetEnabled': True, 'isGpuEnabled': gpu}
+    nb = {'cells': cells, 'metadata': {'kernelspec': {'name': 'python3', 'display_name': 'Python 3', 'language': 'python'},
+          'language_info': {'name': 'python'}, 'kaggle': kaggle}, 'nbformat': 4, 'nbformat_minor': 5}
+    json.dump(nb, open(f'{here}/{name}.ipynb', 'w'), ensure_ascii=False, indent=1)
+    print('wrote', f'{name}.ipynb', os.path.getsize(f'{here}/{name}.ipynb') // 1024, 'KB')
 
-**Cài đặt notebook (cột phải, Session options):** Accelerator **GPU T4 x2**, Internet **On**
-(cần tài khoản Kaggle đã xác minh số điện thoại).
+DATA_MD = """# Kowairo: dữ liệu tiếng Trung ({what})
 
-**Mỗi phiên:** bấm **Save Version → Save & Run All (Commit)**. Phiên chạy nền tối đa khoảng 11 giờ,
-tự lưu checkpoint, xuất model và chấm thử trên FLEURS. Không cần mở trình duyệt trong lúc chạy.
-
-**Phiên tiếp theo:** mở notebook, **Add Input → Your Work → Notebooks → chọn chính notebook này
-(phiên bản mới nhất)**, rồi Save & Run All lần nữa. Notebook tự tìm checkpoint cũ và train tiếp.
-Lặp lại tới khi log có dòng `TRAINING DONE`.
-
-**Kết quả** (tab Output): `kowairo-zh/model_q4.onnx`, `vocab.json`, `eval-fleurs.zip`.
-Gửi `eval-fleurs.zip` (khoảng 40 MB) cho Claude để so với model cũ bằng đúng các bài đo của app.
+Tải và chuyển {what} sang FLAC 16 kHz kèm nhãn pinyin, lưu thành output của notebook để phiên train
+dùng lại mà không phải tải lại. Chạy bằng **CPU** (không tốn quota GPU), Internet **On**.
+Bấm **Save Version → Save & Run All (Commit)**; xong khi log có dòng `DATA SAVED`.
 """
-cells = [
-    {'cell_type': 'markdown', 'metadata': {}, 'source': md},
-    {'cell_type': 'code', 'metadata': {}, 'execution_count': None, 'outputs': [],
-     'source': '!pip install -q pypinyin soundfile onnx onnx-ir onnxscript onnxruntime\n'},
-    {'cell_type': 'code', 'metadata': {}, 'execution_count': None, 'outputs': [],
-     'source': 'import os\nos.makedirs("/kaggle/working/src", exist_ok=True)\n'
-               f'open("/kaggle/working/src/syllable-tokens.json", "w").write({tok!r})\n'
-               f'open("/kaggle/working/src/train.py", "w").write({src!r})\n'
-               'print("ok")\n'},
-    {'cell_type': 'code', 'metadata': {}, 'execution_count': None, 'outputs': [],
-     'source': '# Settings can be changed here, e.g. CFG=\'{"corpora": ["thchs30", "aishell3", "aishell1"]}\'\n'
-               '!cd /kaggle/working/src && python train.py\n'},
-]
-nb = {'cells': cells, 'metadata': {'kernelspec': {'name': 'python3', 'display_name': 'Python 3', 'language': 'python'},
-      'language_info': {'name': 'python'}, 'kaggle': {'accelerator': 'nvidiaTeslaT4', 'isInternetEnabled': True, 'isGpuEnabled': True}},
-      'nbformat': 4, 'nbformat_minor': 5}
-json.dump(nb, open(f'{here}/kowairo-zh-train.ipynb', 'w'), ensure_ascii=False, indent=1)
-print('wrote kowairo-zh-train.ipynb', os.path.getsize(f'{here}/kowairo-zh-train.ipynb') // 1024, 'KB')
+notebook('kowairo-zh-data-a', DATA_MD.format(what='THCHS-30 và AISHELL-3'),
+         {'prep_only': True, 'corpora': ['thchs30', 'aishell3']}, gpu=False)
+notebook('kowairo-zh-data-b', DATA_MD.format(what='AISHELL-1'),
+         {'prep_only': True, 'corpora': ['aishell1']}, gpu=False)
+notebook('kowairo-zh-train', """# Kowairo: model chấm phát âm tiếng Trung (run v2)
+
+Train tiếp model nhận dạng âm đầu, vần và thanh điệu pinyin trên THCHS-30, AISHELL-3 và AISHELL-1
+(Apache-2.0, khoảng 300 giờ), bắt đầu từ model run v1. Model nền `TencentGameMate/chinese-wav2vec2-large` (MIT).
+
+**Input cần gắn (Add Input → Your Work → Notebooks):** `kowairo-zh-data-a`, `kowairo-zh-data-b`
+(dữ liệu đã chuyển) và chính notebook này (checkpoint của phiên trước).
+**Session options:** Accelerator **GPU T4 x2**, Internet **On**.
+
+**Kết quả** (tab Output, thư mục `kowairo-zh`): `model_q4.onnx`, `vocab.json`, `hf/` (trọng số PyTorch),
+`metrics.json`, `eval-fleurs.zip` (FLEURS dev) và `eval-fleurs-test.zip` (FLEURS test).
+""", {'run': 'v2', 'corpora': ['thchs30', 'aishell3', 'aishell1'], 'epochs': 2, 'lr': 3e-5, 'head_lr': 1e-4,
+      'warmup': 300, 'budget_hours': 11.0, 'fleurs_splits': ['dev', 'test']}, gpu=True)

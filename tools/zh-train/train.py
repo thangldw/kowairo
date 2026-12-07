@@ -23,6 +23,9 @@ CFG = dict(
     limit=int(os.environ.get('LIMIT', '0')),  # utterances per corpus, for a dry run
     steps=int(os.environ.get('STEPS', '0')),  # stop after this many steps, for a dry run
     eval_limit=int(os.environ.get('EVAL_LIMIT', '0')),
+    run='v1',               # a checkpoint from another run only seeds the weights (fresh optimiser and schedule)
+    prep_only=False,        # CPU session: download and convert the corpora, save them as notebook output
+    fleurs_splits=['dev'],  # evaluation splits; the model card reports test, which no choice was tuned on
 )
 CFG.update(json.loads(os.environ.get('CFG', '{}')))
 MIRRORS = ['https://www.openslr.org/resources', 'https://us.openslr.org/resources', 'https://openslr.elda.org/resources', 'https://openslr.magicdatatech.com/resources']
@@ -125,8 +128,18 @@ def read_corpus(name, f, off):
     log(f'{name} sample: {rows[0][0]} ->', ' '.join(inv[i] for i in rows[0][3][:16]))
     return rows[: CFG['limit'] or None], off
 
+SHARD = 3600 * SR  # samples per FLAC file in the saved data
+
+def cached(corpus):
+    """A corpus saved by an earlier prep_only run, attached as notebook input: its folder or None."""
+    for d in sorted(glob.glob(f'/kaggle/input/**/kowairo-zh-data/{corpus}', recursive=True)) + [f"{CFG['out']}-data/{corpus}"]:
+        if os.path.exists(f'{d}/index.json'): return d
+    return None
+
 def prepare():
-    """All audio as int16 in one file plus an index; built once per session in temporary space."""
+    """All audio as int16 in one file plus an index; built once per session in temporary space.
+    Corpora saved by a prep_only run are decoded from their FLAC files; the others are downloaded."""
+    import soundfile as sf
     os.makedirs(CFG['tmp'], exist_ok=True)
     idx_path, pcm_path = f"{CFG['tmp']}/index.json", f"{CFG['tmp']}/audio.pcm"
     if os.path.exists(idx_path): return json.load(open(idx_path)), pcm_path
@@ -134,11 +147,35 @@ def prepare():
     index, off = [], 0
     with open(pcm_path, 'wb') as f:
         for c in CFG['corpora']:
-            rows, off = read_corpus(c, f, off)
+            d = cached(c)
+            if d:
+                rows = json.load(open(f'{d}/index.json'))
+                for shard in sorted(glob.glob(f'{d}/audio-*.flac')):
+                    f.write(sf.read(shard, dtype='int16')[0].tobytes())
+                for r in rows: r[1] += off
+                off = f.tell() // 2
+                log(f'{c}: {len(rows)} utterances, {sum(r[2] for r in rows) / SR / 3600:.1f} h (from {d})')
+            else:
+                rows, off = read_corpus(c, f, off)
+                log(f'{c}: {len(rows)} utterances, {sum(r[2] for r in rows) / SR / 3600:.1f} h')
             index += rows
-            log(f'{c}: {len(rows)} utterances, {sum(r[2] for r in rows) / SR / 3600:.1f} h')
     json.dump(index, open(idx_path, 'w'))
     return index, pcm_path
+
+def save_data(index, pcm_path):
+    """prep_only: each corpus as FLAC files of one hour plus its index, for later sessions to attach."""
+    import soundfile as sf
+    pcm = np.memmap(pcm_path, dtype=np.int16, mode='r')
+    for c in CFG['corpora']:
+        rows = [list(r) for r in index if r[0].startswith(f'{c}/')]
+        if not rows: continue
+        d = f"{CFG['out']}-data/{c}"; os.makedirs(d, exist_ok=True)
+        start, end = min(r[1] for r in rows), max(r[1] + r[2] for r in rows)
+        for r in rows: r[1] -= start
+        for k, a in enumerate(range(start, end, SHARD)):
+            sf.write(f'{d}/audio-{k:04d}.flac', np.asarray(pcm[a:min(a + SHARD, end)]), SR, format='FLAC', subtype='PCM_16')
+        json.dump(rows, open(f'{d}/index.json', 'w'))
+        log(f'saved {c}: {len(rows)} utterances, {sum(os.path.getsize(x) for x in glob.glob(d + "/*")) / 1e9:.1f} GB')
 
 # ---------------------------------------------------------------- training
 def main():
@@ -147,6 +184,8 @@ def main():
     os.makedirs(CFG['out'], exist_ok=True)
     json.dump({t: i for i, t in enumerate(VOCAB)}, open(f"{CFG['out']}/vocab.json", 'w'), ensure_ascii=False)
     index, pcm_path = prepare()
+    if CFG['prep_only']:
+        save_data(index, pcm_path); log('DATA SAVED'); return
     pcm = np.memmap(pcm_path, dtype=np.int16, mode='r')
     rng = random.Random(0)
     spk = lambda r: r[0].rsplit('/', 1)[0] + '/' + re.split(r'[_W]', r[0].split('/')[-1])[0][:7]  # speaker
@@ -175,9 +214,13 @@ def main():
     step, epoch, pos = 0, 0, 0
     if ck:
         st = torch.load(ck, map_location='cpu', weights_only=False)
-        model.load_state_dict(st['model']); opt.load_state_dict(st['opt']); sched.load_state_dict(st['sched'])
-        step, epoch, pos = st['step'], st['epoch'], st['pos']
-        log(f'resumed from {ck}: step {step}/{total}, epoch {epoch}')
+        model.load_state_dict(st['model'])
+        if st.get('run', 'v1') == CFG['run']:
+            opt.load_state_dict(st['opt']); sched.load_state_dict(st['sched'])
+            step, epoch, pos = st['step'], st['epoch'], st['pos']
+            log(f'resumed from {ck}: step {step}/{total}, epoch {epoch}')
+        else:
+            log(f"warm start from {ck} (run {st.get('run', 'v1')}): new run {CFG['run']}, {total} steps")
         del st; gc.collect()
     scaler = torch.amp.GradScaler(enabled=dev == 'cuda')
 
@@ -228,7 +271,7 @@ def main():
 
     budget = CFG['budget_hours'] * 3600 - 2400
     model.train(); r = random.Random(step); acc, t_last, sec_done = 0.0, time.time(), 0.0
-    for p in model.wav2vec2.encoder.parameters(): p.requires_grad = step >= CFG['freeze_encoder_steps']
+    for p in model.wav2vec2.encoder.parameters(): p.requires_grad = step >= CFG['freeze_encoder_steps'] or bool(ck)
     done = step >= total
     while not done:
         bs = batches(epoch)
@@ -256,12 +299,14 @@ def main():
             epoch += 1; pos = 0; continue
         break
     log(f'validation token error rate {evaluate():.3f}')
-    torch.save({'model': model.state_dict(), 'opt': opt.state_dict(), 'sched': sched.state_dict(), 'step': step, 'epoch': epoch, 'pos': pos}, f"{CFG['out']}/ckpt.pt")
+    torch.save({'model': model.state_dict(), 'opt': opt.state_dict(), 'sched': sched.state_dict(), 'step': step, 'epoch': epoch, 'pos': pos, 'run': CFG['run']}, f"{CFG['out']}/ckpt.pt")
     log('checkpoint saved', 'TRAINING DONE' if step >= total else f'(step {step}/{total}: run the next session)')
     model = model.float().cpu().eval(); del opt; gc.collect()
     if dev == 'cuda': torch.cuda.empty_cache()
+    model.save_pretrained(f"{CFG['out']}/hf", safe_serialization=True)  # PyTorch weights for fine-tuning
     export(model)
-    evaluate_fleurs()
+    metrics = {s: evaluate_fleurs(s) for s in CFG['fleurs_splits']}
+    json.dump({'step': step, 'total': total, 'run': CFG['run'], 'fleurs_tone': metrics}, open(f"{CFG['out']}/metrics.json", 'w'))
 
 def edit(a, b):
     d = list(range(len(b) + 1))
@@ -292,21 +337,21 @@ def export(model):
     for f in glob.glob(f"{CFG['tmp']}/model.onnx*"): os.remove(f)
     log('exported', f"{CFG['out']}/model_q4.onnx", round(os.path.getsize(f"{CFG['out']}/model_q4.onnx") / 1e6), 'MB')
 
-def evaluate_fleurs():
+def evaluate_fleurs(split='dev'):
     """FLEURS Mandarin dev, run exactly as the app runs the model (0.2 s padding, normalised input,
     4-bit ONNX on CPU). Log-probabilities are kept (float16) for the comparison with the old model;
     the tone accuracy printed here uses the method of tools/phoneme-calibrate-zh.py."""
     import csv, subprocess, onnxruntime as ort, soundfile as sf
     d = f"{CFG['tmp']}/fleurs"; os.makedirs(d, exist_ok=True)
     root = 'https://huggingface.co/datasets/google/fleurs/resolve/main/data/cmn_hans_cn'
-    if not os.path.exists(f'{d}/dev.tsv'):
-        urllib.request.urlretrieve(f'{root}/dev.tsv', f'{d}/dev.tsv')
-        urllib.request.urlretrieve(f'{root}/audio/dev.tar.gz', f'{d}/dev.tar.gz')
-        with tarfile.open(f'{d}/dev.tar.gz') as tf: tf.extractall(d)
-    rows = {r[1]: r[2] for r in csv.reader(open(f'{d}/dev.tsv'), delimiter='\t')}
+    if not os.path.exists(f'{d}/{split}.tsv'):
+        urllib.request.urlretrieve(f'{root}/{split}.tsv', f'{d}/{split}.tsv')
+        urllib.request.urlretrieve(f'{root}/audio/{split}.tar.gz', f'{d}/{split}.tar.gz')
+        with tarfile.open(f'{d}/{split}.tar.gz') as tf: tf.extractall(f'{d}/{split}')
+    rows = {r[1]: r[2] for r in csv.reader(open(f'{d}/{split}.tsv'), delimiter='\t')}
     s = ort.InferenceSession(f"{CFG['out']}/model_q4.onnx", providers=['CPUExecutionProvider'])
     ev = f"{CFG['out']}/eval"; os.makedirs(ev, exist_ok=True)
-    wavs = sorted(glob.glob(f'{d}/**/*.wav', recursive=True))[: CFG['eval_limit'] or None]
+    wavs = sorted(glob.glob(f'{d}/{split}/**/*.wav', recursive=True))[: CFG['eval_limit'] or None]
     right = n = 0
     for w in wavs:
         name = os.path.basename(w)
@@ -318,8 +363,10 @@ def evaluate_fleurs():
         np.save(f'{ev}/{name[:-4]}.npy', lg.astype(np.float16)); json.dump({'text': rows[name]}, open(f'{ev}/{name[:-4]}.json', 'w'), ensure_ascii=False)
         r, k = tone_check(lg, rows[name])
         right += r; n += k
-    shutil.make_archive(f"{CFG['out']}/eval-fleurs", 'zip', ev); shutil.rmtree(ev)
-    log(f'FLEURS dev: {len(wavs)} clips, tones right {right}/{n} ({100 * right / max(1, n):.1f}%) -> eval-fleurs.zip')
+    name = 'eval-fleurs' if split == 'dev' else f'eval-fleurs-{split}'
+    shutil.make_archive(f"{CFG['out']}/{name}", 'zip', ev); shutil.rmtree(ev)
+    log(f'FLEURS {split}: {len(wavs)} clips, tones right {right}/{n} ({100 * right / max(1, n):.1f}%) -> {name}.zip')
+    return round(100 * right / max(1, n), 2)
 
 def tone_check(lg, text):
     """(right, total) tones in one clip: align initials and finals (any tone), then pick the tone
