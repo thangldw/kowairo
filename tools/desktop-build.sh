@@ -2,7 +2,7 @@
 # Reproducible public Mac build: fetches every dependency from npm and Hugging Face (all under open
 # licences; the Mandarin model is not fetched), lays out a build folder next to this repository and
 # runs desktop/build.sh twice. Output: ../kowairo-mac/dist/Kowairo-<version>-mac-{arm64,x64}-{full,light}.zip
-# Signing: set the APPLE_* variables described in desktop/build.sh (macOS only).
+# Signing: set the APPLE_* variables described in desktop/build.sh (macOS only). LIGHT_ONLY=1 skips the -full builds.
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 BUILD=$REPO/../kowairo-mac
@@ -43,5 +43,5 @@ cat > "$BUILD/package.json" <<'EOF'
 { "name": "kowairo-mac", "private": true, "devDependencies": { "@electron/packager": "^20.3.1", "electron": "^45.5.0" } }
 EOF
 cd "$BUILD" && npm install --silent --no-audit --no-fund
-SRC_OVERRIDE=$REPO PHON=$DEPS ./build.sh --public
+[ -n "${LIGHT_ONLY:-}" ] || SRC_OVERRIDE=$REPO PHON=$DEPS ./build.sh --public
 SRC_OVERRIDE=$REPO PHON=$DEPS ./build.sh --no-models
