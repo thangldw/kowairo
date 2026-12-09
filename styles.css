@@ -1191,3 +1191,65 @@ label.linkish { cursor: pointer; }
 .credits.small { font-size: 0.88rem; }
 .about h2 { margin-top: 1.4rem; }
 .look label { display: inline-flex; align-items: center; gap: 0.4rem; margin-right: 0.8rem; }
+
+/* ---------- motivation: stars, badges, celebration ---------- */
+
+.fit-bar span[style*="--fit"] { width: var(--fit); animation: fit-grow 700ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes fit-grow { from { width: 0; } }
+.measures .fit-bar { width: 7rem; height: 6px; border-radius: 3px; }
+
+.stars { color: var(--amber); letter-spacing: 0.08em; font-size: 1.05em; }
+.take-stars { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.8rem; margin: 0 0 0.6rem; }
+.take-stars .stars { font-size: 1.9rem; line-height: 1; animation: star-pop 450ms cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes star-pop { from { transform: scale(0.4); opacity: 0; } }
+.today-count { color: var(--model); font-weight: 600; }
+.ab-row { margin: 0.8rem 0 0; }
+.ab-row svg { width: 18px; height: 18px; vertical-align: -3px; }
+
+.today {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--model), color-mix(in srgb, var(--model) 55%, var(--native)));
+  box-shadow: 0 8px 24px -12px var(--model);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+.today:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -14px var(--model); }
+.today::after {
+  content: ""; position: absolute; right: -2.5rem; top: -2.5rem; width: 9rem; height: 9rem; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,0.22), transparent 70%); pointer-events: none;
+}
+.streak-chip {
+  display: inline-flex; align-items: center; gap: 0.3rem; margin-top: 0.6rem; padding: 0.15rem 0.6rem;
+  border-radius: 999px; background: rgba(255,255,255,0.2); font-size: 0.85rem; font-weight: 600;
+}
+.streak-chip[data-done="true"]::after { content: "✓"; }
+
+.badges summary { font-weight: 600; color: var(--ink); }
+.badge-count { margin-left: 0.4rem; padding: 0 0.45rem; border-radius: 999px; background: var(--model-soft); color: var(--model); font-size: 0.8rem; }
+.badge-grid { list-style: none; margin: 0.6rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.5rem; }
+.badge { padding: 0.6rem 0.7rem; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); display: grid; gap: 0.15rem; }
+.badge-icon { font-size: 1.5rem; filter: grayscale(1); opacity: 0.45; }
+.badge-name { font-weight: 600; color: var(--ink); font-size: 0.88rem; line-height: 1.25; }
+.badge-how { font-size: 0.75rem; line-height: 1.3; }
+.badge-bar { display: block; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; margin-top: 0.2rem; }
+.badge-bar span { display: block; height: 100%; background: var(--amber); }
+.badge.earned { border-color: color-mix(in srgb, var(--amber) 55%, var(--line)); background: color-mix(in srgb, var(--amber) 9%, var(--surface)); }
+.badge.earned .badge-icon { filter: none; opacity: 1; }
+
+.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 50; }
+.toast {
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 6.5rem); transform: translateX(-50%);
+  z-index: 51; max-width: min(28rem, calc(100vw - 2rem)); padding: 0.7rem 1rem; border-radius: 12px;
+  background: var(--ink); color: var(--bg); box-shadow: 0 10px 30px -10px rgba(0,0,0,0.4);
+  animation: toast-in 260ms ease both; transition: opacity 300ms ease, transform 300ms ease;
+}
+.toast.out { opacity: 0; transform: translate(-50%, 0.5rem); }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 0.75rem); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fit-bar span[style*="--fit"], .take-stars .stars, .toast { animation: none; }
+  .today, .today:hover { transition: none; transform: none; }
+}
+.badge-peek { margin-left: 0.5rem; letter-spacing: 0.1em; }
+.badge-peek .locked { filter: grayscale(1); opacity: 0.4; }
+.lib-stars { font-size: 0.9rem; color: var(--muted); margin: 0 0 0.6rem; }

@@ -111,7 +111,8 @@ export function weakestSkill(skills, minTotal = 3, reliable = 0.8) {
 
 export function nextStreak(days, today) {
   if (days?.last === today) return days;
-  return { last: today, streak: days?.last === addDays(today, -1) ? days.streak + 1 : 1 };
+  const streak = days?.last === addDays(today, -1) ? days.streak + 1 : 1;
+  return { last: today, streak, best: Math.max(streak, days?.best || days?.streak || 0) };
 }
 
 // A drill on one sound: the items that contain it, spread over the course, starting at a different

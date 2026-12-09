@@ -229,6 +229,60 @@ export function saveGoal(lang, goal) {
   write(data);
 }
 
+// Shadowing on library clips: { 'file#phrase': { best: 0..100, n: takes, day } }. Each take also
+// counts as practice for the day (log and streak). Returns the new best and whether it beat the old.
+export function getShadow(lang) {
+  return read().shadow?.[lang] || {};
+}
+
+export function saveShadow(lang, key, score) {
+  const data = read();
+  const log = (data.log ||= {});
+  log[today()] = (log[today()] || 0) + 1;
+  let record = false, best = score;
+  if (key) {
+    const e = (((data.shadow ||= {})[lang] ||= {})[key] ||= { best: 0, n: 0 });
+    record = e.n > 0 && score > e.best;
+    e.best = Math.max(e.best, score); e.n++; e.day = today();
+    best = e.best;
+  }
+  write(data);
+  markDayDone();
+  return { best, record };
+}
+
+// Badges already shown as new, so each one is announced once: [id].
+export function getSeenBadges() {
+  return read().badgesSeen || [];
+}
+
+export function saveSeenBadges(ids) {
+  const data = read();
+  data.badgesSeen = [...new Set([...(data.badgesSeen || []), ...ids])];
+  write(data);
+}
+
+// Everything the badges are computed from, across languages.
+export function badgeFacts() {
+  const data = read(), log = data.log || {};
+  const shadow = Object.values(data.shadow || {}).flatMap((byKey) => Object.values(byKey));
+  return {
+    bestStreak: Math.max(data.days?.best || 0, getStreak().streak),
+    takes: Object.values(log).reduce((a, b) => a + b, 0),
+    activeDays: Object.keys(log).length,
+    shadowTakes: shadow.reduce((a, e) => a + e.n, 0),
+    shadowStars: shadow.reduce((a, e) => a + shadowStars(e.best), 0),
+    dictation: Object.values(data.dictation || {}).reduce((a, d) => a + Object.values(d).filter((v) => v >= 0.8).length, 0),
+    stories: Object.values(data.storyDone || {}).reduce((a, d) => a + Object.keys(d).length, 0),
+    languages: Object.keys(data.daily || {}).filter((l) => Object.keys(data.daily[l]).length).length,
+  };
+}
+
+// Stars for a shadowing score (intonation fit 0..100).
+export function shadowStars(score) {
+  return score >= 88 ? 3 : score >= 75 ? 2 : score >= 60 ? 1 : 0;
+}
+
 // Dictation: best share heard per clip, { file: 0..1 }.
 export function getDictation(lang) {
   return read().dictation?.[lang] || {};

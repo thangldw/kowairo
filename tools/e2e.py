@@ -199,7 +199,7 @@ with sync_playwright() as p:
     summary = page.inner_text('#done h1') + ' / ' + page.inner_text('#done p')
     page.goto(BASE + '#/ja')
     page.wait_for_selector('.today')
-    after = page.inner_text('.today-title') + ' / ' + page.inner_text('.today-sub')
+    after = page.inner_text('.today-title') + ' / ' + page.inner_text('.today-sub') + ' ' + page.inner_text('.today')
     marks = (page.locator('.day.on').count(), page.inner_text('.memory-key').replace('\n', ' '))
     page.screenshot(path=f'{SHOTS}/home-today.png', full_page=True)
     page.goto(BASE + '#/ja/b1'); page.wait_for_selector('.lesson-items'); dots = page.locator('.lesson-items .mem-known').count() + page.locator('.mem-key .mem-known').count(); page.screenshot(path=f'{SHOTS}/lesson-memory.png')

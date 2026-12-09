@@ -10,6 +10,9 @@ import { drawChart } from './chart.js';
 import { ICON, QUALITY_TEXT, micErrorText } from './common.js';
 import { esc } from './notation.js';
 import { ASR_MB, transcribe } from '../asr/whisper.js';
+import { getShadow, saveShadow, shadowStars } from '../store.js';
+import { announceBadges } from './badges-ui.js';
+import { celebrate, toast } from './celebrate.js';
 
 const MAX_REF_SEC = 180;
 
@@ -18,7 +21,10 @@ const RATES = [0.6, 0.75, 0.9, 1];
 const LOOP_REPS = 6;
 let playToken = 0; // bumping it cancels a running playback loop
 
-const s = { ref: null, sel: 0, step: 0, rate: 1, loop: false, phase: 'idle', cmp: null, take: null, blocked: null, error: null };
+const s = { ref: null, sel: 0, step: 0, rate: 1, loop: false, phase: 'idle', cmp: null, take: null, blocked: null, error: null, saved: null, today: 0 };
+const starsText = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+// Progress is kept for library clips only (imported audio is not stored): one entry per phrase.
+const keyOf = () => (s.ref?.file ? `${s.ref.file}#${s.sel}` : null);
 
 // A graded routine per phrase: understand, rehearse silently, speak along, then reproduce.
 // Only the last step is recorded and compared; the earlier ones build up to it.
@@ -76,7 +82,7 @@ export function repaintShadow() {
 function loadReference(x, name) {
   const phrases = segmentPhrases(x, SR);
   if (!phrases.length) { s.error = 'Không tìm thấy đoạn nói nào trong audio này. Thử file khác hoặc thu lại ở chỗ yên tĩnh hơn.'; return; }
-  Object.assign(s, { ref: { x, name, phrases }, sel: 0, step: 0, cmp: null, take: null, blocked: null, error: null });
+  Object.assign(s, { ref: { x, name, phrases }, sel: 0, step: 0, cmp: null, take: null, blocked: null, error: null, saved: null });
 }
 
 // The bundled library: native clips with their text and a Vietnamese translation (audio/shadow/library.json).
@@ -89,7 +95,7 @@ async function loadLibrary() {
 
 async function onLibrary(clip) {
   const r = await fetch(`audio/shadow/${clip.file}`);
-  await onFile({ name: 'Thư viện', arrayBuffer: () => r.arrayBuffer() }, { text: clip.text, vi: clip.vi });
+  await onFile({ name: 'Thư viện', arrayBuffer: () => r.arrayBuffer() }, { text: clip.text, vi: clip.vi, file: clip.file });
 }
 
 async function onFile(file, extra = {}) {
@@ -160,6 +166,12 @@ async function finish() {
     s.blocked = q.blocking.length ? q.blocking : null;
     s.cmp = s.blocked ? null : compareShadow(phrase().contour, x, SR);
     if (!s.blocked && !s.cmp) s.blocked = ['no_voice'];
+    if (s.cmp) {
+      s.today++;
+      s.saved = saveShadow(deps.lang, keyOf(), s.cmp.shape);
+      if (s.saved.record) { celebrate(); toast(`<b>Kỷ lục mới cho câu này: ${s.cmp.shape}/100</b>`); }
+      announceBadges();
+    }
   }
   s.phase = 'idle';
   paint();
@@ -173,9 +185,13 @@ function measures(c) {
     : c.range > 1.4 ? `Lên xuống nhiều hơn mẫu ${pct(c.range)}` : 'Tương đương mẫu';
   const pauses = c.pauses.take === c.pauses.ref ? (c.pauses.ref ? `Ngắt ${c.pauses.ref} lần, giống mẫu` : 'Nói liền một hơi, giống mẫu')
     : `Bạn ngắt ${c.pauses.take} lần, mẫu ngắt ${c.pauses.ref} lần`;
+  const stars = shadowStars(c.shape), saved = s.saved;
   return `
+    <p class="take-stars" aria-label="${stars} trên 3 sao"><span class="stars">${starsText(stars)}</span>
+      ${saved && keyOf() ? `<span class="hint">Cao nhất ${saved.best}/100${saved.record ? ', kỷ lục mới' : ''}</span>` : ''}
+      ${stars < 3 ? `<span class="hint">${stars === 0 ? 'Đạt 60 để có sao đầu tiên.' : `Còn ${[60, 75, 88][stars] - c.shape} điểm nữa là thêm một sao.`}</span>` : `<span class="hint">Đủ ba sao. ${s.rate < 1 ? 'Thử lại ở tốc độ thật.' : 'Sang câu tiếp theo.'}</span>`}</p>
     <dl class="measures">
-      <div><dt>Ngữ điệu</dt><dd><span class="fit-bar"><span style="width:${c.shape}%"></span></span> ${c.shape}/100</dd></div>
+      <div><dt>Ngữ điệu</dt><dd><span class="fit-bar"><span style="--fit:${c.shape}%"></span></span> ${c.shape}/100</dd></div>
       <div><dt>Tốc độ</dt><dd>${tempo}</dd></div>
       <div><dt>Độ lên xuống</dt><dd>${range}</dd></div>
       <div><dt>Ngắt nghỉ</dt><dd>${pauses}</dd></div>
@@ -185,6 +201,12 @@ function measures(c) {
 function paint() {
   const busy = s.phase !== 'idle';
   const clips = library?.clips?.[deps.lang] || [];
+  const done = getShadow(deps.lang);
+  // Per clip: the best stars over its phrases and the number of takes.
+  const clipProgress = (file) => {
+    const es = Object.entries(done).filter(([k]) => k.startsWith(`${file}#`)).map(([, e]) => e);
+    return es.length ? { stars: Math.max(...es.map((e) => shadowStars(e.best))), n: es.reduce((a, e) => a + e.n, 0) } : null;
+  };
   const head = `
     <header class="bar">
       <a class="bar-back" href="${deps.backHref}" aria-label="Về trang chính">${ICON.prev}</a>
@@ -207,10 +229,11 @@ function paint() {
           </p>
           ${s.phase === 'recording-ref' ? '<p class="hint">Đang thu mẫu. Bấm Dừng thu mẫu khi xong.</p>' : ''}
           ${clips.length ? `<h2 class="lib-title">Hoặc chọn một câu trong thư viện</h2>
+          ${((n) => (n ? `<p class="lib-stars">Bạn đã gom <span class="stars">★</span> ${n} sao ở thư viện này. Mỗi câu tối đa ba sao: 60, 75 và 88 điểm ngữ điệu.</p>` : '<p class="lib-stars">Mỗi câu có thể đạt tới ba sao theo điểm ngữ điệu (60, 75, 88). Câu nào đã luyện sẽ hiện số sao ở đây.</p>'))(clips.reduce((a, c) => a + (clipProgress(c.file)?.stars || 0), 0))}
           <p class="lesson-kind">Người bản ngữ đọc, có lời và bản dịch, xếp từ ngắn đến dài. Nguồn: ${esc(library.source)}.</p>
           <ul class="lib">${clips.map((c, i) => `<li><button type="button" class="group" data-lib="${i}" ${busy ? 'disabled' : ''}>
             <span class="lib-text" lang="${deps.lang === 'zh' ? 'zh-CN' : deps.lang}">${esc(c.text)}</span>
-            <span class="lib-vi">${esc(c.vi)}</span><span class="lib-meta">${c.sec} giây, giọng ${c.voice === 'female' ? 'nữ' : 'nam'}</span></button></li>`).join('')}</ul>` : ''}
+            <span class="lib-vi">${esc(c.vi)}</span><span class="lib-meta">${c.sec} giây, giọng ${c.voice === 'female' ? 'nữ' : 'nam'}${((pr) => (pr ? ` · <span class="stars" aria-label="${pr.stars} sao">${starsText(pr.stars)}</span> ${pr.n} lượt` : ''))(clipProgress(c.file))}</span></button></li>`).join('')}</ul>` : ''}
         </main>
       </div>`;
     document.getElementById('shadow-file').onchange = (e) => e.target.files[0] && onFile(e.target.files[0]);
@@ -227,14 +250,14 @@ function paint() {
   else if (s.phase === 'recording') result = '<p class="hint">Đang nghe. Nói lại câu vừa nghe, app tự dừng khi bạn im lặng.</p>';
   else if (s.phase === 'analyzing') result = '<p class="hint">Đang so sánh…</p>';
   else if (s.blocked) result = `<h2>Chưa dùng được bản thu này</h2>${s.blocked.map((k) => `<p>${QUALITY_TEXT[k]}</p>`).join('')}`;
-  else if (s.cmp) result = measures(s.cmp);
+  else if (s.cmp) result = `${measures(s.cmp)}<p class="ab-row"><button type="button" class="start alt small" id="ab">${ICON.speaker} Nghe mẫu rồi nghe bạn</button></p>`;
   else result = `<p class="hint">${STEPS[s.step].hint}</p>`;
   const last = s.sel === s.ref.phrases.length - 1;
 
   $root.innerHTML = `
     <div class="practice" id="shadow">${head}
       <main>
-        <p class="ref-name">${esc(s.ref.name)}</p>
+        <p class="ref-name">${esc(s.ref.name)}${s.today ? ` <span class="today-count">· ${s.today} lượt hôm nay</span>` : ''}</p>
         ${!s.ref.text ? (p.heard === undefined
           ? `<p class="hint"><button type="button" class="linkish" id="ref-asr">Chép lời câu này</button> (nhận dạng trên máy, lần đầu tải ${ASR_MB} MB)</p>`
           : `<p class="ref-text" lang="${deps.lang === 'zh' ? 'zh-CN' : deps.lang}">${p.heard === null ? 'Đang chép lời…' : esc(p.heard || '(không nghe ra)')}</p>`) : ''}
@@ -259,7 +282,7 @@ function paint() {
         <button type="button" class="act" id="next" ${last || busy ? 'disabled' : ''}>${ICON.next}<span>Câu sau</span></button>
       </footer>
     </div>`;
-  const select = (i) => { Object.assign(s, { sel: i, step: 0, cmp: null, take: null, blocked: null, error: null }); stopPlayback(); paint(); };
+  const select = (i) => { Object.assign(s, { sel: i, step: 0, cmp: null, take: null, blocked: null, error: null, saved: null }); stopPlayback(); paint(); };
   $root.querySelectorAll('[data-sel]').forEach((b) => { b.onclick = () => !busy && select(Number(b.dataset.sel)); });
   $root.querySelectorAll('[data-step]').forEach((b) => { b.onclick = () => { if (!busy) { s.step = Number(b.dataset.step); paint(); } }; });
   $root.querySelectorAll('[data-rate]').forEach((b) => { b.onclick = () => { if (!busy) { stopPlayback(); s.rate = Number(b.dataset.rate); paint(); } }; });
@@ -275,6 +298,17 @@ function paint() {
   document.getElementById('ref-change').onclick = () => { stopPlayback(); s.ref = null; s.cmp = s.take = s.blocked = null; paint(); };
   document.getElementById('rec').onclick = () => record(false);
   document.getElementById('replay').onclick = () => s.take && deps.player.playSamples(s.take.samples, s.take.sampleRate);
+  // Back to back: the model phrase, a short gap, then the learner's take, to hear the difference.
+  const ab = document.getElementById('ab');
+  if (ab) ab.onclick = async () => {
+    if (!s.take) return;
+    stopPlayback();
+    const token = playToken;
+    await deps.player.playClip(slice(s.ref.x, SR, p), SR, 1);
+    if (token !== playToken) return;
+    await new Promise((r) => setTimeout(r, 400));
+    if (token === playToken && s.take) deps.player.playSamples(s.take.samples, s.take.sampleRate);
+  };
   document.getElementById('next').onclick = () => select(s.sel + 1);
   if (p.contour) {
     const canvas = document.getElementById('chart');

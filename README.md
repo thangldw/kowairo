@@ -18,7 +18,7 @@ shadowing references are held in memory only.
 
 ```sh
 npm start          # python3 -m http.server 8080, then open http://localhost:8080
-npm test           # 75 unit tests, Node >= 20
+npm test           # 78 unit tests, Node >= 20
 ```
 
 The microphone needs a secure context: `localhost` or HTTPS. All paths are relative, so the folder can be
@@ -136,6 +136,16 @@ copies of the models and the runtime.
   member and the learner picks it. Needs a system voice for the language.
 - Mouth diagrams (`src/ui/mouth.js`, `src/data/mouth-map.js`): schematic side views for the sounds
   that need them.
+- Shadowing progress (`saveShadow` in `src/store.js`): each library phrase keeps its best intonation
+  fit and number of takes, shown as up to three stars (60, 75, 88 out of 100; thresholds are a design
+  choice, not calibrated). A take counts towards the day's streak. "Nghe mẫu rồi nghe bạn" plays the
+  model phrase and the learner's take back to back. Imported audio is never stored, so its takes count
+  for the day but keep no per-phrase record.
+- Badges (`src/badges.js`, `src/ui/badges-ui.js`): eleven milestones computed from stored data
+  (best streak, takes, active days, shadowing takes and stars, dictation, stories, languages), so a
+  restored backup shows the same badges. A new badge is announced once with confetti and a toast
+  (`src/ui/celebrate.js`, skipped under reduced motion); a session with at least 80% right first time
+  also gets confetti.
 
 `python3 tools/e2e.py <wav_dir> <shots_dir> [models_root]`: the optional third argument is a folder
 holding `ort/` (onnxruntime-web dist) and `hf/<repo>/resolve/main/...` copies of the models; with

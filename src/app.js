@@ -1,4 +1,6 @@
 import { Player } from './audio/player.js';
+import { announceBadges, badgesHtml } from './ui/badges-ui.js';
+import { celebrate } from './ui/celebrate.js';
 import { Recorder, looksLikeBluetooth } from './audio/recorder.js';
 import { kindOf, LANGS, LESSONS, LEVELS } from './data/index.js';
 import { N_POINTS } from './dsp/contour.js';
@@ -368,7 +370,7 @@ function wireReminder() {
   document.getElementById('reminder-off').addEventListener('click', async () => { await desk.setReminder(null); input.value = ''; status.textContent = 'Đã tắt nhắc.'; });
 }
 
-const VERSION = '1.0.0-rc.2';
+const VERSION = '1.0.0-rc.3';
 
 // About: version, privacy in short, and what the app is built on with each licence.
 function renderAbout() {
@@ -601,10 +603,12 @@ function renderHome() {
       </header>
       <a class="today" href="#/${state.lang}/today/0">
         <span class="today-title">${streak.doneToday ? 'Luyện thêm một buổi' : 'Luyện buổi hôm nay'}</span>
-        <span class="today-sub">Khoảng 5 phút, app tự chọn bài. ${due ? `Có ${due} mục đến hạn ôn. ` : ''}${streak.streak ? `Bạn đã luyện ${streak.streak} ngày liên tiếp.` : 'Chỉ cần bấm và đọc theo.'}</span>
+        <span class="today-sub">Khoảng 5 phút, app tự chọn bài. ${due ? `Có ${due} mục đến hạn ôn. ` : ''}${streak.streak ? '' : 'Chỉ cần bấm và đọc theo.'}</span>
+        ${streak.streak ? `<span class="streak-chip" data-done="${streak.doneToday}">🔥 ${streak.streak} ngày liên tiếp${streak.doneToday ? ', hôm nay đã xong ' : ''}</span>` : ''}
       </a>
       ${goalHtml(state.lang)}
       ${statsHtml(state.lang)}
+      ${badgesHtml()}
       ${profileHtml(state.lang)}
       ${soundsCardHtml(state.lang)}
       ${weakSoundsHtml(state.lang)}
@@ -728,6 +732,7 @@ function renderHome() {
       </div>
     </main>`;
   wireInstall();
+  announceBadges();
   wireSoundsCard();
   wireBackup();
   wireGoal();
@@ -1705,6 +1710,9 @@ function renderDone() {
         <a class="start alt" href="#/${lang}/today/0">Luyện thêm một buổi</a>
       </main>
     </div>`;
+  // A good session gets a small celebration; new badges are announced either way.
+  if (first.length && right / first.length >= 0.8) celebrate();
+  announceBadges();
 }
 
 // ---------- install, lifecycle ----------

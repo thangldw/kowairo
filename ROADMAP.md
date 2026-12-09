@@ -52,3 +52,4 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 ## G. Added on request
 36. done — Mini-stories (listen and answer, after Effortless English / TPRS): hear a story, its words, answer easy questions aloud (transcribed on the device, checked by sound against the key phrase), then hear it retold in another tense or person. Two bundled stories per language; new ones written by Claude with a key.
 37. done — Appearance: light, dark or follow the system, and three text sizes (menu, Giao diện).
+38. done — Motivation: shadowing stars and personal bests per library phrase, A/B playback (model then you), badges for streaks, takes, shadowing, dictation and stories, and a small celebration for records, badges and good sessions.

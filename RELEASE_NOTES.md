@@ -1,10 +1,16 @@
-Kowairo 1.0.0-rc.2: a free pronunciation trainer for Japanese, Mandarin and English, for Vietnamese speakers.
+Kowairo 1.0.0-rc.3: a free pronunciation trainer for Japanese, Mandarin and English, for Vietnamese speakers.
 
 **New in this version**
-- Windows and Linux builds (x64), alongside the Mac builds.
-- The app tells you when a newer version is out: it checks once a day and offers to open the download
-  page; the menu also has a "Kiểm tra bản mới" button. It never downloads or installs anything by itself.
-- Appearance setting (menu → Giao diện): light, dark or follow the system, and three text sizes.
+- Shadowing stars: every library phrase earns up to three stars from its intonation score and keeps
+  your best; the library list shows stars and takes per clip. A new personal best gets a small
+  celebration. Shadowing takes now count towards the daily streak.
+- "Nghe mẫu rồi nghe bạn": hear the model phrase and your own take back to back.
+- Badges on the home screen (streaks, takes, practice days, shadowing, dictation, stories, all three
+  languages), each with its progress; a new one is announced once.
+- Livelier home screen: the daily card shows your streak, and a good session ends with confetti
+  (turned off when the system asks for reduced motion).
+- Windows and Linux builds (x64), a notice when a newer version is out (daily check, or "Kiểm tra bản
+  mới" in the menu; nothing is downloaded by the app), and a light/dark theme and text size setting.
 
 **Which file to download**
 - Mac: `mac-arm64` for Apple Silicon, `mac-x64` for Intel.
@@ -28,10 +34,11 @@ Everything runs on your computer; recordings are never uploaded. See PRIVACY.md 
 
 ---
 
-Kowairo 1.0.0-rc.2 — app luyện phát âm tiếng Nhật, tiếng Trung, tiếng Anh cho người Việt, miễn phí.
+Kowairo 1.0.0-rc.3 — app luyện phát âm tiếng Nhật, tiếng Trung, tiếng Anh cho người Việt, miễn phí.
 
-Mới: có bản cho Windows và Linux; app tự báo khi có phiên bản mới (mỗi ngày kiểm tra một lần, hoặc bấm
-"Kiểm tra bản mới" trong menu); thêm mục Giao diện để chọn nền sáng, tối hoặc theo máy và ba cỡ chữ.
+Mới: sao và kỷ lục cho từng câu shadowing trong thư viện, nút "Nghe mẫu rồi nghe bạn", huy hiệu trên trang chính
+(chuỗi ngày, số lượt nói, shadowing, nghe chép, truyện ngắn) và hiệu ứng chúc mừng khi lập kỷ lục hoặc xong một buổi tốt.
+Cũng mới: có bản Windows và Linux, báo phiên bản mới, chọn nền sáng/tối và cỡ chữ.
 
 Cài trên Mac: tải file zip đúng loại máy (arm64 cho Apple Silicon, x64 cho Intel; model được tải một lần khi
 dùng lần đầu, sau đó chạy không cần mạng), giải nén, bấm đúp `Cai-dat.command`. Lần đầu macOS sẽ từ
