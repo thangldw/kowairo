@@ -18,9 +18,14 @@
   --display: "Hiragino Mincho ProN", "Yu Mincho", "Songti SC", "Noto Serif CJK JP", "Noto Serif CJK SC", "Iowan Old Style", Georgia, serif;
   color-scheme: light dark;
 }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+/* Text size chosen in the app (Giao diện); rem-based sizes follow it. */
+:root[data-text="large"] { font-size: 112.5%; }
+:root[data-text="xlarge"] { font-size: 125%; }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #0f1719;
     --surface: #172225;
     --ink: #e6eeec;
@@ -34,6 +39,19 @@
     --warn: #f0c36a;
   }
 }
+:root[data-theme="dark"] {
+    --bg: #0f1719;
+    --surface: #172225;
+    --ink: #e6eeec;
+    --muted: #93a4a8;
+    --line: #27363b;
+    --line-strong: #3b4d53;
+    --model: #4fd1c5;
+    --model-soft: rgba(79, 209, 197, 0.18);
+    --you: #ff7aa8;
+    --native: #a99cff;
+    --warn: #f0c36a;
+}
 
 * { box-sizing: border-box; }
 
@@ -43,7 +61,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 16px/1.5 var(--sans);
+  font: 1rem/1.5 var(--sans);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -416,8 +434,9 @@ svg {
 .rec-label { position: absolute; bottom: 0.85rem; font-size: 0.72rem; font-weight: 600; }
 
 @media (prefers-color-scheme: dark) {
-  .rec { color: #1a0a10; }
+  :root:not([data-theme="light"]) .rec { color: #1a0a10; }
 }
+:root[data-theme="dark"] .rec { color: #1a0a10; }
 
 @media (prefers-reduced-motion: reduce) {
   .rec, .rec-core { transition: none; }
@@ -544,8 +563,9 @@ svg {
 .lang-tabs { margin-bottom: 0.75rem; }
 
 @media (prefers-color-scheme: dark) {
-  .today { color: #06201e; }
+  :root:not([data-theme="light"]) .today { color: #06201e; }
 }
+:root[data-theme="dark"] .today { color: #06201e; }
 
 /* ---------- corrective steps ---------- */
 
@@ -864,7 +884,10 @@ button, a, summary, label { touch-action: manipulation; }
 /* ---------- result: score dial and per-unit breakdown ---------- */
 
 :root { --amber: #b26a00; }
-@media (prefers-color-scheme: dark) { :root { --amber: #f0b955; } }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --amber: #f0b955; }
+}
+:root[data-theme="dark"] { --amber: #f0b955; }
 
 .verdict { display: flex; align-items: center; gap: 1rem; }
 .verdict h2 { margin-bottom: 0.2rem; }
@@ -1162,8 +1185,9 @@ button, a, summary, label { touch-action: manipulation; }
 .board th, .board td { text-align: right; padding: 0.3rem 0.8rem 0.3rem 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .board th:first-child, .board td:first-child { text-align: left; }
 .board tr[aria-current] td:first-child { font-weight: 600; }
-.voice-pref select { font: inherit; padding: 0.45rem 0.6rem; border-radius: 0.6rem; border: 1px solid var(--line); background: var(--bg); color: inherit; max-width: 100%; }
+.voice-pref select, .look select { font: inherit; padding: 0.45rem 0.6rem; border-radius: 0.6rem; border: 1px solid var(--line); background: var(--bg); color: inherit; max-width: 100%; }
 label.linkish { cursor: pointer; }
 .credits { padding-left: 1.1rem; display: grid; gap: 0.55rem; overflow-wrap: anywhere; }
 .credits.small { font-size: 0.88rem; }
 .about h2 { margin-top: 1.4rem; }
+.look label { display: inline-flex; align-items: center; gap: 0.4rem; margin-right: 0.8rem; }

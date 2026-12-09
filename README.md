@@ -18,7 +18,7 @@ shadowing references are held in memory only.
 
 ```sh
 npm start          # python3 -m http.server 8080, then open http://localhost:8080
-npm test           # 66 unit tests, Node >= 20
+npm test           # 75 unit tests, Node >= 20
 ```
 
 The microphone needs a secure context: `localhost` or HTTPS. All paths are relative, so the folder can be
@@ -259,16 +259,20 @@ model's alignment) run the app's code on recorded words; `tools/prosody-bench-ma
 - Browser memory per model (Chrome, private memory): Japanese about 0.45 GB, English 1.1 GB,
   Mandarin 1.2 GB once loaded, with peaks about 0.1-0.25 GB higher while loading.
 
-## macOS app (Electron)
+## Desktop app (Electron: macOS, Windows, Linux)
 
-`desktop/` wraps the web app in a Mac app. `main.js` serves the files over a secure `kowairo://` scheme (cross-origin isolated, so onnxruntime runs multi-threaded) and allows only the microphone. The three models are read from `~/Library/Application Support/Kowairo/{hf,models/zh}`, or from the app bundle's `web/` if built with models. `engine.js` detects the non-http scheme (`LOCAL`) and skips Cache Storage. Build: copy `main.js` + `package.json` into an `app/` folder, then run `build.sh` (needs `@electron/packager`, `electron`, and `../phon/root/{ort,hf,zhm}`); output is unsigned, so `Cai-dat.command` clears quarantine and ad-hoc signs it on the Mac.
+`desktop/` wraps the web app in a desktop app (macOS arm64 and x64; Windows and Linux x64, built from the same `main.js`). `main.js` serves the files over a secure `kowairo://` scheme (cross-origin isolated, so onnxruntime runs multi-threaded) and allows only the microphone. The three models are read from `~/Library/Application Support/Kowairo/{hf,models/zh}`, or from the app bundle's `web/` if built with models. `engine.js` detects the non-http scheme (`LOCAL`) and skips Cache Storage. Build: copy `main.js` + `package.json` into an `app/` folder, then run `build.sh` (needs `@electron/packager`, `electron`, and `../phon/root/{ort,hf,zhm}`); output is unsigned, so `Cai-dat.command` clears quarantine and ad-hoc signs it on the Mac. `tools/desktop-build.sh` does the whole public build (all three systems, light and full) from npm and Hugging Face; set `MAC_ONLY=1` to skip Windows and Linux.
+
+Once a day, 15 s after start, the app asks the GitHub API for the latest release and, if it is newer than the running version (semver, `rc` before final), offers to open the release page ("Bỏ qua bản này" silences that release). Nothing is downloaded or installed by the app; the same check runs from the button "Kiểm tra bản mới" in the menu. The appearance setting (theme: system, light or dark; text size: normal, large, extra large) is kept per device in `localStorage` (`kowairo.ui`).
 
 ## Release
 
 See `RELEASE.md` (blockers, decisions, signed Mac build), `THIRD_PARTY_NOTICES.md` and `PRIVACY.md`.
 The About screen (`#/about`) shows the same credits in the app.
 
-## Install on a Mac
+## Install
+
+### Mac
 
 Download `Kowairo-<version>-mac-arm64-light.zip` (Apple Silicon) or `-x64-light.zip` (Intel) from the
 [Releases](https://github.com/thangldw/kowairo/releases) page, unzip, and double-click
@@ -279,6 +283,16 @@ then installs the app and it opens normally from then on. The light build downlo
 (pinned to a fixed revision) the first time it is needed and keeps it; the `-full` build has them inside. Japanese, English and speech recognition models are
 inside the app. For Mandarin per-sound scoring, run `Tao-model-tieng-Trung.command` once (it builds the
 model from its authors' original on your Mac; see THIRD_PARTY_NOTICES.md for why it is not bundled).
+
+### Windows and Linux
+
+Download `Kowairo-<version>-windows-x64-light.zip` or `-linux-x64-light.zip` (`-full` has the models
+inside), unzip anywhere and run `Kowairo.exe` (Windows) or `./Kowairo` (Linux). The Windows build is not
+signed, so SmartScreen may warn: click More info, then Run anyway. On Linux, if the app does not start
+because of the sandbox, run it once with `--no-sandbox` or give `chrome-sandbox` root ownership and mode
+4755. For Mandarin per-sound scoring, install Python 3 with `torch transformers onnx onnxruntime
+onnxconverter-common` and run `python3 make_zh_model.py <profile>/models/zh` from the unzipped folder, where
+`<profile>` is `%APPDATA%\Kowairo` (Windows) or `~/.config/Kowairo` (Linux). These builds are checked less than the Mac one.
 
 ## Licence
 

@@ -43,7 +43,7 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 30. partly — Hands-free listen and repeat in the app (no CarPlay).
 31. done — Desktop app: copy text anywhere, press Cmd Shift K, and it opens as a sentence to practise.
 32. partly — Free speaking accepts a recording made elsewhere (first 120 s, treated as one voice). No speaker separation for meetings.
-33. partly — Desktop app can run the web part from a git clone, so `git pull` updates it. No self-update of the shell and no code signing (needs an Apple Developer ID).
+33. partly — Desktop app for macOS, Windows and Linux. It tells you when a newer release is out (daily check against GitHub Releases, or the button in the menu) and can run the web part from a git clone, so `git pull` updates it. It does not install updates itself, and nothing is code-signed (needs an Apple Developer ID and a Windows certificate).
 
 ## F. People
 34. open — Periodic review by a native teacher. Paid.
@@ -51,3 +51,4 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 
 ## G. Added on request
 36. done — Mini-stories (listen and answer, after Effortless English / TPRS): hear a story, its words, answer easy questions aloud (transcribed on the device, checked by sound against the key phrase), then hear it retold in another tense or person. Two bundled stories per language; new ones written by Claude with a key.
+37. done — Appearance: light, dark or follow the system, and three text sizes (menu, Giao diện).

@@ -37,7 +37,7 @@ import { numberItems } from './data/numbers.js';
 import { addResults, MIN_INDEX, pronunciationIndex, soundKeysOf, soundLabel, soundResults, weakSounds } from './scoring/sound-profile.js';
 import { nPVI, vowelOnsets } from './scoring/rhythm.js';
 import { addDays, buildCheck, buildLevelTest, buildQueue, buildSoundDrill, buildSoundCover, planPace, goalSession, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
-import { getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory, getVoicePref, saveVoicePref, backupHash, getSyncMeta, saveSyncMeta, syncAction, guessLang, profileBoard, getStories, saveStory, getStoryDone, saveStoryDone } from './store.js';
+import { applyUiPref, getUiPref, saveUiPref, getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory, getVoicePref, saveVoicePref, backupHash, getSyncMeta, saveSyncMeta, syncAction, guessLang, profileBoard, getStories, saveStory, getStoryDone, saveStoryDone } from './store.js';
 import { drawChart } from './ui/chart.js';
 import { ICON, QUALITY_TEXT, micErrorText } from './ui/common.js';
 import { compactHtml, esc, headText, shortLabel, ttsText, wordHtml } from './ui/notation.js';
@@ -368,7 +368,7 @@ function wireReminder() {
   document.getElementById('reminder-off').addEventListener('click', async () => { await desk.setReminder(null); input.value = ''; status.textContent = 'Đã tắt nhắc.'; });
 }
 
-const VERSION = '1.0.0-rc.1';
+const VERSION = '1.0.0-rc.2';
 
 // About: version, privacy in short, and what the app is built on with each licence.
 function renderAbout() {
@@ -433,7 +433,7 @@ function wireDesk() {
 
   desk.lookupKey().then((key) => {
     const el = document.getElementById('lookup-note');
-    if (el) el.textContent = key ? `Sao chép một từ hoặc một câu ở bất kỳ app nào rồi bấm ${key.replace('CommandOrControl', '⌘').replaceAll('+', ' ')}: Kowairo mở ra với câu đó trong Câu của tôi, có phiên âm và chấm từng âm. App chỉ đọc clipboard đúng lúc bạn bấm phím tắt.` : 'Phím tắt tra câu chưa đăng ký được (có thể app khác đang dùng tổ hợp phím này).';
+    if (el) el.textContent = key ? `Sao chép một từ hoặc một câu ở bất kỳ app nào rồi bấm ${key.replace('CommandOrControl', /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl').replaceAll('+', ' ')}: Kowairo mở ra với câu đó trong Câu của tôi, có phiên âm và chấm từng âm. App chỉ đọc clipboard đúng lúc bạn bấm phím tắt.` : 'Phím tắt tra câu chưa đăng ký được (có thể app khác đang dùng tổ hợp phím này).';
   });
   const srcStatus = document.getElementById('source-status'), srcOff = document.getElementById('source-off');
   const showSrc = (dir) => { srcOff.hidden = !dir; srcStatus.textContent = dir ? `Đang chạy từ ${dir}.` : 'Đang chạy bản đi kèm app.'; };
@@ -443,9 +443,23 @@ function wireDesk() {
     if (dir) location.reload(); else srcStatus.textContent = 'Thư mục đó không có mã nguồn Kowairo (cần index.html, sw.js, src/app.js).';
   });
   srcOff.addEventListener('click', async () => { await desk.source.off(); location.reload(); });
+  const upd = document.getElementById('update-check'), updStatus = document.getElementById('update-status');
+  if (!desk.checkUpdate) { upd.hidden = true; return; }
+  upd.addEventListener('click', async () => {
+    updStatus.textContent = 'Đang kiểm tra…';
+    const r = await desk.checkUpdate();
+    updStatus.textContent = !r ? 'Không kiểm tra được (máy đang offline?).' : r.newer ? `Có bản ${r.latest}; trang tải đã mở.` : `Bạn đang dùng bản mới nhất (${r.current}).`;
+  });
 }
 
 // Voice and rate of the device's speech synthesis, per target language.
+function wireLook() {
+  const theme = document.getElementById('ui-theme'), text = document.getElementById('ui-text');
+  if (!theme) return;
+  const save = () => { saveUiPref({ theme: theme.value, text: text.value }); paintChart(); };
+  theme.addEventListener('change', save); text.addEventListener('change', save);
+}
+
 function wireVoice() {
   const pick = document.getElementById('voice-pick'), rate = document.getElementById('voice-rate');
   if (!pick) return;
@@ -673,6 +687,11 @@ function renderHome() {
         <p class="backup-row"><input type="time" id="reminder-time" aria-label="Giờ nhắc"><button type="button" class="start alt small" id="reminder-save">Lưu giờ nhắc</button>
           <button type="button" class="linkish" id="reminder-off">Tắt nhắc</button><span id="reminder-status" role="status"></span></p>
       </details>` : ''}
+      <details class="note look">
+        <summary>Giao diện</summary>
+        <p class="backup-row"><label>Màu nền <select id="ui-theme">${[['system', 'Theo máy'], ['light', 'Sáng'], ['dark', 'Tối']].map(([v, l]) => `<option value="${v}" ${getUiPref().theme === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label>Cỡ chữ <select id="ui-text">${[['normal', 'Vừa'], ['large', 'Lớn'], ['xlarge', 'Rất lớn']].map(([v, l]) => `<option value="${v}" ${getUiPref().text === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></p>
+      </details>
       ${'speechSynthesis' in window ? `<details class="note voice-pref">
         <summary>Giọng đọc mẫu</summary>
         <p>Giọng đọc là giọng tổng hợp của máy. Chọn giọng nam, nữ hoặc vùng miền khác nếu máy có, và tốc độ đọc. Trên Mac, tải thêm giọng ở Cài đặt hệ thống, mục Trợ năng, Nội dung được đọc.</p>
@@ -696,6 +715,7 @@ function renderHome() {
         <p>Cập nhật không cần cài lại: chọn thư mục mã nguồn Kowairo trên máy (bản git clone). App chạy phần web từ thư mục đó, nên mỗi lần <code>git pull</code> là có bản mới sau khi mở lại app.</p>
         <p class="backup-row"><button type="button" class="start alt small" id="source-choose">Chọn thư mục mã nguồn</button>
           <button type="button" class="linkish" id="source-off" hidden>Dùng lại bản đi kèm app</button><span id="source-status" role="status"></span></p>
+        <p class="backup-row"><button type="button" class="start alt small" id="update-check">Kiểm tra bản mới</button><span id="update-status" role="status"></span></p>
       </details>` : ''}
       <details class="note backup">
         <summary>Sao lưu tiến độ</summary>
@@ -714,6 +734,7 @@ function renderHome() {
   wireProfiles();
   wireReminder();
   wireVoice();
+  wireLook();
   wireDesk();
   // Close the menu when a click lands outside it.
   $app.querySelector('.home').addEventListener('click', (e) => {
@@ -1714,6 +1735,7 @@ globalThis.kowairoDesktop?.onLookup?.(async (text) => {
   location.hash = i >= 0 ? practiceHref(lang, 'mine', i) : `#/${lang}/mine`;
 });
 window.addEventListener('resize', paintChart);
+applyUiPref();
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintChart);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) return;

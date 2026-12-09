@@ -17,7 +17,8 @@ Version: `package.json`, `desktop/package.json` and `VERSION` in `src/app.js` mu
 
 ## Decided (2026-12-05)
 
-Free. Mac outside the App Store. Public repository under Apache-2.0. Mandarin model: user-built (above).
+Free. Mac outside the App Store, plus unsigned Windows and Linux builds. Public repository under
+Apache-2.0. Mandarin model: user-built (above). No CI: builds and releases are made by hand (below).
 
 ## Decisions for the owner (original list)
 
@@ -42,6 +43,16 @@ APPLE_ID=you@example.com APPLE_TEAM_ID=TEAMID APPLE_APP_PASSWORD=xxxx-xxxx-xxxx-
 notarises; without the variables it builds unsigned. Then zip each `out/Kowairo-darwin-*` folder.
 Check on a clean Mac: the app opens without the Gatekeeper warning, asks for the microphone once,
 the shortcut and the sync folder work.
+
+## Publishing a release (no CI)
+
+1. Bump the version in the three places above and `VERSION` in `sw.js` if files changed; `npm test`.
+2. `tools/desktop-build.sh` (Linux or Mac with Node 20+, about 3 GB free): fetches the dependencies and
+   writes `../kowairo-mac/dist/Kowairo-<version>-{mac-arm64,mac-x64,windows-x64,linux-x64}-{light,full}.zip`.
+3. Tag `v<version>`, push the tag, and on GitHub → Releases → Draft a new release pick the tag, paste
+   `RELEASE_NOTES.md`, attach the zips and publish. Leave "Set as a pre-release" off: installed apps
+   read `releases/latest`, which ignores pre-releases, so they would not be told about it.
+4. Installed apps see it within a day.
 
 ## Web build
 

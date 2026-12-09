@@ -75,7 +75,10 @@ function serve(request) {
 }
 
 function createWindow() {
-  const win = new BrowserWindow({ width: 1100, height: 820, minWidth: 420, minHeight: 600, title: 'Kowairo', backgroundColor: '#ffffff', webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(__dirname, 'preload.js') } });
+  const win = new BrowserWindow({ width: 1100, height: 820, minWidth: 420, minHeight: 600, title: 'Kowairo', backgroundColor: '#ffffff',
+    // Windows and Linux take the window icon from here; macOS uses the bundle icon.
+    ...(process.platform !== 'darwin' && { icon: path.join(WEB, 'icons', 'icon-512.png') }),
+    webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(__dirname, 'preload.js') } });
   // Models and the ONNX runtime ship inside the app, so nothing is downloaded.
   const bundled = fs.existsSync(path.join(WEB, 'hf')) ? '&bundled=1' : '';
   win.loadURL(`kowairo://app/index.html?ort=/ort/&hf=/hf/&tjs=/tjs/&g2p=/g2p/${bundled}`);
@@ -156,6 +159,56 @@ ipcMain.handle('reminder:get', () => readReminder().time || null);
 ipcMain.handle('reminder:set', (e, time) => { const r = readReminder(); writeReminder({ ...r, time: /^\d\d:\d\d$/.test(time || '') ? time : null }); return readReminder().time || null; });
 ipcMain.handle('reminder:done', (e, day) => { if (/^\d{4}-\d\d-\d\d$/.test(day || '')) writeReminder({ ...readReminder(), done: day }); });
 
+// New release check: at most once a day, ask GitHub for the latest release and offer to open its page.
+// Nothing is downloaded or installed; no request is made more often than daily.
+const RELEASES = 'https://api.github.com/repos/thangldw/kowairo/releases/latest';
+const VERSION = (() => { try { return require('./package.json').version; } catch { return app.getVersion(); } })();
+// Semver compare with pre-release (1.0.0-rc.2 < 1.0.0 < 1.0.1).
+function newer(a, b) {
+  const p = (v) => { const [core, pre] = String(v).replace(/^v/, '').split('-'); return { n: core.split('.').map(Number), pre: pre ? pre.split('.') : null }; };
+  const x = p(a), y = p(b);
+  for (let i = 0; i < 3; i++) if ((x.n[i] || 0) !== (y.n[i] || 0)) return (x.n[i] || 0) > (y.n[i] || 0);
+  if (!x.pre || !y.pre) return !x.pre && !!y.pre;
+  for (let i = 0; i < Math.max(x.pre.length, y.pre.length); i++) {
+    const u = x.pre[i], v = y.pre[i];
+    if (u === undefined || v === undefined) return v === undefined && u !== undefined;
+    if (u === v) continue;
+    const nu = /^\d+$/.test(u), nv = /^\d+$/.test(v);
+    return nu && nv ? Number(u) > Number(v) : nu !== nv ? !nu : u > v;
+  }
+  return false;
+}
+async function latestRelease() {
+  try {
+    const r = await net.fetch(RELEASES, { headers: { Accept: 'application/vnd.github+json' } });
+    if (!r.ok) return null;
+    const rel = await r.json();
+    return rel.draft || !rel.tag_name ? null : rel;
+  } catch { return null; } // offline
+}
+async function offerUpdate(rel) {
+  const { response } = await dialog.showMessageBox(BrowserWindow.getAllWindows()[0], { type: 'info', buttons: ['Mở trang tải', 'Để sau', 'Bỏ qua bản này'], defaultId: 0, cancelId: 1,
+    message: `Đã có Kowairo ${rel.tag_name.replace(/^v/, '')}`, detail: `Bản đang dùng: ${VERSION}. Tải bản mới và thay thế ứng dụng cũ; dữ liệu luyện tập được giữ nguyên.` });
+  if (response === 0) shell.openExternal(rel.html_url);
+  if (response === 2) writeShell({ ...readShell(), updateSkipped: rel.tag_name });
+}
+// Automatic: once a day, quiet when there is nothing new or the learner skipped that release.
+async function checkUpdate() {
+  const s = readShell(), day = localDay(new Date());
+  if (s.updateChecked === day) return;
+  writeShell({ ...s, updateChecked: day });
+  const rel = await latestRelease();
+  if (rel && newer(rel.tag_name, VERSION) && readShell().updateSkipped !== rel.tag_name) offerUpdate(rel);
+}
+// From the button in the app: opens the download page when there is a newer release and reports the result.
+ipcMain.handle('update:check', async () => {
+  const rel = await latestRelease();
+  if (!rel) return null;
+  const isNewer = newer(rel.tag_name, VERSION);
+  if (isNewer) shell.openExternal(rel.html_url);
+  return { current: VERSION, latest: rel.tag_name.replace(/^v/, ''), newer: isNewer };
+});
+
 app.whenReady().then(() => {
   setInterval(checkReminder, 60 * 1000);
   globalShortcut.register(LOOKUP_KEY, lookup);
@@ -164,6 +217,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(permission === 'media' && wc.getURL().startsWith('kowairo://app/')));
   session.defaultSession.setPermissionCheckHandler((wc, permission) => permission === 'media');
   createWindow();
+  setTimeout(checkUpdate, 15 * 1000);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on('will-quit', () => globalShortcut.unregisterAll());

@@ -2,7 +2,7 @@
 // Requests are answered from cache and refreshed in the background, so a new deploy shows up
 // on the second load. Bump VERSION when files are added or removed.
 
-const VERSION = 'kowairo-v25';
+const VERSION = 'kowairo-v26';
 const ASSETS = [
   './',
   'index.html',

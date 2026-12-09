@@ -118,6 +118,22 @@ export function saveVoicePref(pref) {
   try { localStorage.setItem(VOICE_KEY, JSON.stringify(pref)); } catch { /* storage unavailable */ }
 }
 
+// Look of the app, device-wide: { theme: 'system' | 'light' | 'dark', text: 'normal' | 'large' | 'xlarge' }.
+const UI_KEY = 'kowairo.ui';
+export function getUiPref() {
+  try { const p = JSON.parse(localStorage.getItem(UI_KEY)); if (p && typeof p === 'object') return { theme: 'system', text: 'normal', ...p }; } catch { /* default */ }
+  return { theme: 'system', text: 'normal' };
+}
+export function saveUiPref(pref) {
+  try { localStorage.setItem(UI_KEY, JSON.stringify(pref)); } catch { /* storage unavailable */ }
+  applyUiPref(pref);
+}
+export function applyUiPref(pref = getUiPref()) {
+  const root = document.documentElement;
+  if (pref.theme === 'light' || pref.theme === 'dark') root.dataset.theme = pref.theme; else delete root.dataset.theme;
+  if (pref.text === 'large' || pref.text === 'xlarge') root.dataset.text = pref.text; else delete root.dataset.text;
+}
+
 // One row per profile for the household board, most takes this week first.
 export function profileBoard() {
   const p = readProfiles();

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds Kowairo.app for macOS (arm64 and x64) from ../kowairo.
+# Builds Kowairo for macOS (arm64 and x64), Windows and Linux (x64) from ../kowairo.
 # Usage: ./build.sh [--no-models | --public]
 #   --no-models  models are installed separately (Cai-dat.command copies them)
 #   --public     public release: Japanese, English and ASR models bundled, the Mandarin model left out
@@ -32,4 +32,14 @@ for A in arm64 x64; do
   chmod +x "$D"/*.command
   (cd "$D" && rm -f LICENSES.chromium.html.zip && zip -qry "$DIST/Kowairo-$VERSION-mac-$A$VARIANT.zip" .)
 done
+# Windows and Linux (x64, unsigned): the same app folder zipped. Skip with MAC_ONLY=1.
+if [ -z "${MAC_ONLY:-}" ]; then
+  for P in win32 linux; do
+    PLATFORM=$P node pack.js
+    D=out/Kowairo-$P-x64; N=$([ $P = win32 ] && echo windows || echo linux)
+    cp $SRC/LICENSE $SRC/THIRD_PARTY_NOTICES.md $SRC/tools/zh-model/make_zh_model.py "$D"/
+    rm -f "$DIST/Kowairo-$VERSION-$N-x64$VARIANT.zip"
+    (cd out && zip -qry "$DIST/Kowairo-$VERSION-$N-x64$VARIANT.zip" "Kowairo-$P-x64")
+  done
+fi
 ls -la "$DIST"/*.zip
