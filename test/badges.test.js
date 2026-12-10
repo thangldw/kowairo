@@ -26,3 +26,13 @@ test('streak keeps its best run after a break', () => {
   assert.equal(d.streak, 1);
   assert.equal(d.best, 3);
 });
+
+test('quick fix: never-passed items first (most attempts), then low bests; listening left out', async () => {
+  const { buildFixQueue } = await import('../src/session.js');
+  const lesson = { groups: [{ id: 'u', items: [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd', kind: 'listen' }, { id: 'e' }, { id: 'f' }] }] };
+  const progress = {
+    a: { attempts: 2, passed: false }, b: { attempts: 5, passed: false }, c: { attempts: 3, passed: true, best: 50 },
+    d: { attempts: 9, passed: false }, e: { attempts: 1, passed: true, best: 95 },
+  };
+  assert.deepEqual(buildFixQueue(lesson, progress).map((e) => e.idx), [1, 0, 2]);
+});

@@ -83,6 +83,11 @@ export function saveAttempt(lang, itemId, verdict, score) {
   write(data);
 }
 
+// Recorded takes today (all practice kinds that log), for the daily goal ring.
+export function getTodayTakes() {
+  return read().log?.[today()] || 0;
+}
+
 export function getStreak() {
   const d = read().days;
   if (!d) return { streak: 0, doneToday: false };

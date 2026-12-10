@@ -18,7 +18,7 @@ shadowing references are held in memory only.
 
 ```sh
 npm start          # python3 -m http.server 8080, then open http://localhost:8080
-npm test           # 78 unit tests, Node >= 20
+npm test           # 79 unit tests, Node >= 20
 ```
 
 The microphone needs a secure context: `localhost` or HTTPS. All paths are relative, so the folder can be
@@ -141,6 +141,13 @@ copies of the models and the runtime.
   choice, not calibrated). A take counts towards the day's streak. "Nghe mẫu rồi nghe bạn" plays the
   model phrase and the learner's take back to back. Imported audio is never stored, so its takes count
   for the day but keep no per-phrase record.
+- Quick fix (`#/<lang>/fix/0`, `buildFixQueue` in `src/session.js`): up to five items the learner
+  keeps missing (never passed, most attempts first; then passed with a best under 70), offered on the
+  home screen when there are at least two. Missed items come back once at the end, as in a daily
+  session.
+- Kowa (`src/ui/mascot.js`): an original round songbird drawn as inline SVG, with a one-line greeting on
+  the home screen (from today's takes and the streak) and a reaction at the end of a session. The daily
+  card carries a ring that fills at 20 takes a day (`DAILY_TAKES`, a design choice).
 - Badges (`src/badges.js`, `src/ui/badges-ui.js`): eleven milestones computed from stored data
   (best streak, takes, active days, shadowing takes and stars, dictation, stories, languages), so a
   restored backup shows the same badges. A new badge is announced once with confetti and a toast

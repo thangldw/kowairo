@@ -196,7 +196,7 @@ with sync_playwright() as p:
     page.wait_for_function("location.hash === '#/ja/today/4'", timeout=20000)
     page.goto(BASE + '#/ja/today/done')
     page.wait_for_selector('#done')
-    summary = page.inner_text('#done h1') + ' / ' + page.inner_text('#done p')
+    summary = page.inner_text('#done h1') + ' / ' + page.inner_text('#done')
     page.goto(BASE + '#/ja')
     page.wait_for_selector('.today')
     after = page.inner_text('.today-title') + ' / ' + page.inner_text('.today-sub') + ' ' + page.inner_text('.today')

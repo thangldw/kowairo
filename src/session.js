@@ -46,6 +46,23 @@ export function buildQueue(lesson, progress, today, size = SESSION_SIZE, prefer 
   return queue.map(({ unitId, idx, review }) => ({ unitId, idx, review: !!review }));
 }
 
+// Quick fix: the items the learner keeps missing, worst first. Never-passed items come first
+// (most attempts first), then passed items with a low best score. Self-rated listening items have
+// no score and are left out. Returns [{ unitId, idx, review: true }].
+export function buildFixQueue(lesson, progress, size = 5, lowBest = 70) {
+  const weak = [];
+  for (const unit of lesson.groups) {
+    unit.items.forEach((item, idx) => {
+      const p = progress[item.id];
+      if (!p?.attempts || item.kind === 'listen') return;
+      if (!p.passed) weak.push({ unitId: unit.id, idx, rank: 1000 + p.attempts });
+      else if (p.best < lowBest) weak.push({ unitId: unit.id, idx, rank: lowBest - p.best });
+    });
+  }
+  weak.sort((a, b) => b.rank - a.rank);
+  return weak.slice(0, size).map(({ unitId, idx }) => ({ unitId, idx, review: true }));
+}
+
 // A short diagnostic: the same number of machine-scored items for every skill, taken round-robin
 // so that stopping early still leaves the skills evenly sampled. `skillsOf(item)` returns keys.
 export function buildCheck(lesson, skillsOf, perSkill = 3, size = 12) {

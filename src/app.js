@@ -1,5 +1,6 @@
 import { Player } from './audio/player.js';
 import { announceBadges, badgesHtml } from './ui/badges-ui.js';
+import { kowaSays } from './ui/mascot.js';
 import { celebrate } from './ui/celebrate.js';
 import { Recorder, looksLikeBluetooth } from './audio/recorder.js';
 import { kindOf, LANGS, LESSONS, LEVELS } from './data/index.js';
@@ -38,8 +39,8 @@ import { ask, explainPrompt, explainRequest, getApiKey } from './ai/claude.js';
 import { numberItems } from './data/numbers.js';
 import { addResults, MIN_INDEX, pronunciationIndex, soundKeysOf, soundLabel, soundResults, weakSounds } from './scoring/sound-profile.js';
 import { nPVI, vowelOnsets } from './scoring/rhythm.js';
-import { addDays, buildCheck, buildLevelTest, buildQueue, buildSoundDrill, buildSoundCover, planPace, goalSession, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
-import { applyUiPref, getUiPref, saveUiPref, getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory, getVoicePref, saveVoicePref, backupHash, getSyncMeta, saveSyncMeta, syncAction, guessLang, profileBoard, getStories, saveStory, getStoryDone, saveStoryDone } from './store.js';
+import { addDays, buildCheck, buildLevelTest, buildFixQueue, buildQueue, buildSoundDrill, buildSoundCover, planPace, goalSession, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
+import { applyUiPref, getUiPref, saveUiPref, getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getTodayTakes, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory, getVoicePref, saveVoicePref, backupHash, getSyncMeta, saveSyncMeta, syncAction, guessLang, profileBoard, getStories, saveStory, getStoryDone, saveStoryDone } from './store.js';
 import { drawChart } from './ui/chart.js';
 import { ICON, QUALITY_TEXT, micErrorText } from './ui/common.js';
 import { compactHtml, esc, headText, shortLabel, ttsText, wordHtml } from './ui/notation.js';
@@ -103,7 +104,7 @@ function parseHash() {
   if (LESSONS[state.lang]) { syncMine(state.lang); syncNumbers(state.lang); }
   const testLevel = groupId?.startsWith('test-') ? LESSONS[state.lang].levels.find((l) => `test-${l.id}` === groupId) : null;
   const soundKey = groupId?.startsWith('snd~') ? decodeURIComponent(groupId.slice(4)) : null;
-  if (groupId === 'today' || groupId === 'check' || testLevel || soundKey) {
+  if (groupId === 'today' || groupId === 'check' || groupId === 'fix' || testLevel || soundKey) {
     if (!plan || plan.mode !== groupId || plan.lang !== state.lang || plan.day !== today()) {
       const d = DRIVERS[state.lang], lesson = LESSONS[state.lang];
       const keysOf = (item) => d.skillResults(item, d.expectedId(item), d.expectedId(item)).map((r) => r.key);
@@ -116,6 +117,7 @@ function parseHash() {
       const queue = testLevel ? buildLevelTest(testLevel, today())
         // With per-sound scoring on, the check also samples the sound inventory (words that between them cover the most sounds).
         : groupId === 'check' ? [...buildCheck(lesson, keysOf), ...(getSoundScoring(lang) ? buildSoundCover(lesson, (item) => soundKeysOf(lang, item)) : [])]
+        : groupId === 'fix' ? buildFixQueue(lesson, getProgress(lang))
         : soundKey ? buildSoundDrill(lesson, (item) => soundKeysOf(lang, item).includes(soundKey), today() + soundKey)
         : (() => {
           const goal = getGoal(lang), g = goal ? goalSession(planPace(lesson, getProgress(lang), goal, today()).perDay) : null;
@@ -370,7 +372,7 @@ function wireReminder() {
   document.getElementById('reminder-off').addEventListener('click', async () => { await desk.setReminder(null); input.value = ''; status.textContent = 'Đã tắt nhắc.'; });
 }
 
-const VERSION = '1.0.0-rc.3';
+const VERSION = '1.0.0-rc.4';
 
 // About: version, privacy in short, and what the app is built on with each licence.
 function renderAbout() {
@@ -562,11 +564,33 @@ function viErrorsHtml(lang) {
     <p class="hint">Danh sách theo tài liệu giảng dạy, không phải đo từ giọng bạn. Khi mục "Âm bạn hay sai" đã có dữ liệu thì ưu tiên mục đó.</p></details>`;
 }
 
+// Takes a day that fill the ring on the daily card: about two short sessions.
+const DAILY_TAKES = 20;
+
+function ringSvg(n, goal) {
+  const r = 20, c = 2 * Math.PI * r, f = Math.min(1, n / goal);
+  return `<span class="ring" title="${n}/${goal} lượt hôm nay"><svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+    <circle cx="28" cy="28" r="${r}" fill="none" stroke="currentColor" stroke-opacity="0.25" stroke-width="6"/>
+    <circle cx="28" cy="28" r="${r}" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"
+      stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - f)).toFixed(1)}" transform="rotate(-90 28 28)"/></svg>
+    <span class="ring-n">${f >= 1 ? '✓' : `${n}<small>/${goal}</small>`}</span></span>`;
+}
+
+// One line from Kowa on the home screen, from today's state.
+function greeting(streak, takes) {
+  if (takes >= DAILY_TAKES) return 'Hôm nay bạn luyện đủ rồi, giỏi lắm! Muốn thêm thì cứ thoải mái.';
+  if (streak.doneToday) return `Xong buổi hôm nay rồi. Thêm ${DAILY_TAKES - takes} lượt nữa là đầy vòng tròn.`;
+  if (streak.streak >= 2) return `Chuỗi ${streak.streak} ngày đang chờ. Năm phút thôi là giữ được!`;
+  if (streak.streak === 1) return 'Hôm qua bạn đã luyện. Hôm nay tiếp nhé, để thành chuỗi.';
+  return 'Chào bạn! Mỗi ngày năm phút, nghe rồi nói theo mình.';
+}
+
 function renderHome() {
   const lesson = LESSONS[state.lang];
   const progress = getProgress(state.lang);
   const streak = getStreak();
   const due = memoryStats(state.lang).due;
+  const takes = getTodayTakes(), fix = buildFixQueue(LESSONS[state.lang], getProgress(state.lang));
   const others = LANGS.filter((l) => l !== state.lang).map((l) => `
     <a href="#/${l}" role="menuitem"><span lang="${htmlLang(l)}">${esc(LESSONS[l].name)}</span><small>${esc(LESSONS[l].focus)}</small></a>`).join('');
   const passes = getLevelPasses(state.lang);
@@ -601,11 +625,15 @@ function renderHome() {
           <div class="menu-items" role="menu">${others}</div>
         </details>
       </header>
+      ${kowaSays(greeting(streak, takes), streak.doneToday ? 'happy' : streak.streak ? 'cheer' : 'calm')}
       <a class="today" href="#/${state.lang}/today/0">
+        ${ringSvg(takes, DAILY_TAKES)}
         <span class="today-title">${streak.doneToday ? 'Luyện thêm một buổi' : 'Luyện buổi hôm nay'}</span>
         <span class="today-sub">Khoảng 5 phút, app tự chọn bài. ${due ? `Có ${due} mục đến hạn ôn. ` : ''}${streak.streak ? '' : 'Chỉ cần bấm và đọc theo.'}</span>
         ${streak.streak ? `<span class="streak-chip" data-done="${streak.doneToday}">🔥 ${streak.streak} ngày liên tiếp${streak.doneToday ? ', hôm nay đã xong ' : ''}</span>` : ''}
       </a>
+      ${fix.length >= 2 ? `<a class="fix-card" href="#/${state.lang}/fix/0"><span class="fix-icon" aria-hidden="true">🩹</span>
+        <span><b>Sửa lỗi nhanh, khoảng 2 phút</b><span class="hint">${fix.length} mục bạn hay sai nhất. Sửa chỗ yếu là cách tiến bộ nhanh nhất.</span></span></a>` : ''}
       ${goalHtml(state.lang)}
       ${statsHtml(state.lang)}
       ${badgesHtml()}
@@ -1594,7 +1622,7 @@ function sessionStep(item, verdict) {
   if (verdict === 'match') {
     const href = document.getElementById('next').getAttribute('href');
     autoTimer = setTimeout(() => { location.hash = href; }, 1500);
-  } else if (plan.mode === 'today' && !plan.retried.has(item.id)) {
+  } else if ((plan.mode === 'today' || plan.mode === 'fix') && !plan.retried.has(item.id)) {
     plan.retried.add(item.id);
     plan.queue.push({ ...plan.queue[state.session.pos], retry: true });
     const next = document.getElementById('next');
@@ -1604,7 +1632,7 @@ function sessionStep(item, verdict) {
 }
 
 const levelTitle = (id) => LEVELS.find((l) => l.id === id).title;
-const modeTitle = () => (plan.level ? `Kiểm tra lên cấp ${levelTitle(plan.level.id)}` : plan.mode === 'check' ? 'Kiểm tra nhanh' : 'Buổi hôm nay');
+const modeTitle = () => (plan.level ? `Kiểm tra lên cấp ${levelTitle(plan.level.id)}` : plan.mode === 'check' ? 'Kiểm tra nhanh' : plan.mode === 'fix' ? 'Sửa lỗi nhanh' : 'Buổi hôm nay');
 
 function renderTestDone() {
   const lang = state.lang, level = plan.level, title = levelTitle(level.id);
@@ -1697,14 +1725,16 @@ function renderDone() {
   }
   const body = !first.length
     ? '<h1>Hôm nay chưa có gì để luyện</h1><p>Bạn đã đi hết các mục và chưa có mục nào đến hạn ôn. Quay lại vào ngày mai, hoặc luyện Shadowing.</p>'
-    : `<h1>Xong buổi hôm nay</h1>
+    : `${((share) => kowaSays(share >= 0.8 ? 'Tuyệt quá! Gần như đúng hết ngay lần đầu.' : share >= 0.5 ? 'Tốt lắm! Mấy mục chưa đúng mai mình ôn lại nhé.' : 'Khó thì mới tiến bộ. Mai mình gặp lại các mục này.', share >= 0.8 ? 'happy' : 'cheer'))(right / first.length)}
+       <h1>${plan.mode === 'fix' ? 'Xong phần sửa lỗi' : 'Xong buổi hôm nay'}</h1>
        <div class="memory-bar big" role="img" aria-label="${right} đúng trên ${first.length}"><span class="m-solid" style="width:${(100 * right) / first.length}%"></span></div>
        <p>Đúng ngay lần đầu ${right} trên ${first.length} mục. ${streak.streak > 1 ? `Bạn đã luyện ${streak.streak} ngày liên tiếp.` : 'Ngày mai quay lại là bắt đầu thành chuỗi.'}</p>
        ${again.length ? `<p>App sẽ nhắc lại các mục này vào ngày mai: <span lang="${htmlLang(lang)}">${again.map((it) => esc(shortLabel(lang, it))).join(', ')}</span>.</p>` : '<p>Không có mục nào phải làm lại.</p>'}`;
+  const title = modeTitle();
   plan = null; // the next session is planned from the updated history
   $app.innerHTML = `
     <div class="practice">
-      <header class="bar"><a class="bar-back" href="#/${lang}" aria-label="Về trang chính">${ICON.prev}</a><span class="bar-title">Buổi hôm nay</span><span></span></header>
+      <header class="bar"><a class="bar-back" href="#/${lang}" aria-label="Về trang chính">${ICON.prev}</a><span class="bar-title">${title}</span><span></span></header>
       <main class="lesson" id="done">${body}
         <a class="start" href="#/${lang}">Về trang chính</a>
         <a class="start alt" href="#/${lang}/today/0">Luyện thêm một buổi</a>
