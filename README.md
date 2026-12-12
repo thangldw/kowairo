@@ -24,8 +24,12 @@ Install notes for each platform are in the release notes ([RELEASE_NOTES.md](REL
   | shadowing | pace, pitch range, pauses, intonation shape vs a reference recording | any audio the learner loads or records |
 
 - Opt-in per-sound scoring with in-browser phoneme models (English, Japanese, Mandarin), sentence drills
-  (focus and pausing), free speaking, ear training, mouth diagrams, dictation, shadowing with stars,
-  a "quick fix" drill on the items missed most, badges and a daily streak.
+  (focus and pausing), free speaking, ear training, mouth diagrams, dictation, reverse interpreting
+  (Vietnamese to the target language), hands-free listen and repeat, shadowing with stars, a "quick fix"
+  drill on the items missed most, badges and a daily streak.
+- Bundled native audio: a shadowing library of 72 FLEURS clips (24 per language,
+  `audio/shadow/library.json`) and native recordings of some course words from Wikimedia Commons
+  (`audio/native.json`); other items use the device's TTS voice.
 - Your own sentences ("Câu của tôi"): on-device grapheme-to-phoneme for all three languages
   (`src/g2p/`), and on-device speech recognition with Whisper small (`src/asr/whisper.js`).
 - Optional conversation partner, explanations and stories through the Claude API, called from the
@@ -44,6 +48,9 @@ npm test           # node --test, 79 unit tests, Node >= 20
 
 No build step and no npm dependencies. The microphone needs a secure context (`localhost` or HTTPS). All
 paths are relative, so the folder can be served from a sub-path (GitHub Pages, Cloudflare Pages) as is.
+For multi-threaded onnxruntime the host must send COOP `same-origin` and COEP `require-corp`
+(`python3 -m http.server` does not, so models run single-threaded locally); see "Web build" in
+[RELEASE.md](RELEASE.md).
 
 End-to-end check with Chrome's fake microphone (needs Python Playwright and Google Chrome):
 
@@ -84,8 +91,9 @@ Tunable constants live in `PARAMS` (`src/scoring/score.js`) and `QUALITY` (`src/
 - Per-sound scoring in the app (opt-in per language on the home screen): `src/phoneme/` loads the
   model on request. English (197 MB, from Hugging Face) marks each phoneme; expected phonemes are
   in `src/phoneme/en-phones.js`. Mandarin (241 MB) marks initial, final and tone per syllable; its
-  model is read from `models/zh/` next to `index.html` (unzip `kowairo-zh-model.zip` in the project
-  root). Japanese (63 MB) marks each mora ok / wrong (heard as another sound) /
+  model is read from `models/zh/` next to `index.html` and is not distributed; build it with
+  `python3 tools/zh-model/make_zh_model.py models/zh` (needs torch, transformers, onnx, onnxruntime and
+  about 6 GB of free memory), or on the Mac desktop app with `desktop/Tao-model-tieng-Trung.command`. Japanese (63 MB) marks each mora ok / wrong (heard as another sound) /
   unclear / short (a long vowel, っ or ん is missing or too brief) / long. Mora timing rules come
   from native speech (`tools/mora-timing.py`). The result is shown next to the pitch verdict and
   does not change scores or scheduling.
@@ -132,8 +140,9 @@ recogniser from Hugging Face and runs it in the browser with onnxruntime-web:
 - English: onnx-community/wav2vec2-lv-60-espeak-cv-ft-ONNX (197 MB, espeak symbols).
 - Mandarin: a pinyin-with-tone recogniser (initials, and finals that carry the tone), converted
   from snu-nia-12/wav2vec2-large-xlsr-53_nia12_phone-pinyin_chinese with `tools/zh-model/`
-  (fairseq checkpoint -> transformers -> ONNX -> 4-bit, 241 MB). It is not hosted anywhere: put
-  `model_q4.onnx` and `vocab.json` in `proto/models/zh/`. The source repository states no licence,
+  (fairseq checkpoint -> transformers -> ONNX -> 4-bit, 241 MB). It is not hosted anywhere: the page
+  reads `model_q4.onnx` and `vocab.json` from `models/zh/` in the project root (built as above;
+  `?zh=<base>` points elsewhere). The source repository states no licence,
   so do not publish the converted file without clearing that. The target is typed as pinyin with
   tone numbers (`src/phoneme/pinyin.js`); each syllable gets a verdict for initial, final and tone.
   Calibration and measurements: `tools/phoneme-calibrate-zh.py`.
@@ -154,14 +163,18 @@ copies of the models and the runtime.
 - **Not validated on human speech.** Tests use synthetic voices (`test/helpers/produce.js`) whose shapes
   are defined independently of the scorer's templates. They prove the pipeline is consistent, not that
   it agrees with native raters. `PARAMS.band` and `PARAMS.slopeWeight` were chosen on that synthetic set.
-- **Segmental drills are self-rated.** Consonants, vowels and mora length (long vowels, っ) are taught and
-  practised but not machine-scored; that needs a phoneme-level acoustic model and forced alignment.
-- **No bundled reference audio.** Shadowing needs a file the learner supplies or records. Respect the
-  rights of whoever is on the recording; the app never stores or redistributes it.
-- **Templates are textbook citation forms.** Isolated words only; no sentence intonation, no English
+- **Segmental drills are self-rated.** Consonants, vowels and mora length (long vowels, っ) are scored by
+  the learner. Opt-in per-sound scoring gives advice next to the verdict but does not change scores or
+  scheduling.
+- **Small bundled audio set.** Shadowing ships 72 library clips; for anything else the learner loads or
+  records a file. Respect the rights of whoever is on the recording; the app never stores or
+  redistributes it.
+- **Templates are textbook citation forms.** Isolated words only (sentence drills score only focus and
+  pauses); no full sentence intonation, no English
   secondary stress, no speaker register (a low-falling third tone and a weak fourth tone can be confused
   on a single syllable).
-- **"Đọc mẫu" uses the device's TTS voice**, which can get pitch accent or heteronym stress wrong.
+- **"Đọc mẫu" uses the device's TTS voice** for items without a native recording, which can get pitch
+  accent or heteronym stress wrong.
   "Giai điệu" plays the target contour as a tone and is correct by construction.
 - Accent labels follow standard dictionaries from memory; have a native speaker review `src/data/` before
   shipping.
@@ -171,18 +184,24 @@ copies of the models and the runtime.
 ```
 index.html  styles.css  manifest.webmanifest  sw.js  icons/  audio/
 src/app.js            UI and routing
-src/audio/            recorder, worklet, endpointing, playback
+src/session.js  src/store.js  src/badges.js   daily queue, local storage, badges
+src/audio/            recorder, worklet, endpointing, playback, native recordings
+src/lang/             kana and mora helpers
 src/dsp/              pitch, contour, DTW, quality gate, resampler
 src/scoring/          language drivers, templates, verdict logic
 src/phoneme/          per-sound models, alignment, calibration
 src/g2p/  src/asr/    on-device text-to-sounds and speech recognition
 src/ai/               optional Claude API client
+src/vendor/           opencc-js (traditional -> simplified Chinese for ASR output)
 src/data/             course content: levels -> units (concept + drills) per language
 src/ui/               chart, prosody notation, screens, mascot
 data/                 English lexicon for g2p
+audio/                bundled native recordings and the shadowing library, with credits
 desktop/              Electron wrapper and build scripts
 proto/                standalone per-phoneme scoring page
-test/  tools/         unit tests, e2e, calibration and asset scripts
+test/  tools/         unit tests, e2e, calibration, benchmark and asset scripts
+tools/zh-model/       builds the Mandarin phoneme model locally
+tools/zh-train/       notebooks and scripts for training a replacement Mandarin model
 ```
 
 Adding or removing a file under `src/` or `icons/` requires updating `ASSETS` in `sw.js` and bumping
