@@ -185,8 +185,9 @@ proto/                standalone per-phoneme scoring page
 test/  tools/         unit tests, e2e, calibration and asset scripts
 ```
 
-Adding or removing a file under `src/` or `icons/` requires updating `ASSETS` in `sw.js` and bumping
-`VERSION`; `test/data.test.js` fails if the list is stale.
+After adding, removing or editing a file under `src/` or `icons/` (or the shell files), run `npm run sw`:
+it rewrites `ASSETS` and `VERSION` in `sw.js` (the cache name is a hash of the files).
+`test/data.test.js` fails if `sw.js` is stale; `npm run sw -- --check` checks without writing.
 
 Planned work is tracked in [ROADMAP.md](ROADMAP.md).
 
