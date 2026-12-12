@@ -2,12 +2,13 @@
 //   ja: kana as pronounced (kuromoji with the IPA dictionary: particle は comes out as ワ, long vowels as ー)
 //   zh: pinyin with tone numbers, one syllable per character (pinyin-pro)
 //   en: the phoneme model's own symbols, from a 124k-word lexicon made with espeak-ng (data/en-lexicon.txt)
-// Libraries and data load on first use: from the CDN on the web, from the app's own copy on the desktop (?g2p=).
+// Libraries and data load on first use: from vendor/ on the web, from the app's own copy on the desktop (?g2p=).
 
 const params = new URLSearchParams(globalThis.location?.search || '');
 const LOCAL = params.get('g2p');
-const KURO = LOCAL ? `${LOCAL}kuromoji/` : 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/';
-const PINYIN = LOCAL ? `${LOCAL}pinyin-pro/` : 'https://cdn.jsdelivr.net/npm/pinyin-pro@3.29.5/';
+const VENDOR = new URL('../../vendor/', import.meta.url).href;
+const KURO = LOCAL ? `${LOCAL}kuromoji/` : `${VENDOR}kuromoji@0.1.2/`;
+const PINYIN = LOCAL ? `${LOCAL}pinyin-pro/` : `${VENDOR}pinyin-pro@3.29.5/`;
 
 const once = (fn) => { let p = null; return () => (p ||= fn().catch((e) => { p = null; throw e; })); };
 
