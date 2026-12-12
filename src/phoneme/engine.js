@@ -5,7 +5,7 @@
 import { logSoftmaxRows } from './align.js';
 
 const q = new URLSearchParams(globalThis.location?.search || '');
-const ORT_BASE = q.get('ort') || 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+const ORT_BASE = q.get('ort') || new URL('../../vendor/onnxruntime-web@1.31.1/', import.meta.url).href;
 const HF = q.get('hf') || 'https://huggingface.co/';
 const CACHE = 'kowairo-phoneme-model';
 // Desktop app: models ship inside it and Cache Storage does not exist for its custom scheme.
@@ -92,7 +92,7 @@ export function loadEngine(lang, onProgress) {
     engines.set(lang, (async () => {
       const m = MODELS[lang];
       await pickSource(lang);
-      const ort = await import(/* @vite-ignore */ `${ORT_BASE}ort.all.min.mjs`);
+      const ort = await import(/* @vite-ignore */ `${ORT_BASE}ort.wasm.min.mjs`);
       ort.env.wasm.wasmPaths = ORT_BASE;
       // Cached like the model, so scoring keeps working offline.
       let vocabJson;

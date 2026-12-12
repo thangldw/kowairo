@@ -12,9 +12,9 @@ Kowairo has no server, no accounts, no analytics and no advertising.
   the on-device recogniser transcribed, plus the lesson text. Audio is never sent. The key stays on the
   device and is left out of backups. Anthropic's handling of that text is covered by Anthropic's own
   terms and privacy policy.
-- **Downloads.** On first use the web app fetches model files and libraries from Hugging Face and
-  jsDelivr. These services see your IP address as with any download. The desktop app can carry the
-  models with it instead.
+- **Downloads.** On first use the web app fetches model files from Hugging Face and the speech
+  recognition library from jsDelivr. These services see your IP address as with any download. Its other
+  libraries are served with the app itself (`vendor/`). The desktop app can carry the models with it instead.
 - **Desktop shortcut.** The look-up shortcut reads the clipboard only at the moment you press it.
 
 Contact: open an issue on the project's GitHub page.
