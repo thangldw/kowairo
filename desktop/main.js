@@ -75,7 +75,7 @@ function serve(request) {
 }
 
 function createWindow() {
-  const win = new BrowserWindow({ width: 1100, height: 820, minWidth: 420, minHeight: 600, title: 'Kowairo', backgroundColor: '#ffffff',
+  const win = new BrowserWindow({ width: 1100, height: 820, minWidth: 420, minHeight: 600, title: 'Kowairo', backgroundColor: '#faf8f5',
     // Windows and Linux take the window icon from here; macOS uses the bundle icon.
     ...(process.platform !== 'darwin' && { icon: path.join(WEB, 'icons', 'icon-512.png') }),
     webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(__dirname, 'preload.js') } });
