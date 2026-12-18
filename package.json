@@ -6,7 +6,8 @@
   "description": "Offline-capable PWA for practising Japanese pitch accent, Mandarin tones and English word stress.",
   "scripts": {
     "start": "python3 -m http.server 8080",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "sw": "node tools/sync-sw.mjs"
   },
   "license": "Apache-2.0"
 }

@@ -106,6 +106,12 @@ test('service worker precache list matches the files on disk', () => {
   assert.deepEqual(listed, onDisk);
 });
 
+test('sw.js is what `npm run sw` writes (list and cache name)', async () => {
+  const { render } = await import('../tools/sync-sw.mjs');
+  const sw = readFileSync(join(ROOT, 'sw.js'), 'utf8');
+  assert.equal(sw, render(sw), 'sw.js is stale: run `npm run sw`');
+});
+
 test('mouth diagrams: every mapped id exists, every key has a drawing', async () => {
   const { MOUTH_OF } = await import('../src/data/mouth-map.js');
   const { MOUTH, mouthSvg } = await import('../src/ui/mouth.js');

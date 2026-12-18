@@ -46,7 +46,7 @@ the shortcut and the sync folder work.
 
 ## Publishing a release (no CI)
 
-1. Bump the version in the three places above and `VERSION` in `sw.js` if files changed; `npm test`.
+1. Bump the version in the three places above then `npm run sw` (rewrites `ASSETS`/`VERSION` in `sw.js`); `npm test`.
 2. `tools/desktop-build.sh` (Linux or Mac with Node 20+, about 3 GB free): fetches the dependencies and
    writes `../kowairo-mac/dist/Kowairo-<version>-{mac-arm64,mac-x64,windows-x64,linux-x64}-{light,full}.zip`.
 3. Tag `v<version>`, push the tag, and on GitHub → Releases → Draft a new release pick the tag, paste
