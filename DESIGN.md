@@ -44,3 +44,12 @@ Cards use `--radius` (20px; lesson cards 16px), the today banner 24px, buttons a
 
 System sans for UI text, the Mincho/Songti serif stack (`--display`) for words in the target language and
 headings. Text size follows the in-app setting (`data-text`), so sizes are in rem.
+
+## Layout
+
+Home leads with the daily session: masthead, Kowa, "Luyện buổi hôm nay" and "Sửa lỗi nhanh". From 1000px the
+progress cards (goal, stats, badges, profile, sounds) sit in a sticky side column; below that width they follow
+the course, rendered in that order in the DOM so focus order matches what is seen (the home redraws when the
+width crosses 1000px). Settings live on their own screen (`#/settings`), opened from the masthead, so the home
+stays a list of things to practise. Touch targets (menu, Cài đặt, chips, rating buttons, settings rows) are at
+least 44px tall.

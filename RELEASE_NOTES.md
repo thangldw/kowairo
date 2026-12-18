@@ -2,6 +2,8 @@ Kowairo 1.0.0-rc.5: a free pronunciation trainer for Japanese, Mandarin and Engl
 
 **New in this version**
 - A new look: blue on a warm cream background, with a matching dark mode, shared with thangldw.github.io.
+- Settings (theme, voice, people, reminder, sync, backup, install) moved to their own Cài đặt screen. On
+  phones the lessons now come right after today's session, with your progress cards below them.
 - "Sửa lỗi nhanh": about two minutes on the five items you miss most, offered on the home screen. Fixing
   weak spots is the shortest way to improve.
 - Kowa, a small songbird, greets you on the home screen and reacts at the end of each session.
@@ -15,7 +17,7 @@ Kowairo 1.0.0-rc.5: a free pronunciation trainer for Japanese, Mandarin and Engl
 - Livelier home screen: the daily card shows your streak, and a good session ends with confetti
   (turned off when the system asks for reduced motion).
 - Windows and Linux builds (x64), a notice when a newer version is out (daily check, or "Kiểm tra bản
-  mới" in the menu; nothing is downloaded by the app), and a light/dark theme and text size setting.
+  mới" in Cài đặt; nothing is downloaded by the app), and a light/dark theme and text size setting.
 
 **Which file to download**
 - Mac: `mac-arm64` for Apple Silicon, `mac-x64` for Intel.
@@ -41,7 +43,7 @@ Everything runs on your computer; recordings are never uploaded. See PRIVACY.md 
 
 Kowairo 1.0.0-rc.5 — app luyện phát âm tiếng Nhật, tiếng Trung, tiếng Anh cho người Việt, miễn phí.
 
-Mới: giao diện màu xanh trên nền kem (có chế độ tối), "Sửa lỗi nhanh" (khoảng 2 phút cho các mục bạn hay sai nhất), chim Kowa chào bạn và cổ vũ sau mỗi buổi, vòng tròn mục tiêu
+Mới: giao diện màu xanh trên nền kem (có chế độ tối), màn Cài đặt riêng, "Sửa lỗi nhanh" (khoảng 2 phút cho các mục bạn hay sai nhất), chim Kowa chào bạn và cổ vũ sau mỗi buổi, vòng tròn mục tiêu
 20 lượt mỗi ngày; sao và kỷ lục cho từng câu shadowing trong thư viện, nút "Nghe mẫu rồi nghe bạn", huy hiệu trên trang chính
 (chuỗi ngày, số lượt nói, shadowing, nghe chép, truyện ngắn) và hiệu ứng chúc mừng khi lập kỷ lục hoặc xong một buổi tốt.
 Cũng mới: có bản Windows và Linux, báo phiên bản mới, chọn nền sáng/tối và cỡ chữ.

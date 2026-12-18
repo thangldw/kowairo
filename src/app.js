@@ -94,7 +94,7 @@ function syncNumbers(lang) {
 function parseHash() {
   const [lang, groupId, idx] = location.hash.replace(/^#\/?/, '').split('/');
   if (lang === 'welcome') { state.screen = 'welcome'; state.group = null; state.session = null; return; }
-  if (lang === 'shadow' || lang === 'free' || lang === 'talk' || lang === 'dictation' || lang === 'interpret' || lang === 'handsfree' || lang === 'story' || lang === 'about') { state.screen = lang; state.group = null; state.lang = getLang() || state.lang; return; }
+  if (lang === 'shadow' || lang === 'free' || lang === 'talk' || lang === 'dictation' || lang === 'interpret' || lang === 'handsfree' || lang === 'story' || lang === 'about' || lang === 'settings') { state.screen = lang; state.group = null; state.lang = getLang() || state.lang; return; }
   // A language in the URL is an explicit choice and is remembered; otherwise use the stored one.
   if (LANGS.includes(lang)) saveLang(lang);
   const chosen = getLang();
@@ -162,6 +162,7 @@ function route() {
       say: (it) => { const n = nativeFor(lang, it.id); return n ? player.playUrl(nativeUrl(n)) : player.speakAsync(ttsText(lang, it), d.ttsLang); } });
   }
   else if (state.screen === 'about') renderAbout();
+  else if (state.screen === 'settings') renderSettings();
   else if (state.screen === 'story') {
     const lang = state.lang, passes = getLevelPasses(lang);
     const next = LESSONS[lang].levels.find((l) => !passes[l.id]) || LESSONS[lang].levels.at(-1);
@@ -334,7 +335,7 @@ function wireBackup() {
     if (!file) return;
     try {
       const n = importBackup(await file.text());
-      renderHome();
+      renderSettings();
       document.querySelector('.backup').open = true;
       document.getElementById('backup-status').textContent = `Đã nhập tiến độ (${n} mục).`;
     } catch (err) { status.textContent = err.message; }
@@ -373,13 +374,14 @@ function wireReminder() {
 }
 
 const VERSION = '1.0.0-rc.5';
+const WIDE_HOME = window.matchMedia('(min-width: 1000px)');
 
 // About: version, privacy in short, and what the app is built on with each licence.
 function renderAbout() {
   const row = (x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>${x.what ? `<br><span class="hint">${esc(x.what)}</span>` : ''}<br><span class="hint">Giấy phép: ${esc(x.licence)}</span></li>`;
   const files = nativeCredits();
   $app.innerHTML = `<div class="practice" id="about">
-    <header class="bar"><a class="bar-back" href="${getLang() ? `#/${getLang()}` : '#/welcome'}" aria-label="Về trang chính">${ICON.prev}</a><span class="bar-title">Giới thiệu và giấy phép</span><span></span></header>
+    <header class="bar"><a class="bar-back" href="${getLang() ? '#/settings' : '#/welcome'}" aria-label="Về Cài đặt">${ICON.prev}</a><span class="bar-title">Giới thiệu và giấy phép</span><span></span></header>
     <main class="lesson about">
       <p>Kowairo ${VERSION}. Luyện phát âm tiếng Nhật, tiếng Trung và tiếng Anh cho người Việt.</p>
       <h2>Quyền riêng tư</h2>
@@ -406,6 +408,29 @@ async function syncTick(force = false) {
   return { ...info, action };
 }
 
+// Desktop app: takes the sync folder's data whole. The screen is redrawn from it; what the redraw
+// itself stores (derived data) must not count as a change made here, so the hash is taken afterwards.
+async function syncPull(status) {
+  const desk = globalThis.kowairoDesktop, info = await desk.sync.get(), text = await desk.sync.read();
+  try { importBackup(text); } catch (err) { if (status) status.textContent = err.message; return; }
+  saveSyncMeta({ hash: backupHash(), exported: info.exported });
+  player.pref = getVoicePref(); plan = null;
+  setTimeout(() => saveSyncMeta({ hash: backupHash(), exported: info.exported }), 800);
+  const next = getLang() ? `#/${getLang()}` : '#/welcome';
+  if (location.hash === next) route(); else location.hash = next;
+}
+
+// Home: newer data in the sync folder is taken on open; data from another device that conflicts
+// with changes here is left to the choice in Cài đặt, with a note pointing there.
+function homeSync() {
+  if (!globalThis.kowairoDesktop?.sync) return;
+  syncTick().then((r) => {
+    if (r?.action === 'pull') return syncPull();
+    const note = document.getElementById('sync-note');
+    if (note && r?.action === 'offer') note.hidden = false;
+  }).catch(() => {});
+}
+
 function wireDesk() {
   const desk = globalThis.kowairoDesktop;
   if (!desk?.sync || !document.getElementById('sync-choose')) return;
@@ -418,17 +443,7 @@ function wireDesk() {
       : r.action === 'failed' ? `Không ghi được vào ${r.dir}.` : `Đang đồng bộ với ${r.dir}${r.exported ? `, lần ghi gần nhất ${when(r.exported)}` : ''}.`;
     if (r?.action === 'offer') document.querySelector('.sync').open = true;
   };
-  // Takes the folder's data whole. The screen is redrawn from it; what the redraw itself stores
-  // (derived data) must not count as a change made here, so the hash is taken afterwards.
-  const pull = async () => {
-    const info = await desk.sync.get(), text = await desk.sync.read();
-    try { importBackup(text); } catch (err) { status.textContent = err.message; return; }
-    saveSyncMeta({ hash: backupHash(), exported: info.exported });
-    player.pref = getVoicePref(); plan = null;
-    setTimeout(() => saveSyncMeta({ hash: backupHash(), exported: info.exported }), 800);
-    const next = getLang() ? `#/${getLang()}` : '#/welcome';
-    if (location.hash === next) route(); else location.hash = next;
-  };
+  const pull = () => syncPull(status);
   syncTick().then((r) => (r?.action === 'pull' ? pull() : show(r)));
   document.getElementById('sync-choose').addEventListener('click', async () => { if (await desk.sync.choose()) show(await syncTick()); });
   off.addEventListener('click', async () => { await desk.sync.off(); show(null); });
@@ -612,6 +627,16 @@ function renderHome() {
       <p class="level-goal">${esc(level.goal)}</p>
       <div class="groups">${level.units.map((u) => unitRow(state.lang, u, progress)).join('')}${testRow(level)}</div>
     </section>`).join('');
+  // Progress cards sit in the side column on wide screens; on narrower ones they follow the
+  // course, so the lessons are not pushed below a long column. DOM order matches what is seen.
+  const wide = WIDE_HOME.matches;
+  const progressCards = `${goalHtml(state.lang)}
+      ${statsHtml(state.lang)}
+      ${badgesHtml()}
+      ${profileHtml(state.lang)}
+      ${soundsCardHtml(state.lang)}
+      ${weakSoundsHtml(state.lang)}
+      ${viErrorsHtml(state.lang)}`;
   $app.innerHTML = `
     <main class="home">
       <div class="home-side">
@@ -620,11 +645,15 @@ function renderHome() {
           <h1 lang="${htmlLang(state.lang)}">${esc(lesson.name)}</h1>
           <p>Kowairo: ${esc(lesson.focus.toLowerCase())}.</p>
         </div>
-        <details class="menu" id="menu">
-          <summary>Đổi ngôn ngữ</summary>
-          <div class="menu-items" role="menu">${others}</div>
-        </details>
+        <div class="masthead-tools">
+          <details class="menu" id="menu">
+            <summary>Đổi ngôn ngữ</summary>
+            <div class="menu-items" role="menu">${others}</div>
+          </details>
+          <a class="settings-link" href="#/settings">Cài đặt</a>
+        </div>
       </header>
+      <p class="hint sync-note" id="sync-note" hidden><a href="#/settings">Thư mục đồng bộ có dữ liệu từ máy khác. Mở Cài đặt để chọn dữ liệu muốn giữ.</a></p>
       ${kowaSays(greeting(streak, takes), streak.doneToday ? 'happy' : streak.streak ? 'cheer' : 'calm')}
       <a class="today" href="#/${state.lang}/today/0">
         ${ringSvg(takes, DAILY_TAKES)}
@@ -634,13 +663,7 @@ function renderHome() {
       </a>
       ${fix.length >= 2 ? `<a class="fix-card" href="#/${state.lang}/fix/0"><span class="fix-icon" aria-hidden="true">🩹</span>
         <span><b>Sửa lỗi nhanh, khoảng 2 phút</b><span class="hint">${fix.length} mục bạn hay sai nhất. Sửa chỗ yếu là cách tiến bộ nhanh nhất.</span></span></a>` : ''}
-      ${goalHtml(state.lang)}
-      ${statsHtml(state.lang)}
-      ${badgesHtml()}
-      ${profileHtml(state.lang)}
-      ${soundsCardHtml(state.lang)}
-      ${weakSoundsHtml(state.lang)}
-      ${viErrorsHtml(state.lang)}
+      ${wide ? progressCards : ''}
       </div>
       <div class="home-main">
       ${levels}
@@ -713,12 +736,25 @@ function renderHome() {
         <p>Dùng micro của máy, giữ cách miệng một gang tay, ở chỗ yên tĩnh. Tai nghe Bluetooth nén âm thanh rất mạnh khi bật micro, nên tháo ra khi luyện.</p>
         <p>Âm thanh được phân tích ngay trên máy và không gửi đi đâu. App chạy được khi không có mạng.</p>
       </details>
-      ${globalThis.kowairoDesktop ? `<details class="note reminder">
-        <summary>Nhắc luyện hằng ngày</summary>
-        <p>Tới giờ đã chọn mà hôm đó bạn chưa luyện, app gửi một thông báo. App cần đang chạy (đóng cửa sổ vẫn được, miễn là chưa thoát hẳn).</p>
-        <p class="backup-row"><input type="time" id="reminder-time" aria-label="Giờ nhắc"><button type="button" class="start alt small" id="reminder-save">Lưu giờ nhắc</button>
-          <button type="button" class="linkish" id="reminder-off">Tắt nhắc</button><span id="reminder-status" role="status"></span></p>
-      </details>` : ''}
+      ${wide ? '' : `<div class="home-progress">${progressCards}</div>`}
+      </div>
+    </main>`;
+  announceBadges();
+  wireSoundsCard();
+  wireGoal();
+  homeSync();
+  // Close the menu when a click lands outside it.
+  $app.querySelector('.home').addEventListener('click', (e) => {
+    const menu = document.getElementById('menu');
+    if (menu.open && !menu.contains(e.target)) menu.open = false;
+  });
+}
+
+// Settings: look, voice, people on this device, reminder, sync and updates (desktop), backup, install.
+function renderSettings() {
+  $app.innerHTML = `<div class="practice" id="settings">
+    <header class="bar"><a class="bar-back" href="${getLang() ? `#/${getLang()}` : '#/welcome'}" aria-label="Về trang chính">${ICON.prev}</a><span class="bar-title">Cài đặt</span><span></span></header>
+    <main class="lesson settings">
       <details class="note look">
         <summary>Giao diện</summary>
         <p class="backup-row"><label>Màu nền <select id="ui-theme">${[['system', 'Theo máy'], ['light', 'Sáng'], ['dark', 'Tối']].map(([v, l]) => `<option value="${v}" ${getUiPref().theme === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -732,7 +768,12 @@ function renderHome() {
           <button type="button" class="start alt small" id="voice-test">Nghe thử</button></p>
       </details>` : ''}
       ${profilesHtml()}
-      <p class="hint about-link"><a href="#/about">Giới thiệu, quyền riêng tư và giấy phép</a></p>
+      ${globalThis.kowairoDesktop ? `<details class="note reminder">
+        <summary>Nhắc luyện hằng ngày</summary>
+        <p>Tới giờ đã chọn mà hôm đó bạn chưa luyện, app gửi một thông báo. App cần đang chạy (đóng cửa sổ vẫn được, miễn là chưa thoát hẳn).</p>
+        <p class="backup-row"><input type="time" id="reminder-time" aria-label="Giờ nhắc"><button type="button" class="start alt small" id="reminder-save">Lưu giờ nhắc</button>
+          <button type="button" class="linkish" id="reminder-off">Tắt nhắc</button><span id="reminder-status" role="status"></span></p>
+      </details>` : ''}
       ${globalThis.kowairoDesktop?.sync ? `<details class="note sync">
         <summary>Đồng bộ qua thư mục</summary>
         <p>Chọn một thư mục dùng chung giữa các máy (iCloud Drive, Dropbox, ổ mạng). App ghi toàn bộ tiến độ vào file kowairo-sync.json ở đó mỗi khi có thay đổi, và hỏi bạn khi thấy dữ liệu từ máy khác. Trên iPhone, dùng Sao lưu tiến độ, Nhập file để lấy file này. API key của Claude không nằm trong file.</p>
@@ -757,23 +798,15 @@ function renderHome() {
           <span id="backup-status" role="status"></span></p>
       </details>
       <p class="install"><button type="button" id="install-btn" hidden>Cài Kowairo vào máy</button>${IOS_BROWSER ? '<span class="menu-note">Để cài vào iPhone hoặc iPad: mở trang này bằng Safari, bấm nút Chia sẻ, rồi chọn "Thêm vào Màn hình chính".</span>' : ''}</p>
-      </div>
-    </main>`;
+      <p class="hint about-link"><a href="#/about">Giới thiệu, quyền riêng tư và giấy phép</a></p>
+    </main></div>`;
   wireInstall();
-  announceBadges();
-  wireSoundsCard();
   wireBackup();
-  wireGoal();
   wireProfiles();
   wireReminder();
   wireVoice();
   wireLook();
   wireDesk();
-  // Close the menu when a click lands outside it.
-  $app.querySelector('.home').addEventListener('click', (e) => {
-    const menu = document.getElementById('menu');
-    if (menu.open && !menu.contains(e.target)) menu.open = false;
-  });
 }
 
 // First launch (or "Chọn lại ngôn ngữ"): pick the one language to practise.
@@ -1773,6 +1806,7 @@ globalThis.kowairoDesktop?.onLookup?.(async (text) => {
   location.hash = i >= 0 ? practiceHref(lang, 'mine', i) : `#/${lang}/mine`;
 });
 window.addEventListener('resize', paintChart);
+WIDE_HOME.addEventListener('change', () => { if (state.screen === 'home') renderHome(); });
 applyUiPref();
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintChart);
 document.addEventListener('visibilitychange', () => {
