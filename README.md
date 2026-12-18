@@ -32,17 +32,19 @@ Install notes for each platform are in the release notes ([RELEASE_NOTES.md](REL
   device with the learner's own API key (`src/ai/claude.js`). Only text is sent; without a key, scripted
   conversations still work.
 
-Model files and libraries are fetched on first use (Hugging Face, jsDelivr) in the web app; the desktop
-app can carry them inside.
+Model files are fetched on first use from Hugging Face in the web app; the desktop app can carry them
+inside. The libraries the web app loads on first use (onnxruntime-web, kuromoji with its dictionary,
+pinyin-pro) are served from `vendor/` with the app; Transformers.js for speech recognition still comes
+from jsDelivr. See [vendor/README.md](vendor/README.md).
 
 ## Run the web app
 
 ```sh
 npm start          # python3 -m http.server 8080, then open http://localhost:8080
-npm test           # node --test, 79 unit tests, Node >= 20
+npm test           # node --test, 81 unit tests, Node >= 20
 ```
 
-No build step and no npm dependencies. The microphone needs a secure context (`localhost` or HTTPS). All
+No build step and no npm dependencies; `vendor/` is committed as fetched by `tools/vendor-fetch.sh`. The microphone needs a secure context (`localhost` or HTTPS). All
 paths are relative, so the folder can be served from a sub-path (GitHub Pages, Cloudflare Pages) as is.
 
 End-to-end check with Chrome's fake microphone (needs Python Playwright and Google Chrome):
