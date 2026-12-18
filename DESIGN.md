@@ -15,14 +15,14 @@ After any change to `styles.css`, run `npm run sw` so the offline cache picks it
 
 | Token | Role | Light | Dark |
 | --- | --- | --- | --- |
-| `--bg` | Canvas | `#faf8f5` | `#121420` |
-| `--surface` | Cards, raised panels | `#ffffff` | `#1a1d2b` |
-| `--track` | Segmented track, hover fill | `#f4f2ee` | `#222638` |
-| `--ink` / `--muted` | Text / secondary text | `#1e2230` / `#5b6070` | `#e8eaf2` / `#aab0c4` |
-| `--line` / `--line-strong` | Card border / control border | `#e4e0d8` / `#cfc9bd` | `#2c3145` / `#3d4360` |
-| `--model` | Brand: model melody, primary buttons, today banner, progress | `#3f57d1` | `#9aa8f0` |
-| `--model-strong` | Hover, streak chip | `#3247b4` | `#b4bff5` |
-| `--on-model` | Text on `--model` and `--ok` fills | `#ffffff` (6.0:1) | `#10183d` (7.6:1) |
+| `--bg` | Canvas | `#faf8f5` | `#12141c` |
+| `--surface` | Cards, raised panels | `#ffffff` | `#1a1d28` |
+| `--track` | Segmented track, hover fill | `#f4f2ee` | `#212536` |
+| `--ink` / `--muted` | Text / secondary text | `#1d2233` / `#4b5162` | `#e6e8f0` / `#b3b8c8` |
+| `--line` / `--line-strong` | Card border / control border | `#e4e0d8` / `#cfc9bd` | `#2c3142` / `#3d4360` |
+| `--model` | Brand: model melody, primary buttons, today banner, progress | `#3f57d1` | `#9aa8f2` |
+| `--model-strong` | Hover, streak chip | `#3246b2` | `#b6c0f6` |
+| `--on-model` | Text on `--model` and `--ok` fills | `#ffffff` (6.0:1) | `#10153a` (7.8:1) |
 | `--ok` | Right: match, correct sound, passed test | `#2e7d46` | `#8fd3a5` |
 | `--amber` | Unsure: stars, unclear sounds | `#8f6512` | `#f0b955` |
 | `--you` | The learner's voice; wrong | `#cf2f66` | `#ff7aa8` |
