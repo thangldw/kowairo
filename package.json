@@ -1,6 +1,6 @@
 {
   "name": "kowairo",
-  "version": "1.0.0-rc.4",
+  "version": "1.0.0-rc.5",
   "private": true,
   "type": "module",
   "description": "Offline-capable PWA for practising Japanese pitch accent, Mandarin tones and English word stress.",

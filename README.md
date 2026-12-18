@@ -7,7 +7,7 @@ and as a desktop app for macOS, Windows and Linux. The UI and explanations are i
 Recordings are analysed on the device and never uploaded. There is no server, account or analytics
 (see [PRIVACY.md](PRIVACY.md)).
 
-**Download:** [latest release](https://github.com/thangldw/kowairo/releases/latest) (v1.0.0-rc.4).
+**Download:** [latest release](https://github.com/thangldw/kowairo/releases/latest) (v1.0.0-rc.5).
 Install notes for each platform are in the release notes ([RELEASE_NOTES.md](RELEASE_NOTES.md)).
 
 ## What it does
