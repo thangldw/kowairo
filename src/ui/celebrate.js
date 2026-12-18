@@ -12,7 +12,7 @@ export function celebrate() {
   c.width = w * dpr; c.height = h * dpr;
   const g = c.getContext('2d'); g.scale(dpr, dpr);
   const css = getComputedStyle(document.documentElement);
-  const palette = COLORS.map((v) => css.getPropertyValue(v).trim() || '#0b7a75');
+  const palette = COLORS.map((v) => css.getPropertyValue(v).trim() || '#4d735b');
   const bits = Array.from({ length: 90 }, () => ({
     x: w / 2 + (Math.random() - 0.5) * w * 0.3, y: h * 0.35, vx: (Math.random() - 0.5) * 9, vy: -Math.random() * 9 - 4,
     r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.3, s: 5 + Math.random() * 5, col: palette[Math.floor(Math.random() * palette.length)],

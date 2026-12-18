@@ -1,19 +1,30 @@
-/* Kowairo. Two inks on a cool chalk ground: teal for the model melody, magenta for the
-   learner's voice. The staff is the one loud element; everything else stays quiet. */
+/* Kowairo. Sage on a warm off-white ground, shared with thangldw.github.io (see DESIGN.md):
+   sage for the model melody and primary actions, magenta for the learner's voice.
+   The staff is the one loud element; cards stay white, soft-bordered and lightly lifted. */
 
 :root {
-  --bg: #edf2f0;
+  --bg: #faf8f5;
   --surface: #ffffff;
-  --ink: #14212b;
-  --muted: #566772;
-  --line: #d3dcd9;
-  --line-strong: #b4c1bd;
-  --model: #0b7a75;
-  --model-soft: rgba(11, 122, 117, 0.16);
+  --track: #f4f2ee;
+  --ink: #1f2a23;
+  --muted: #5a645d;
+  --line: #e4e0d8;
+  --line-strong: #cfc9bd;
+  --model: #4d735b;
+  --model-strong: #3f604b;
+  --model-soft: rgba(77, 115, 91, 0.14);
+  --on-model: #ffffff;
   --you: #cf2f66;
   --native: #6a5acd;
   --warn: #8a5a00;
-  --radius: 14px;
+  --shadow: 0 1px 2px rgba(31, 42, 35, 0.04), 0 4px 14px -8px rgba(31, 42, 35, 0.12);
+  --shadow-lift: 0 2px 4px rgba(31, 42, 35, 0.05), 0 12px 26px -12px rgba(31, 42, 35, 0.2);
+  --tone-rose-bg: #fcf2f2; --tone-rose-line: #f2d9d9; --tone-rose-ink: #b04a4a;
+  --tone-mustard-bg: #fefaea; --tone-mustard-line: #f3e6b8; --tone-mustard-ink: #8f6512;
+  --tone-mint-bg: #f0faf3; --tone-mint-line: #cfead8; --tone-mint-ink: #2e7d46;
+  --tone-sky-bg: #f4f9ff; --tone-sky-line: #d6e6f6; --tone-sky-ink: #2f6aa3;
+  --radius: 20px;
+  --radius-control: 14px;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans CJK JP", "PingFang SC", sans-serif;
   --display: "Hiragino Mincho ProN", "Yu Mincho", "Songti SC", "Noto Serif CJK JP", "Noto Serif CJK SC", "Iowan Old Style", Georgia, serif;
   color-scheme: light dark;
@@ -26,31 +37,49 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0f1719;
-    --surface: #172225;
-    --ink: #e6eeec;
-    --muted: #93a4a8;
-    --line: #27363b;
-    --line-strong: #3b4d53;
-    --model: #4fd1c5;
-    --model-soft: rgba(79, 209, 197, 0.18);
+    --bg: #121713;
+    --surface: #1a211c;
+    --track: #202923;
+    --ink: #e7ece8;
+    --muted: #a9b5ad;
+    --line: #2c3730;
+    --line-strong: #3d4a41;
+    --model: #8cc0a0;
+    --model-strong: #a6d0b5;
+    --model-soft: rgba(140, 192, 160, 0.16);
+    --on-model: #0f2418;
     --you: #ff7aa8;
     --native: #a99cff;
     --warn: #f0c36a;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-lift: 0 10px 24px -12px rgba(0, 0, 0, 0.6);
+    --tone-rose-bg: #2a1d1f; --tone-rose-line: #45302f; --tone-rose-ink: #f0a3a3;
+    --tone-mustard-bg: #29241a; --tone-mustard-line: #463d24; --tone-mustard-ink: #e8c46a;
+    --tone-mint-bg: #1b2a20; --tone-mint-line: #2c4434; --tone-mint-ink: #8fd3a5;
+    --tone-sky-bg: #1a2430; --tone-sky-line: #2b3b4d; --tone-sky-ink: #9cc4ec;
   }
 }
 :root[data-theme="dark"] {
-    --bg: #0f1719;
-    --surface: #172225;
-    --ink: #e6eeec;
-    --muted: #93a4a8;
-    --line: #27363b;
-    --line-strong: #3b4d53;
-    --model: #4fd1c5;
-    --model-soft: rgba(79, 209, 197, 0.18);
+    --bg: #121713;
+    --surface: #1a211c;
+    --track: #202923;
+    --ink: #e7ece8;
+    --muted: #a9b5ad;
+    --line: #2c3730;
+    --line-strong: #3d4a41;
+    --model: #8cc0a0;
+    --model-strong: #a6d0b5;
+    --model-soft: rgba(140, 192, 160, 0.16);
+    --on-model: #0f2418;
     --you: #ff7aa8;
     --native: #a99cff;
     --warn: #f0c36a;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-lift: 0 10px 24px -12px rgba(0, 0, 0, 0.6);
+    --tone-rose-bg: #2a1d1f; --tone-rose-line: #45302f; --tone-rose-ink: #f0a3a3;
+    --tone-mustard-bg: #29241a; --tone-mustard-line: #463d24; --tone-mustard-ink: #e8c46a;
+    --tone-mint-bg: #1b2a20; --tone-mint-line: #2c4434; --tone-mint-ink: #8fd3a5;
+    --tone-sky-bg: #1a2430; --tone-sky-line: #2b3b4d; --tone-sky-ink: #9cc4ec;
 }
 
 * { box-sizing: border-box; }
@@ -554,7 +583,7 @@ svg {
   padding: 1.1rem 1.25rem 1.15rem;
   border-radius: var(--radius);
   background: var(--model);
-  color: #fff;
+  color: var(--on-model);
   text-decoration: none;
 }
 
@@ -562,10 +591,6 @@ svg {
 .today-sub { display: block; margin-top: 0.3rem; font-size: 0.93rem; opacity: 0.9; }
 .lang-tabs { margin-bottom: 0.75rem; }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .today { color: #06201e; }
-}
-:root[data-theme="dark"] .today { color: #06201e; }
 
 /* ---------- corrective steps ---------- */
 
@@ -618,7 +643,7 @@ svg {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: 0 12px 32px rgba(10, 30, 35, 0.18);
+  box-shadow: var(--shadow-lift);
 }
 
 .menu-items a, .menu-items button {
@@ -756,7 +781,7 @@ button, a, summary, label { touch-action: manipulation; }
 .word-ear { margin: 0.9rem 0 0; }
 .word-ear button { font: inherit; font-size: 0.93rem; padding: 0.45rem 1rem; border: 1.5px solid var(--model); border-radius: 999px; background: none; color: var(--model); cursor: pointer; }
 .rate { flex-wrap: wrap; }
-.ear-options button.is-answer { background: var(--model); border-color: var(--model); color: var(--surface); opacity: 1; }
+.ear-options button.is-answer { background: var(--model); border-color: var(--model); color: var(--on-model); opacity: 1; }
 .ear-options button.is-wrong { border-color: var(--you); color: var(--you); }
 .result[data-ear="right"] h2 { color: var(--model); }
 .result[data-ear="wrong"] h2 { color: var(--you); }
@@ -778,7 +803,7 @@ button, a, summary, label { touch-action: manipulation; }
 
 .go-count { margin: 0 0 0.55rem; color: var(--muted); }
 .go-count b { color: var(--ink); font: 600 1.6rem/1 var(--display); margin-right: 0.15rem; }
-.lesson-go .start { display: block; margin: 1rem 0 0; text-align: center; background: var(--model); border-color: var(--model); color: #fff; }
+.lesson-go .start { display: block; margin: 1rem 0 0; text-align: center; background: var(--model); border-color: var(--model); color: var(--on-model); }
 .lesson-go .lesson-kind { margin: 0.8rem 0 0; font-size: 0.85rem; }
 
 .lesson-list-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.4rem 1rem; margin: 2.25rem 0 0.8rem; }
@@ -806,7 +831,7 @@ button, a, summary, label { touch-action: manipulation; }
   transition: transform 120ms ease, box-shadow 120ms ease;
 }
 
-.card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(10, 30, 35, 0.1); }
+.card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); }
 .card-top { display: flex; align-items: center; gap: 0.1rem; color: var(--muted); font-size: 0.82rem; line-height: 1.25; }
 .card-top .mem { flex: none; margin-right: 0.45rem; }
 .card-head { margin-top: 0.45rem; font: 600 2rem/1.15 var(--display); overflow-wrap: anywhere; }
@@ -883,7 +908,7 @@ button, a, summary, label { touch-action: manipulation; }
 
 /* ---------- result: score dial and per-unit breakdown ---------- */
 
-:root { --amber: #b26a00; }
+:root { --amber: #8f6512; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { --amber: #f0b955; }
 }
@@ -1209,11 +1234,11 @@ label.linkish { cursor: pointer; }
 .today {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, var(--model), color-mix(in srgb, var(--model) 55%, var(--native)));
-  box-shadow: 0 8px 24px -12px var(--model);
+  background: var(--model);
+  box-shadow: var(--shadow);
   transition: transform 160ms ease, box-shadow 160ms ease;
 }
-.today:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -14px var(--model); }
+.today:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); }
 .today::after {
   content: ""; position: absolute; right: -2.5rem; top: -2.5rem; width: 9rem; height: 9rem; border-radius: 50%;
   background: radial-gradient(circle, rgba(255,255,255,0.22), transparent 70%); pointer-events: none;
@@ -1293,3 +1318,91 @@ label.linkish { cursor: pointer; }
 }
 svg.kowa { width: 72px; height: 72px; fill: none; stroke: none; }
 .ring svg { width: 56px; height: 56px; }
+
+/* ---------- sage look: shared with thangldw.github.io (tokens in :root, see DESIGN.md) ---------- */
+
+/* Raised white surfaces: thin warm border, very light shadow, large radius. */
+.groups, .staff, .lesson-items:not(.cards), .lesson-go, .fix, .card, .badge, .kowa-bubble,
+.free-rows li, .talk-turns li, .lang-pick .lang-tab {
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.card { border-radius: 16px; }
+.card-set { border-radius: 18px; }
+.card-set .card { border-radius: 14px; box-shadow: none; }
+.free-rows li { border-left: 4px solid var(--model); }
+.free-rows li.fix { border-left-color: var(--you); }
+.group { transition: background-color 120ms ease; }
+.group:hover { background: color-mix(in srgb, var(--model) 6%, var(--surface)); }
+
+/* Home side column: each block is its own white card. */
+.home-side > .stats, .home-side > .goal, .home-side > .badges, .home-side > .profile, .home-side > .weak-sounds {
+  margin: 0 0 1rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.home-side > .stats > :first-child, .home-side > .profile > :first-child { margin-top: 0; }
+.home-side > .weak-sounds h2 { margin-top: 0; }
+
+/* Today: the sage hero banner, white text and a translucent streak chip. */
+.today {
+  padding: 1.35rem 1.5rem 1.4rem;
+  border-radius: 24px;
+}
+.today:hover { background: var(--model-strong); }
+.streak-chip { background: var(--model-strong); }
+.today:hover .streak-chip { background: var(--model); }
+.lang-pick .lang-tab[aria-current] .lang-focus { opacity: 0.92; }
+
+/* Pastel tone cards. */
+.fix-card { border-radius: var(--radius); background: var(--tone-rose-bg); border-color: var(--tone-rose-line); box-shadow: var(--shadow); }
+.badge.earned { background: var(--tone-mustard-bg); border-color: var(--tone-mustard-line); }
+.explain { background: var(--tone-mint-bg); border: 1px solid var(--tone-mint-line); border-radius: 14px; }
+.talk-me { background: var(--tone-mint-bg) !important; border-color: var(--tone-mint-line); }
+
+/* Buttons: sage primary, white secondary, rounded rectangles. */
+.start {
+  border-color: var(--model);
+  border-radius: var(--radius-control);
+  background: var(--model);
+  color: var(--on-model);
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.start:hover { background: var(--model-strong); border-color: var(--model-strong); }
+.start.alt { border-color: var(--line-strong); background: var(--surface); color: var(--ink); }
+.start.alt:hover { background: var(--track); border-color: var(--line-strong); }
+.install button { border-color: var(--line-strong); border-radius: var(--radius-control); background: var(--surface); }
+
+/* Chips and toggles: white pills; the pressed one turns sage. */
+.rate button, .chips button, .word-set a { background: var(--surface); border-color: var(--line); }
+.rate button[aria-pressed="true"], .chips button[aria-pressed="true"] { background: var(--model); border-color: var(--model); color: var(--on-model); }
+
+/* Language menu: a soft segmented-track pill; open shows white. */
+.menu summary { border-color: transparent; background: var(--track); color: var(--ink); }
+.menu[open] summary { background: var(--surface); border-color: var(--line); color: var(--ink); box-shadow: var(--shadow); }
+.menu-items { border-radius: 16px; }
+.menu-items a, .menu-items button { border-radius: 12px; }
+.menu-items a:hover, .menu-items button:hover { background: var(--track); }
+
+/* First launch language pick: white cards, the current one in sage. */
+.lang-pick .lang-tab { border-radius: var(--radius); }
+.lang-pick .lang-tab[aria-current] { background: var(--model); border-color: var(--model); color: var(--on-model); }
+
+/* Progress bars: rounded, a little thicker. */
+.group-bar, .fit-bar, .badge-bar { height: 6px; border-radius: 999px; }
+.group-bar span, .fit-bar span, .badge-bar span, .goal-bar span { border-radius: inherit; }
+.memory-bar, .memory-bar.big, .goal-bar { border-radius: 999px; }
+.session-bar span { border-radius: 999px; }
+
+/* Bottom action bar sits on the canvas with a soft edge. */
+.actions { background: color-mix(in srgb, var(--bg) 92%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+
+/* Form fields share the card look. */
+.key-form input, .mine-form textarea, .mine-form input, .goal-form select, .goal-form input, .voice-pref select, .look select {
+  border-radius: 12px; border-color: var(--line); background: var(--surface);
+}
+
+@media (prefers-reduced-motion: reduce) { .group, .start { transition: none; } }
