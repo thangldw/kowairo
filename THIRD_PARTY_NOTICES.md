@@ -14,9 +14,12 @@ Kowairo uses the models, libraries and data below. The same list is shown in the
 
 ## Libraries
 
+The web app serves these from `vendor/`, except Transformers.js, (fetched from npm by `tools/vendor-fetch.sh`; each folder keeps
+the package's licence file where the package ships one). The desktop app carries its own copies.
+
 | Library | Licence |
 |---|---|
-| [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) | MIT |
+| [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1 | MIT, Copyright (c) Microsoft Corporation |
 | [Transformers.js](https://github.com/huggingface/transformers.js) 4.3.2 | Apache-2.0 |
 | [kuromoji.js](https://github.com/takuyaa/kuromoji.js) 0.1.2 | Apache-2.0; its dictionary is IPADIC under the IPADIC licence (notice reproduced in the kuromoji package) |
 | [pinyin-pro](https://github.com/zh-lx/pinyin-pro) 3.29.5 | MIT |

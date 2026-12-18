@@ -2,7 +2,7 @@
 // Requests are answered from cache and refreshed in the background, so a new deploy shows up
 // on the second load. Bump VERSION when files are added or removed.
 
-const VERSION = 'kowairo-v28';
+const VERSION = 'kowairo-v29';
 const ASSETS = [
   './',
   'index.html',
@@ -91,13 +91,16 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
 
-// Caches that outlive app updates: the sound-scoring runtime and the downloaded model.
+// Caches that outlive app updates: the libraries in vendor/ and the downloaded model.
 const KEEP = ['kowairo-runtime', 'kowairo-phoneme-model'];
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && !KEEP.includes(k)).map((k) => caches.delete(k))))
+      // up to v28 onnxruntime-web came from jsDelivr; those copies are no longer used
+      .then(() => caches.open('kowairo-runtime'))
+      .then(async (c) => Promise.all((await c.keys()).filter((r) => r.url.includes('/npm/onnxruntime-web@')).map((r) => c.delete(r))))
       .then(() => self.clients.claim()),
   );
 });
@@ -105,17 +108,19 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
-  // The optional sound-scoring runtime comes from a CDN at a pinned version: keep it once fetched,
-  // so the feature also works offline. The model itself is cached by the page (src/phoneme/engine.js).
-  if (req.url.includes('/npm/onnxruntime-web@')) {
+  // vendor/ (onnxruntime-web, kuromoji, pinyin-pro; about 33 MB) is not precached:
+  // each library is kept the first time a feature loads it, so it then works offline. Folder names
+  // carry the version, so a kept file never goes stale. Models are cached by the page (src/phoneme/engine.js).
+  const url = new URL(req.url);
+  if (url.origin === self.location.origin && url.pathname.includes('/vendor/') && !url.pathname.includes('/src/vendor/')) {
     e.respondWith(caches.open('kowairo-runtime').then(async (cache) => (await cache.match(req)) || fetch(req).then((res) => {
       if (res.ok) cache.put(req, res.clone());
       return res;
     })));
     return;
   }
-  if (new URL(req.url).origin !== self.location.origin) return;
-  if (new URL(req.url).pathname.includes('/models/')) return; // large model files are cached by the page, not here
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.includes('/models/')) return; // large model files are cached by the page, not here
   e.respondWith(
     caches.open(VERSION).then(async (cache) => {
       const hit = await cache.match(req, { ignoreSearch: true });
