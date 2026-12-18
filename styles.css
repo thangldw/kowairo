@@ -1304,7 +1304,7 @@ label.linkish { cursor: pointer; }
 .ring { grid-column: 2; grid-row: 1 / span 3; align-self: center; position: relative; width: 56px; height: 56px; }
 .ring circle:last-of-type { transition: stroke-dashoffset 900ms cubic-bezier(.2,.8,.2,1); }
 .ring-n { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.95rem; }
-.ring-n small { font-size: 0.65rem; opacity: 0.8; font-weight: 600; }
+.ring-n small { font-size: 0.65rem; opacity: 0.92; font-weight: 600; }
 
 .fix-card {
   display: flex; align-items: center; gap: 0.8rem; margin: 0 0 1rem; padding: 0.8rem 1rem; border-radius: 16px;
@@ -1340,7 +1340,7 @@ svg.kowa { width: 72px; height: 72px; fill: none; stroke: none; }
 .group:hover { background: color-mix(in srgb, var(--model) 6%, var(--surface)); }
 
 /* Home side column: each block is its own white card. */
-.home-side > .stats, .home-side > .goal, .home-side > .badges, .home-side > .profile, .home-side > .weak-sounds {
+:is(.home-side, .home-progress) > :is(.stats, .goal, .badges, .profile, .weak-sounds) {
   margin: 0 0 1rem;
   padding: 1rem 1.15rem;
   border: 1px solid var(--line);
@@ -1348,8 +1348,8 @@ svg.kowa { width: 72px; height: 72px; fill: none; stroke: none; }
   background: var(--surface);
   box-shadow: var(--shadow);
 }
-.home-side > .stats > :first-child, .home-side > .profile > :first-child { margin-top: 0; }
-.home-side > .weak-sounds h2 { margin-top: 0; }
+:is(.home-side, .home-progress) > :is(.stats, .profile) > :first-child { margin-top: 0; }
+:is(.home-side, .home-progress) > .weak-sounds h2 { margin-top: 0; }
 
 /* Today: the blue hero banner, white text and a translucent streak chip. */
 .today {
@@ -1410,3 +1410,41 @@ svg.kowa { width: 72px; height: 72px; fill: none; stroke: none; }
 }
 
 @media (prefers-reduced-motion: reduce) { .group, .start { transition: none; } }
+
+/* ---------- usability pass: settings screen, phone home order, touch sizes ---------- */
+
+/* Language menu and Cài đặt side by side; they drop below the title on narrow phones. */
+.masthead.with-menu { flex-wrap: wrap; }
+.masthead-tools { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-start; }
+.menu summary, .settings-link { display: inline-flex; align-items: center; min-height: 2.75rem; box-sizing: border-box; }
+.settings-link {
+  padding: 0.5rem 1rem;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  background: var(--track);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.settings-link:hover { background: var(--surface); border-color: var(--line); }
+.sync-note { margin: 0 0 1rem; }
+
+/* Phone and tablet: progress cards follow the course. */
+.home-progress { margin-top: 2.25rem; }
+
+/* Settings screen: each panel is a white card whose title row is a full touch target. */
+.settings .note {
+  margin: 0 0 0.75rem;
+  padding: 0.25rem 1.15rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.settings .note summary { display: flex; align-items: center; min-height: 2.75rem; font-weight: 600; font-size: 1rem; }
+.settings .note[open] { padding-bottom: 0.75rem; }
+.settings .install, .settings .about-link { margin-top: 1.25rem; }
+
+/* Chips and self-rating buttons reach the 44px touch target; the pressed chip's count stays readable. */
+.rate button, .chips button { min-height: 2.75rem; }
+.chips button[aria-pressed="true"] small { opacity: 0.92; }
