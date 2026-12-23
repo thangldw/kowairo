@@ -7,8 +7,9 @@ app (PWA) and as a desktop app for macOS, Windows and Linux. The UI and explanat
 Recordings are analysed on the device and never uploaded. There is no server, account or analytics
 (see [PRIVACY.md](PRIVACY.md)).
 
-**Download:** [latest release](https://github.com/thangldw/kowairo/releases/latest) (v1.0.0-rc.5).
-Install notes for each platform are in [RELEASE_NOTES.md](RELEASE_NOTES.md).
+**Download:** [v1.0.0-rc.1 pre-release](https://github.com/thangldw/kowairo/releases/tag/v1.0.0-rc.1), macOS only
+(Apple Silicon and Intel). The source is at 1.0.0-rc.5, which has not been published yet; Windows and Linux
+builds can be made from source. [RELEASE_NOTES.md](RELEASE_NOTES.md) describes rc.5.
 
 ## Features
 
