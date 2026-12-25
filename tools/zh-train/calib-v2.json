@@ -1,0 +1,292 @@
+{
+ "lang": "zh",
+ "win": 0.5,
+ "toneOk": 0.3,
+ "toneWin": 0.5,
+ "defaultThreshold": 0.5,
+ "toneThreshold": {
+  "3": 0.5,
+  "2": 0.5,
+  "4": 0.5,
+  "1": 0.5,
+  "5": 0.5
+ },
+ "segments": {
+  "a": {
+   "threshold": 0.5,
+   "n": 185
+  },
+  "ai": {
+   "threshold": 0.5,
+   "n": 204
+  },
+  "an": {
+   "threshold": 0.5,
+   "n": 146
+  },
+  "ang": {
+   "threshold": 0.5,
+   "n": 155
+  },
+  "ao": {
+   "threshold": 0.5,
+   "n": 135
+  },
+  "b": {
+   "threshold": 0.5,
+   "n": 241
+  },
+  "c": {
+   "threshold": 0.5,
+   "n": 66
+  },
+  "ch": {
+   "threshold": 0.5,
+   "n": 110
+  },
+  "d": {
+   "threshold": 0.5,
+   "n": 559
+  },
+  "e": {
+   "threshold": 0.5,
+   "n": 533
+  },
+  "ei": {
+   "threshold": 0.5,
+   "n": 168
+  },
+  "en": {
+   "threshold": 0.5,
+   "n": 169
+  },
+  "eng": {
+   "threshold": 0.5,
+   "n": 140
+  },
+  "er": {
+   "threshold": 0.5,
+   "n": 41
+  },
+  "f": {
+   "threshold": 0.5,
+   "n": 123
+  },
+  "g": {
+   "threshold": 0.5,
+   "n": 215
+  },
+  "h": {
+   "threshold": 0.5,
+   "n": 232
+  },
+  "i": {
+   "threshold": 0.5,
+   "n": 620
+  },
+  "ia": {
+   "threshold": 0.5,
+   "n": 37
+  },
+  "ian": {
+   "threshold": 0.5,
+   "n": 139
+  },
+  "iang": {
+   "threshold": 0.5,
+   "n": 89
+  },
+  "iao": {
+   "threshold": 0.5,
+   "n": 70
+  },
+  "ie": {
+   "threshold": 0.5,
+   "n": 90
+  },
+  "in": {
+   "threshold": 0.5,
+   "n": 96
+  },
+  "ing": {
+   "threshold": 0.5,
+   "n": 144
+  },
+  "iu": {
+   "threshold": 0.5,
+   "n": 38
+  },
+  "j": {
+   "threshold": 0.5,
+   "n": 309
+  },
+  "k": {
+   "threshold": 0.5,
+   "n": 127
+  },
+  "l": {
+   "threshold": 0.5,
+   "n": 269
+  },
+  "m": {
+   "threshold": 0.5,
+   "n": 184
+  },
+  "n": {
+   "threshold": 0.5,
+   "n": 103
+  },
+  "o": {
+   "threshold": 0.5,
+   "n": 36
+  },
+  "ong": {
+   "threshold": 0.5,
+   "n": 189
+  },
+  "ou": {
+   "threshold": 0.5,
+   "n": 100
+  },
+  "p": {
+   "threshold": 0.5,
+   "n": 56
+  },
+  "q": {
+   "threshold": 0.5,
+   "n": 149
+  },
+  "r": {
+   "threshold": 0.5,
+   "n": 106
+  },
+  "s": {
+   "threshold": 0.5,
+   "n": 74
+  },
+  "sh": {
+   "threshold": 0.5,
+   "n": 308
+  },
+  "t": {
+   "threshold": 0.5,
+   "n": 187
+  },
+  "u": {
+   "threshold": 0.5,
+   "n": 344
+  },
+  "u:": {
+   "threshold": 0.5,
+   "n": 21
+  },
+  "u:e": {
+   "threshold": 0.5,
+   "n": 5
+  },
+  "ua": {
+   "threshold": 0.5,
+   "n": 27
+  },
+  "uai": {
+   "threshold": 0.5,
+   "n": 8
+  },
+  "uan": {
+   "threshold": 0.5,
+   "n": 76
+  },
+  "uang": {
+   "threshold": 0.5,
+   "n": 25
+  },
+  "ue": {
+   "threshold": 0.5,
+   "n": 30
+  },
+  "ui": {
+   "threshold": 0.5,
+   "n": 96
+  },
+  "un": {
+   "threshold": 0.5,
+   "n": 45
+  },
+  "uo": {
+   "threshold": 0.5,
+   "n": 172
+  },
+  "w": {
+   "threshold": 0.5,
+   "n": 161
+  },
+  "x": {
+   "threshold": 0.5,
+   "n": 241
+  },
+  "ya": {
+   "threshold": 0.5,
+   "n": 9
+  },
+  "yan": {
+   "threshold": 0.5,
+   "n": 19
+  },
+  "yang": {
+   "threshold": 0.5,
+   "n": 13
+  },
+  "yao": {
+   "threshold": 0.5,
+   "n": 37
+  },
+  "ye": {
+   "threshold": 0.5,
+   "n": 17
+  },
+  "yi": {
+   "threshold": 0.5,
+   "n": 136
+  },
+  "yin": {
+   "threshold": 0.5,
+   "n": 27
+  },
+  "ying": {
+   "threshold": 0.5,
+   "n": 32
+  },
+  "yong": {
+   "threshold": 0.5,
+   "n": 26
+  },
+  "you": {
+   "threshold": 0.5,
+   "n": 92
+  },
+  "yu": {
+   "threshold": 0.5,
+   "n": 58
+  },
+  "yuan": {
+   "threshold": 0.5,
+   "n": 30
+  },
+  "yue": {
+   "threshold": 0.5,
+   "n": 8
+  },
+  "yun": {
+   "threshold": 0.5,
+   "n": 3
+  },
+  "z": {
+   "threshold": 0.5,
+   "n": 145
+  },
+  "zh": {
+   "threshold": 0.5,
+   "n": 331
+  }
+ }
+}

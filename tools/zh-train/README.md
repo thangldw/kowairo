@@ -13,7 +13,23 @@ It replaces the Mandarin model whose licence is unstated:
 - Each session ends with `model_q4.onnx`, `vocab.json` and `eval-fleurs.zip` (log-probabilities on
   FLEURS Mandarin dev, which is not in the training data).
 
-Compare with the current model on the same clips and measures:
+## Run v2 result (2026-12-25)
+
+10,586 of 10,586 steps (two Kaggle sessions, Kaggle notebook version 4). Compared with the current
+model on the same clips, rule `ok >= 0.3, wrong >= 0.5`, held-out half of each FLEURS split:
+
+| Measure | dev old | dev v2 | test old | test v2 |
+|---|---|---|---|---|
+| Tone recognised on native speech | 85.8% | 97.4% | 85.3% | 96.6% |
+| Natives wrongly flagged | 10.2% | 2.1% | 10.0% | 2.6% |
+| Wrong tone flagged (target tone swapped) | 91.4% | 98.8% | 90.7% | 98.4% |
+| Native initials and finals under threshold | 4.2% | 1.5% | 3.7% | 1.5% |
+
+`calib-v2.json` holds the thresholds, calibrated on dev. They belong to the v2 model only: copy them into
+`CALIB.zh` in `src/phoneme/calib.js` in the same change that pins the published model in
+`src/phoneme/engine.js`. Still open: publishing (`publish.py`, needs `HF_TOKEN`).
+
+## Compare with the current model on the same clips and measures:
 
     cd ../phon && python3 ../kowairo/tools/zh-train/compare.py eval-fleurs.zip <new vocab.json> lpq_zh root/zhm/vocab.json /tmp/cmp
 
