@@ -1,0 +1,10 @@
+{
+ "data": "THCHS-30 (OpenSLR 18), AISHELL-3 (OpenSLR 93) and AISHELL-1 (OpenSLR 33), Apache-2.0; about 300 hours",
+ "splits": ["dev", "test"],
+ "rows": [
+  ["Tone recognised on native speech", "97.4%", "85.8%", "96.6%", "85.3%"],
+  ["Natives wrongly flagged", "2.1%", "10.2%", "2.6%", "10.0%"],
+  ["Wrong tone flagged (target tone swapped)", "98.8%", "91.4%", "98.4%", "90.7%"],
+  ["Native initials and finals under threshold", "1.5%", "4.2%", "1.5%", "3.7%"]
+ ]
+}

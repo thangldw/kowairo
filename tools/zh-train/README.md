@@ -27,7 +27,8 @@ model on the same clips, rule `ok >= 0.3, wrong >= 0.5`, held-out half of each F
 
 `calib-v2.json` holds the thresholds, calibrated on dev. They belong to the v2 model only: copy them into
 `CALIB.zh` in `src/phoneme/calib.js` in the same change that pins the published model in
-`src/phoneme/engine.js`. Still open: publishing (`publish.py`, needs `HF_TOKEN`).
+`src/phoneme/engine.js`. Still open: publishing: run the Kaggle
+notebook `kowairo-zh-publish` with the secret `HF_TOKEN` attached; it prints the commit to pin.
 
 ## Compare with the current model on the same clips and measures:
 
