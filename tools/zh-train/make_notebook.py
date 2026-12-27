@@ -1,6 +1,7 @@
 # Writes the Kaggle notebooks (train.py and the token table inside each):
 #   kowairo-zh-data-a.ipynb, kowairo-zh-data-b.ipynb  CPU: download and convert corpora, save as output
 #   kowairo-zh-train.ipynb                           GPU: train run v2 on all corpora from the v1 model
+#   kowairo-zh-publish.ipynb                         CPU: upload the trained model to Hugging Face
 import json, os
 here = os.path.dirname(os.path.abspath(__file__))
 src = open(f'{here}/train.py').read()
@@ -48,3 +49,20 @@ Train tiếp model nhận dạng âm đầu, vần và thanh điệu pinyin trê
 `metrics.json`, `eval-fleurs.zip` (FLEURS dev) và `eval-fleurs-test.zip` (FLEURS test).
 """, {'run': 'v2', 'corpora': ['thchs30', 'aishell3', 'aishell1'], 'epochs': 2, 'lr': 3e-5, 'head_lr': 1e-4,
       'warmup': 300, 'budget_hours': 11.0, 'fleurs_splits': ['dev', 'test']}, gpu=True)
+
+PUBLISH = f"""import glob, os, subprocess, sys
+os.makedirs('/kaggle/working/src', exist_ok=True)
+open('/kaggle/working/src/publish.py', 'w').write({open(f'{here}/publish.py').read()!r})
+open('/kaggle/working/src/metrics.json', 'w').write({open(f'{here}/metrics-v2.json').read()!r})
+model, = glob.glob('/kaggle/input/**/model_q4.onnx', recursive=True)
+os.makedirs('/kaggle/working/model', exist_ok=True)
+for f in ('model_q4.onnx', 'vocab.json'):
+    os.symlink(os.path.join(os.path.dirname(model), f), f'/kaggle/working/model/{{f}}')
+subprocess.run([sys.executable, '/kaggle/working/src/publish.py', '/kaggle/working/model', '/kaggle/working/src/metrics.json'], check=True)
+"""
+nb = {'cells': [
+    {'cell_type': 'markdown', 'metadata': {}, 'source': 'Uploads the output of `kowairo-zh-train` to Hugging Face. Attach the secret `HF_TOKEN` (Add-ons → Secrets), Internet **On**.'},
+    {'cell_type': 'code', 'metadata': {}, 'execution_count': None, 'outputs': [], 'source': PUBLISH}],
+    'metadata': {'kernelspec': {'name': 'python3', 'display_name': 'Python 3', 'language': 'python'}, 'language_info': {'name': 'python'}},
+    'nbformat': 4, 'nbformat_minor': 5}
+json.dump(nb, open(f'{here}/kowairo-zh-publish.ipynb', 'w'), ensure_ascii=False, indent=1)
