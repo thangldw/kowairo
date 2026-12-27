@@ -163,6 +163,47 @@ with sync_playwright() as p:
         if not ok: failures.append(('sentence-practice', errs))
         b.close()
 
+    # Thirty days on: Hôm nay asks for the check again; afterwards both recordings can be heard side by side.
+    if mine():
+        b, page, errs = launch('voice-en')
+        use = lambda wav: page.evaluate("(x) => { window.__mic = x; }", base64.b64encode(open(f'{WAVS}/{wav}.wav', 'rb').read()).decode())
+        aria = lambda n: page.wait_for_function(f"document.querySelector('.step-bar')?.getAttribute('aria-valuenow') === '{n}'", timeout=20000)
+        def check():
+            page.goto(BASE + '#/en/measure'); page.click('#begin')
+            for _ in range(4): page.click('#hum'); page.click('[data-ear] >> nth=0'); page.click('#go')
+            page.click('#rec'); aria(5); page.click('#skip'); aria(6); page.click('#skip'); page.wait_for_selector('#voice .axes')
+        page.goto(BASE + '#/en'); page.wait_for_selector('#today'); check()
+        early = page.locator('.change').count()
+        # Move that check and its recording 31 days back.
+        page.evaluate("""async () => {
+            const k = 'kowairo.progress.v1', d = JSON.parse(localStorage[k]), c = d.voice.en[0], was = c.day, t = new Date(); t.setDate(t.getDate() - 31);
+            c.day = t.toLocaleDateString('sv'); c.levels.ear = 1; c.ears = [false, false, false, false]; localStorage[k] = JSON.stringify(d);
+            const db = await new Promise((ok) => { const r = indexedDB.open('kowairo-takes', 1); r.onsuccess = () => ok(r.result); });
+            const s = db.transaction('takes', 'readwrite').objectStore('takes');
+            await new Promise((ok) => { s.openCursor().onsuccess = (e) => { const q = e.target.result; if (!q) return ok(); if (q.key.includes(was)) s.put({ ...q.value, key: q.key.replace(was, c.day), day: c.day }); q.continue(); }; });
+        }""")
+        page.goto('about:blank'); page.goto(BASE + '#/en'); page.wait_for_selector('#today .melody'); plan = page.get_attribute('#today', 'data-plan'); page.screenshot(path=f'{SHOTS}/recheck-today.png')
+        check(); page.wait_for_selector('[data-then="0"]:not([hidden])'); page.wait_for_selector('[data-now="0"]:not([hidden])'); page.click('[data-then="0"]')
+        text = page.inner_text('.change'); page.screenshot(path=f'{SHOTS}/recheck-voice.png', full_page=True)
+        page.goto(BASE + '#/en'); page.wait_for_selector('#today .melody'); after = page.get_attribute('#today', 'data-plan')
+        ok = early == 0 and plan == 'recheck' and 'Sau 31 ngày' in text and after != 'recheck' and not errs
+        print(f"{'PASS' if ok else 'FAIL'} measuring again: offered {plan}, then {after}; {text!r} {errs}")
+        if not ok: failures.append(('recheck', errs))
+        b.close()
+
+    # Another reader of the same sentence: a new melody, the same words.
+    if mine():
+        b, page, errs = launch('voice-en07')
+        page.goto(BASE + '#/en/sentence/07'); page.wait_for_selector('#sentence .melody')
+        line = lambda: page.get_attribute('.mel-line', 'd')
+        words = lambda: page.locator('.say-stage text').all_text_contents()
+        a, wa = line(), words(); page.click('#voice'); page.wait_for_function("(a) => document.querySelector('.mel-line').getAttribute('d') !== a", arg=a); wb = words()
+        page.click('#rec'); page.wait_for_function("document.getElementById('say-msg')?.dataset.key", timeout=20000); key = page.get_attribute('#say-msg', 'data-key')
+        ok = wa == wb and key not in ('', 'blocked') and not errs
+        print(f"{'PASS' if ok else 'FAIL'} another reader: {len(wb)} words, take judged {key} {errs}")
+        if not ok: failures.append(('other-reader', errs))
+        b.close()
+
     # The loop: another sentence is not accepted, then every phrase, then the whole, then before and after.
     if mine():
         b, page, errs = launch('voice-en')

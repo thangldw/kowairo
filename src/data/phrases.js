@@ -31,16 +31,16 @@ const MIN_SEC = 1.1; // a piece cut by rule and shorter than this is joined to a
 
 // Returns [first, end) unit pairs.
 export function phrasesOf(file, data = MELODY[file]) {
-  const { units } = data;
+  const { units } = data, own = EN[file.replace(/-[a-z]\.mp3$/, '.mp3')]; // other readers of the sentence: en/07-b.mp3
   let cuts = [];
-  if (EN[file]) {
+  if (own) {
     let i = 0;
-    for (const part of EN[file].split(' | ')) { i += part.split(' ').length; cuts.push(i); }
+    for (const part of own.split(' | ')) { i += part.split(' ').length; cuts.push(i); }
   } else units.forEach(([text, , end], i) => { if (/[，、。；;,.]["”」]?$/.test(text) || (units[i + 1] && units[i + 1][1] - end >= 0.2)) cuts.push(i + 1); });
   cuts = [...new Set(cuts.filter((c) => c > 0 && c < units.length))];
   let parts = [0, ...cuts].map((a, k) => [a, cuts[k] ?? units.length]);
   const sec = ([a, b]) => units[b - 1][2] - units[a][1];
-  while (!EN[file]) {
+  while (!own) {
     const k = parts.findIndex((p) => sec(p) < MIN_SEC);
     if (k < 0 || parts.length === 1) break;
     const j = k === 0 ? 1 : k === parts.length - 1 ? k - 1 : sec(parts[k - 1]) < sec(parts[k + 1]) ? k - 1 : k + 1, a = Math.min(j, k);

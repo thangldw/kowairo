@@ -18,10 +18,16 @@ const NOT_DAILY = new Set(['en/02.mp3', 'en/03.mp3', 'en/08.mp3', 'zh/05.mp3', '
 
 // A reader who hardly moves their voice is no model for intonation: such clips stay in the library only.
 const LIVELY_ST = 5.2;
-const lively = ({ pitch }) => {
+export const lively = ({ pitch }) => {
   const st = pitch.map((p) => p[1]);
   return percentile(st, 0.95) - percentile(st, 0.05) >= LIVELY_ST;
 };
 
-// Practice sentences in library order (short to long): those with a melody, outside the check.
-export const practiceClips = (lang, clips, melody) => clips.filter((c) => melody[c.file] && !PROBE[lang].clips.includes(c.file) && !NOT_DAILY.has(c.file) && !BROKEN.has(c.file) && lively(melody[c.file]));
+export const usable = (lang, file) => !PROBE[lang].clips.includes(file) && !NOT_DAILY.has(file) && !BROKEN.has(file);
+
+// Practice sentences in library order (short to long): those with a melody, outside the check. Each
+// comes with `voices`: the clip files of its readers worth copying, the library's own reader first.
+export const practiceClips = (lang, clips, melody) => clips
+  .filter((c) => usable(lang, c.file))
+  .map((c) => ({ ...c, voices: [c.file, ...(c.more || []).map((v) => v.file)].filter((f) => melody[f] && lively(melody[f])) }))
+  .filter((c) => c.voices.length);

@@ -63,14 +63,14 @@ lib = json.loads((ROOT / 'audio/shadow/library.json').read_text())['clips']
 index = []
 for lang, clips in lib.items():
     m = 'ja' if lang == 'ja' else 'en'
-    for c in clips:
+    for c in [v | {'text': c['text']} for c in clips for v in [c, *c.get('more', [])]]:
         pcm = subprocess.run(['ffmpeg', '-v', 'error', '-i', ROOT / 'audio/shadow' / c['file'], '-ac', '1', '-ar', '16000', '-f', 'f32le', '-'], capture_output=True, check=True).stdout
         x = np.frombuffer(pcm, np.float32)
         y = np.pad(x, 3200)
         if m == 'en': y = (y - y.mean()) / (y.std() + 1e-7)
         s = sess[m]
-        logits = s.run(None, {s.get_inputs()[0].name: y[None].astype(np.float32)})[0][0].astype(np.float32)
         base = c['file'].replace('/', '-')[:-4]
+        logits = s.run(None, {s.get_inputs()[0].name: y[None].astype(np.float32)})[0][0].astype(np.float32)
         logits.tofile(OUT / f'{base}.logits'); x.tofile(OUT / f'{base}.pcm')
         index.append({'file': c['file'], 'lang': lang, 'base': base, 'frames': logits.shape[0], 'vocab': logits.shape[1], 'text': c['text'], 'units': units_of(lang, c['text'])})
 (OUT / 'index.json').write_text(json.dumps(index, ensure_ascii=False))

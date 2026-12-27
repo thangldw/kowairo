@@ -30,7 +30,21 @@ function why(axis, c, d) {
   }
 }
 
-// d: { lang, player, owner, check, checks, top, cards, canWords, go: { href, label } }
+const num = (v) => v.toFixed(1).replace('.', ',');
+const pace = (v) => (v > 1.1 ? `chậm hơn mẫu ${Math.round((v - 1) * 100)}%` : v < 0.9 ? `nhanh hơn mẫu ${Math.round((1 - v) * 100)}%` : 'khớp với mẫu');
+// First check against the latest one: heard first, then what the levels say.
+function changeHtml(d) {
+  const { change: g, lang } = d;
+  if (!g) return '';
+  const names = (l) => l.map((a) => axisName(a, lang).toLowerCase()).join(', ');
+  const say = g.up.length ? `Lên bậc: ${names(g.up)}.${g.down.length ? ` Xuống bậc: ${names(g.down)}.` : ''}` : g.down.length ? `Xuống bậc: ${names(g.down)}. Một lần đo có thể lệch vì mệt, micro hay phòng ồn.` : 'Chưa mặt nào đổi bậc. Mỗi bậc khá rộng, nên hãy nghe hai bản thu bên dưới.';
+  return `<section class="change" data-up="${g.up.join(' ')}" data-down="${g.down.join(' ')}"><h2>Sau ${g.days} ngày</h2><p>${say}</p>
+    ${g.clips.map((c, i) => `<div class="change-clip"><p lang="${LANG_TAG[lang]}">${esc(MELODY[c.file].units.map((u) => u[0]).join(lang === 'en' ? ' ' : ''))}</p>
+      <div class="voice-hear"><button type="button" data-then="${i}" hidden>Nghe ngày ${dayText(g.from.day)}</button><button type="button" data-now="${i}" hidden><i class="k-you"></i>Nghe ngày ${dayText(g.to.day)}</button></div></div>`).join('')}
+    ${g.range ? `<p class="hint">Độ lên xuống: ${num(g.range[0])} nửa cung, giờ ${num(g.range[1])}. Tốc độ: ${pace(g.tempo[0])}, giờ ${pace(g.tempo[1])}. Số nhỏ có thể đổi giữa hai lần đo dù giọng không đổi.</p>` : ''}</section>`;
+}
+
+// d: { lang, player, owner, check, change, recheck, top, cards, canWords, go: { href, label } }
 export function renderVoice($app, d) {
   const c = d.check;
   if (!c) {
@@ -48,11 +62,16 @@ export function renderVoice($app, d) {
       ${clip ? `<div class="voice-stage" lang="${LANG_TAG[d.lang]}"></div>
       <div class="voice-hear"><button type="button" id="hear"><i class="k-model"></i>Nghe người mẫu</button><button type="button" id="mine" hidden><i class="k-you"></i>Nghe giọng bạn</button></div>` : ''}
       <p class="voice-go"><a class="btn" href="${d.go.href}">${d.go.label}</a></p>
+      ${changeHtml(d)}
       <ul class="axes">${AXES.map((a) => { const l = c.levels[a]; return `<li class="${a === fix ? 'first' : ''}" data-axis="${a}" data-level="${l}"><details><summary><b>${axisName(a, d.lang)}</b><em>${LEVEL_NAME[l]}${a === fix ? ', sửa trước' : ''}</em><span class="steps" aria-hidden="true">${l ? [1, 2, 3].map((n) => `<i class="${n <= l ? 'on' : ''}"></i>`).join('') : ''}</span></summary><p>${why(a, c, d)}</p></details></li>`; }).join('')}</ul>
       ${c.free ? `<details class="free-notes"><summary>Khi bạn nói tự do</summary><ul>${c.free.map((r) => `<li><b>${esc(r.label.replace(/ \(.*/, ''))}.</b> ${esc(r.advice)}</li>`).join('')}</ul></details>` : ''}
-      <p class="hint">Đo ngày ${dayText(c.day)}. Đây là ước lượng từ vài lượt thu, không phải điểm thi. Bản thu chỉ nằm trên máy này và không có trong file sao lưu. <a href="#/${d.lang}/measure">Đo lại</a></p>
+      <p class="hint">Đo ngày ${dayText(c.day)}. Đây là ước lượng từ vài lượt thu, không phải điểm thi. Bản thu chỉ nằm trên máy này và không có trong file sao lưu. ${d.recheck && !d.recheck.due ? `Hẹn đo lại ngày ${dayText(d.recheck.day)}. ` : ''}<a href="#/${d.lang}/measure">Đo lại</a></p>
       <div class="voice-cards">${d.cards}</div>
     </div></main>${navHtml('voice', d.lang)}`;
+  d.change?.clips.forEach(({ file }, i) => [['then', d.change.from.day], ['now', d.change.to.day]].forEach(async ([k, day]) => {
+    const x = await loadCheckTake(d.owner, day, file), b = $app.querySelector(`[data-${k}="${i}"]`);
+    if (x && b) { b.hidden = false; b.onclick = () => d.player.playSamples(x, 16000); }
+  }));
   if (!clip) return;
   const view = mountMelody($app.querySelector('.voice-stage'), MELODY[clip.file], { lang: d.lang, user: clip.user, bad: advice[i].unit ?? undefined, height: window.innerWidth >= 1000 ? 280 : 240 });
   document.getElementById('hear').onclick = () => playAlong(d.player, clipUrl(clip.file), view);

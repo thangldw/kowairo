@@ -9,6 +9,7 @@ import { practiceClips, PROBE } from '../src/data/probe.js';
 import { alignAudio } from '../src/dsp/align-audio.js';
 import { LivePitch } from '../src/dsp/live-pitch.js';
 import { advisePhrase, adviseSentence, comparePhrase, compareSentence, moveScore, RANGE, weakPhrases } from '../src/scoring/intonation.js';
+import { compareChecks, nextRecheck } from '../src/scoring/recheck.js';
 import { buildLevels, firstFix, ratioLevel } from '../src/scoring/profile.js';
 import { melodyRows } from '../src/ui/melody.js';
 import { orderSentences } from '../src/ui/sentence-screen.js';
@@ -18,7 +19,7 @@ const library = JSON.parse(readFileSync(new URL('../audio/shadow/library.json', 
 
 test('melody data: spells the clip, times go forward, pitch is present', () => {
   for (const [file, m] of Object.entries(MELODY)) {
-    const clip = library[file.slice(0, 2)].find((c) => c.file === file), bare = (s) => s.replace(/[\s\p{P}]/gu, '');
+    const clip = library[file.slice(0, 2)].find((c) => c.file === file.replace(/-[a-z]\.mp3$/, '.mp3')), bare = (s) => s.replace(/[\s\p{P}]/gu, '');
     assert.equal(bare(m.units.map((u) => u[0]).join('')), bare(clip.text), file);
     m.units.forEach(([, a, b], i) => { assert.ok(a < b, `${file} ${i}`); if (i) assert.ok(a >= m.units[i - 1][1], `${file} ${i}`); });
     assert.ok(m.pitch.length > 20, file);
@@ -113,12 +114,12 @@ test('melody rows never overflow and keep every unit once', () => {
 
 test('phrases: every sentence is covered once, English cuts match the words', () => {
   const src = readFileSync(new URL('../src/data/phrases.js', import.meta.url), 'utf8');
-  for (const lang of LANGS) for (const { file } of practiceClips(lang, library[lang], MELODY)) {
+  for (const lang of LANGS) for (const { file: base, voices } of practiceClips(lang, library[lang], MELODY)) for (const file of voices) {
     const parts = phrasesOf(file), { units } = MELODY[file];
     assert.equal(parts[0][0], 0, file); assert.equal(parts.at(-1)[1], units.length, file);
     parts.forEach(([a, b], i) => { assert.ok(a < b, file); if (i) assert.equal(a, parts[i - 1][1], file); assert.ok(cutMelody(MELODY[file], [a, b]).pitch.length > 3, `${file} ${a}`); });
     if (lang !== 'en') continue;
-    const line = src.split('\n').find((l) => l.includes(`'${file}'`)).replace(/^[^:]*: '|',$/g, '').replace(/\\'/g, "'");
+    const line = src.split('\n').find((l) => l.includes(`'${base}'`)).replace(/^[^:]*: '|',$/g, '').replace(/\\'/g, "'");
     assert.equal(line.split(' | ').join(' '), units.map((u) => u[0]).join(' '), file);
     assert.equal(line.split(' | ').length, parts.length, file);
   }
@@ -161,4 +162,38 @@ test('melodies carry no octave slips: English and Chinese clips rarely jump ten 
     for (const [file, { pitch }] of Object.entries(MELODY)) if (file.startsWith(lang)) pitch.forEach(([t, st], i) => { if (i && t - pitch[i - 1][0] < 0.05) { n++; jumps += Math.abs(st - pitch[i - 1][1]) > 9; } });
     assert.ok(jumps / n < 0.004, `${lang}: ${jumps} of ${n}`);
   }
+});
+
+test('measuring again: asked for at 30 and 90 days, a late one is not asked for twice', () => {
+  const c = (day, o = {}) => ({ probe: 2, day, clips: [{ file: 'en/01.mp3', range: 4, tempo: 1.4 }], levels: { intonation: 1, rhythm: 2, word: 0, sounds: 0, ear: 3 }, ...o });
+  const at = (checks, day) => { const r = nextRecheck(checks, 2, day); return r && [r.days, r.day, r.due]; };
+  assert.equal(at([], '2027-01-01'), null);
+  assert.equal(at([c('2027-01-01', { clips: [] })], '2027-03-01'), null);
+  assert.equal(at([c('2027-01-01', { probe: 1 })], '2027-03-01'), null);
+  assert.deepEqual(at([c('2027-01-01')], '2027-01-10'), [30, '2027-01-31', false]);
+  assert.deepEqual(at([c('2027-01-01')], '2027-02-10'), [30, '2027-01-31', true]);
+  assert.deepEqual(at([c('2027-01-01'), c('2027-01-28')], '2027-02-10'), [90, '2027-04-01', false]);
+  assert.deepEqual(at([c('2027-01-01')], '2027-05-01'), [90, '2027-04-01', true]);
+  assert.deepEqual(at([c('2027-01-01'), c('2027-04-02')], '2027-04-03'), [180, '2027-06-30', false]);
+});
+
+test('before and after: only the same probe, only what was measured both times', () => {
+  const c = (day, range, levels, probe = 2) => ({ probe, day, clips: [{ file: 'en/01.mp3', range, tempo: 1.4 }], levels });
+  const a = c('2027-01-01', 4, { intonation: 1, rhythm: 3, word: 0, ear: 2 }), b = c('2027-01-31', 8, { intonation: 2, rhythm: 2, word: 3, ear: 2 });
+  assert.equal(compareChecks([a], 2), null);
+  assert.equal(compareChecks([a, c('2027-01-01', 5, a.levels)], 2), null);
+  const g = compareChecks([c('2026-12-01', 20, a.levels, 1), a, b], 2);
+  assert.deepEqual([g.days, g.up, g.down, g.range], [30, ['intonation'], ['rhythm'], [4, 8]]);
+  assert.ok(!('word' in g.axes));
+});
+
+test('other readers: files exist, words are those of the sentence, the check sentences have none', () => {
+  let n = 0;
+  for (const lang of LANGS) for (const clip of library[lang]) for (const v of clip.more || []) {
+    n++;
+    assert.ok(existsSync(new URL(`../audio/shadow/${v.file}`, import.meta.url)) && MELODY[v.file], v.file);
+    assert.ok(!PROBE[lang].clips.includes(clip.file));
+    assert.equal(phrasesOf(v.file).at(-1)[1], MELODY[v.file].units.length);
+  }
+  assert.ok(n >= 25, `${n}`);
 });

@@ -12,7 +12,7 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 7. partly — Phrasing for Japanese lesson sentences: a pause inside a word-with-particle is flagged (validated on JSUT, see README). Emphasis is still unscored, and the learner's own sentences have no word boundaries yet.
 
 ## B. Content
-8. partly — Shadowing library: 24 native clips per language with text and translation (general topics, FLEURS); work-topic clips still open.
+8. partly — Shadowing library: 24 native clips per language with text and translation (general topics, FLEURS), other native readers for many of them; work-topic clips still open.
 9. partly — Goal packs: interview, client meeting, phone, presentation (six sentences each per language, added to own sentences). No keigo or IT-English course yet.
 10. partly — Sounds Vietnamese speakers find hard, each opening a drill (list from teaching literature, not measured). Not a full course.
 11. done — Dictation at natural speed on the library clips, compared by sound.
@@ -31,7 +31,7 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 22. done — Reverse interpreting on the library sentences (Vietnamese prompt, compared by sound).
 
 ## D. Path and motivation
-23. done — Voice check on first use with a five-sided profile that picks the daily exercise; re-measuring after 30 and 90 days is open. The older quick check also samples the sound inventory when per-sound scoring is on. Paid.
+23. done — Voice check on first use with a five-sided profile that picks the daily exercise and asked for again after 30 and 90 days, with the first and latest recordings side by side. The older quick check also samples the sound inventory when per-sound scoring is on. Paid.
 24. done — Goal with a date: pace per day, daily session sized to match. Paid.
 25. done — Weekly progress; first and latest recordings kept for your own sentences.
 26. partly — Daily reminder in the desktop app (while it is running); none on the web.

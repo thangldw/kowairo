@@ -4,7 +4,7 @@
 //   node tools/melody-build.mjs OUT_DIR      (OUT_DIR from tools/melody-align.py)
 //   node tools/melody-build.mjs --pitch      only samples the pitch again, keeping the word times (needs ffmpeg)
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { cleanSemitones, trackSentencePitch } from '../src/dsp/pitch.js';
@@ -38,6 +38,7 @@ if (dir === '--pitch') {
   }
 } else for (const c of JSON.parse(readFileSync(`${dir}/index.json`))) {
   const skip = (why) => report.push(`skip ${c.file}: ${why}`);
+  if (!existsSync(new URL(`../audio/shadow/${c.file}`, import.meta.url))) continue; // pruned by library-voices.mjs
   if (!c.units) { skip('no reading'); continue; }
   const vocab = vocabOf[c.lang === 'ja' ? 'ja' : 'en'], idOf = new Map(vocab.map((t, i) => [t, i]));
   const sets = [], owner = [];

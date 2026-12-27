@@ -131,6 +131,8 @@ local copies of the models and the runtime.
   on. How long small words are held is not judged: natives differ from each other as much as even timing does.
 - Sentences are tracked with `trackSentencePitch`; the word scorers and the free-speech report still use the
   older frame-by-frame tracker, which reads some frames an octave low.
+- The before-and-after view compares levels and shows the measured numbers. How much one person's numbers move
+  between two days without any change in their speech has not been measured.
 - 7 of the 72 library clips have no word timing and are left out of sentence practice, as are
   clips whose reader hardly moves their voice and one whose text does not match a sentence.
 - Word-prosody templates are textbook citation forms, and the word-level thresholds were chosen on

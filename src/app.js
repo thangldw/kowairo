@@ -48,6 +48,8 @@ import { numberItems } from './data/numbers.js';
 import { addResults, MIN_INDEX, pronunciationIndex, soundKeysOf, soundLabel, soundResults, weakSounds } from './scoring/sound-profile.js';
 import { nPVI, vowelOnsets } from './scoring/rhythm.js';
 import { addDays, SESSION_SIZE, buildCheck, buildLevelTest, buildFixQueue, buildQueue, buildSoundDrill, buildSoundCover, planPace, goalSession, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
+import { PROBE } from './data/probe.js';
+import { compareChecks, nextRecheck } from './scoring/recheck.js';
 import { applyUiPref, getUiPref, saveUiPref, getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getTodayTakes, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory, getVoicePref, saveVoicePref, backupHash, getSyncMeta, saveSyncMeta, syncAction, guessLang, profileBoard, getStories, saveStory, getStoryDone, saveStoryDone, getVoiceChecks, getVoiceSkipped } from './store.js';
 import { drawChart } from './ui/chart.js';
 import { ICON, QUALITY_TEXT, micErrorText } from './ui/common.js';
@@ -597,13 +599,18 @@ const languageLinks = () => LANGS.filter((l) => l !== state.lang).map((l) => `
     <a href="#/${l}"><span lang="${htmlLang(l)}">${esc(LESSONS[l].name)}</span><small>${esc(LESSONS[l].focus)}</small></a>`).join('');
 const top = () => topHtml(`<span lang="${htmlLang(state.lang)}">${esc(LESSONS[state.lang].name)}</span>`, languageLinks());
 
+function recheckFacts(lang) {
+  const r = nextRecheck(getVoiceChecks(lang), PROBE.version, today());
+  return r && { ...r, late: Math.round((new Date(today()) - new Date(r.day)) / 864e5) };
+}
+
 // What the "Hôm nay" and "Giọng của bạn" screens need to choose the next exercise.
 function todayFacts() {
   const lang = state.lang, d = DRIVERS[lang], log = getLog(), weak = weakSounds(getSoundTally(lang), { min: 1, max: 1 })[0];
   const sample = LESSONS[lang].groups.find((g) => kindOf(g.items[0]) === 'prosody').items[0];
   const goal = getGoal(lang), size = goal ? goalSession(planPace(LESSONS[lang], getProgress(lang), goal, today()).perDay).size : SESSION_SIZE;
   return { lang, player, top: top(), streak: getStreak(), takes: getTodayTakes(), goal: DAILY_TAKES, due: memoryStats(lang).due, size,
-    fixes: buildFixQueue(LESSONS[lang], getProgress(lang)).length, check: getVoiceChecks(lang).at(-1) || null, skipped: getVoiceSkipped(lang),
+    fixes: buildFixQueue(LESSONS[lang], getProgress(lang)).length, check: getVoiceChecks(lang).at(-1) || null, recheck: recheckFacts(lang), skipped: getVoiceSkipped(lang),
     practised: Object.keys(getProgress(lang)).length > 0, week: Array.from({ length: 7 }, (_, i) => !!log[addDays(today(), i - 6)] || (i === 6 && getStreak().doneToday)),
     weakSound: weak ? { label: soundLabel(lang, weak.key), href: `#/${lang}/snd~${encodeURIComponent(weak.key)}/0` } : null,
     wordTemplate: buildTemplate(d.units(sample, d.expectedId(sample)), N_POINTS, d.smoothing) };
@@ -617,7 +624,7 @@ function renderHome() {
 
 function renderVoiceTab() {
   const lang = state.lang, facts = todayFacts(), plan = planToday(facts), fix = facts.check && firstFix(facts.check.levels);
-  renderVoice($app, { lang, player, owner: takeOwner(), check: facts.check, top: facts.top, canWords: supports(lang) && getSoundScoring(lang),
+  renderVoice($app, { lang, player, owner: takeOwner(), check: facts.check, change: compareChecks(getVoiceChecks(lang), PROBE.version), recheck: facts.recheck, top: facts.top, canWords: supports(lang) && getSoundScoring(lang),
     go: { href: plan.href || `#/${lang}/sentence`, label: fix ? { intonation: 'Tập ngữ điệu câu', rhythm: 'Tập nói liền hơi', word: 'Tập từ', sounds: 'Tập âm này', ear: 'Luyện tai' }[fix] : 'Tập bài hôm nay' },
     cards: `${soundsCardHtml(lang)}${goalHtml(lang)}${statsHtml(lang)}${profileHtml(lang)}${weakSoundsHtml(lang)}${viErrorsHtml(lang)}${badgesHtml()}` });
   wireSoundsCard();

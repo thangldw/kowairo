@@ -8,6 +8,9 @@ Kowairo 1.0.0-rc.5: a free pronunciation trainer for Japanese, Mandarin and Engl
 - Sentence practice: words stand on the native speaker's melody, your line is drawn as you speak, and
   each take ends with one thing to change. Say the sentence, drill the phrases that came out weakest, say it
   again and hear the difference; finished sentences come back after some days.
+- Measure again after 30 and 90 days: Hôm nay asks for it, and Giọng của bạn plays your first recording next
+  to the new one.
+- Other native readers for many practice sentences ("Giọng khác"), each with their own melody.
 - Shadowing stars now reward moving your voice like the speaker. The old score favoured flat voices, so
   personal bests start again; stars already earned still count towards badges.
 - Clearer Vietnamese text in Be Vietnam Pro, and a new first screen.

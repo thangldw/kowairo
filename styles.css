@@ -1438,6 +1438,10 @@ svg.kowa { width: 72px; height: 72px; fill: none; stroke: none; }
 
 /* Giọng của bạn */
 .voice-stage { min-height: 13rem; margin: 1.25rem 0 0.25rem; }
+.change { margin: 1.75rem 0; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 14px; }
+.change h2 { margin: 0; font-family: var(--sans); }
+.change-clip { margin-top: 0.75rem; }
+.change-clip p { margin: 0; font-weight: 600; }
 .voice-hear { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
 .voice-hear button { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0; border: 0; background: none; color: inherit; font: 600 0.93rem/1.2 var(--sans); cursor: pointer; }
 .voice-hear button[hidden] { display: none; }

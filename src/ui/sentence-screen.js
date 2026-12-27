@@ -32,11 +32,11 @@ export async function nextSentence(lang, except = null) {
 export async function renderSentence($app, deps) {
   d = deps;
   // stage: first (whole) | drill | last (whole)
-  const mine = (s = { stage: 'first', phase: 'idle', clip: null, parts: [], queue: [], k: 0, tries: 0, take: null, first: null, old: null, error: null, next: null, back: null });
+  const mine = (s = { voice: 0, stage: 'first', phase: 'idle', clip: null, parts: [], queue: [], k: 0, tries: 0, take: null, first: null, old: null, error: null, next: null, back: null });
   const list = practiceClips(d.lang, await clipsOf(d.lang), MELODY), clip = list.find((c) => c.file === `${d.lang}/${d.id}.mp3`) || await nextSentence(d.lang);
   const next = clip && await nextSentence(d.lang, clip.file), kept = clip && await loadTakes(d.owner, `S:${clip.file}`);
   if (s !== mine) return;
-  Object.assign(s, { clip, next, parts: clip ? phrasesOf(clip.file) : [], old: kept?.first && kept.first.day !== today() ? kept.first : null });
+  Object.assign(s, { clip, next, parts: clip ? phrasesOf(clip.voices[0]) : [], old: kept?.first && kept.first.day !== today() ? kept.first : null });
   $app.innerHTML = '<div class="say-screen" id="sentence"></div>';
   paint();
 }
@@ -46,7 +46,8 @@ export const sentenceKey = () => { if (s && s.phase !== 'busy') record(); };
 export const repaintSentence = () => { if (s?.clip && s.phase !== 'recording') paint(); };
 
 const drilling = () => s.stage === 'drill';
-const melody = () => (drilling() ? cutMelody(MELODY[s.clip.file], s.queue[s.k]) : MELODY[s.clip.file]);
+const model = () => s.clip.voices[s.voice]; // the clip file of the reader being copied
+const melody = () => (drilling() ? cutMelody(MELODY[model()], s.queue[s.k]) : MELODY[model()]);
 
 async function record() {
   if (s.phase === 'recording') return end();
@@ -70,8 +71,8 @@ async function end() {
   paintControls();
   let r = null, ref = null;
   try {
-    ref = await clipSamples(d.player, file);
-    r = await endSentence({ recorder: d.recorder, player: d.player, file, data, phrase: drill });
+    ref = await clipSamples(d.player, model());
+    r = await endSentence({ recorder: d.recorder, player: d.player, file: model(), data, phrase: drill });
   } catch { d.recorder.release(); mine.error = 'Không tải được câu mẫu để so. Kiểm tra mạng rồi nói lại.'; }
   if (s !== mine) return;
   s.phase = 'idle';
@@ -100,12 +101,20 @@ function go(stage, k = 0) {
   paint();
   hear();
 }
+// Another native reading the same words: the loop starts again, as the melody and the phrases differ.
+function otherVoice() {
+  d.player.stop();
+  Object.assign(s, { voice: (s.voice + 1) % s.clip.voices.length, stage: 'first', k: 0, tries: 0, queue: [], take: null, first: null, error: null });
+  s.parts = phrasesOf(model());
+  paint();
+  hear();
+}
 const goOn = () => (drilling() && s.k + 1 < s.queue.length ? go('drill', s.k + 1) : go('last'));
 
 async function hear(rate = 1) {
   const mine = s, at = view, { units } = melody(), whole = !drilling(), from = whole ? 0 : Math.max(0, units[0][1] - 0.06);
   let x;
-  try { x = await clipSamples(d.player, s.clip.file); } catch { if (s === mine) { s.error = 'Không tải được câu mẫu. Kiểm tra mạng rồi bấm Nghe mẫu.'; paint(); } return; }
+  try { x = await clipSamples(d.player, model()); } catch { if (s === mine) { s.error = 'Không tải được câu mẫu. Kiểm tra mạng rồi bấm Nghe mẫu.'; paint(); } return; }
   if (s !== mine || view !== at || s.phase !== 'idle') return;
   const done = d.player.playClip(whole ? x : x.slice(Math.round(from * SR), Math.round((units.at(-1)[2] + 0.06) * SR)), SR, rate), clip = d.player.clip;
   let live = true;
@@ -135,11 +144,11 @@ function message() {
 function actions() {
   if (s.phase !== 'idle') return '';
   const btn = (id, text, main) => `<button type="button" class="btn${main ? '' : ' alt'}" id="${id}">${text}</button>`;
-  const slow = btn('slow', 'Nghe chậm', false);
-  if (finished()) return `${s.parts.length > 1 ? btn('drill', 'Tập từng cụm', false) : ''}${s.next ? `<a class="btn" id="next" href="#/${d.lang}/sentence/${s.next.file.slice(3, -4)}">Câu tiếp theo</a>` : ''}`;
+  const slow = btn('slow', 'Nghe chậm', false), other = s.clip.voices.length > 1 ? btn('voice', 'Giọng khác', false) : '';
+  if (finished()) return `${other}${s.parts.length > 1 ? btn('drill', 'Tập từng cụm', false) : ''}${s.next ? `<a class="btn" id="next" href="#/${d.lang}/sentence/${s.next.file.slice(3, -4)}">Câu tiếp theo</a>` : ''}`;
   if (drilling()) { const ok = s.take?.advice?.key === 'good' || s.tries >= ENOUGH; return `${slow}${btn('on', s.k + 1 < s.queue.length ? 'Cụm tiếp theo' : 'Nói lại cả câu', ok)}`; }
   if (s.stage === 'last' || s.parts.length < 2) return slow;
-  return s.take?.cmp ? `${slow}${btn('drill', s.take.cmp.sure ? `Tập ${s.queue.length} cụm yếu nhất` : 'Tập từng cụm', true)}` : `${slow}${btn('drill', 'Tập từng cụm trước', false)}`;
+  return s.take?.cmp ? `${slow}${btn('drill', s.take.cmp.sure ? `Tập ${s.queue.length} cụm yếu nhất` : 'Tập từng cụm', true)}` : `${slow}${other}${btn('drill', 'Tập từng cụm trước', false)}`;
 }
 
 // Before and after, to be heard. The numbers are reported as they are, better or not.
@@ -203,6 +212,7 @@ function wire() {
   const play = (x) => x && d.player.playSamples(x, SR);
   on('hear', () => hear());
   on('slow', () => hear(SLOW_RATE));
+  on('voice', otherVoice);
   on('rec', record);
   on('mine', () => play(s.take?.x));
   on('drill', () => { if (finished()) s.queue = s.parts; go('drill'); });
