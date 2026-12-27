@@ -1,6 +1,12 @@
 import { Player } from './audio/player.js';
 import { announceBadges, badgesHtml } from './ui/badges-ui.js';
-import { kowaSays } from './ui/mascot.js';
+import { kowaSays, kowaSvg } from './ui/mascot.js';
+import { firstFix } from './scoring/profile.js';
+import { leaveMeasure, renderMeasure, repaintMeasure } from './ui/measure-screen.js';
+import { navHtml, topHtml } from './ui/nav.js';
+import { leaveSentence, renderSentence, repaintSentence, sentenceKey } from './ui/sentence-screen.js';
+import { planToday, renderToday } from './ui/today-screen.js';
+import { renderVoice } from './ui/voice-screen.js';
 import { celebrate } from './ui/celebrate.js';
 import { Recorder, looksLikeBluetooth } from './audio/recorder.js';
 import { kindOf, LANGS, LESSONS, LEVELS } from './data/index.js';
@@ -34,13 +40,15 @@ import { assessAccent } from './scoring/ja-accent.js';
 import { loadNative, nativeContour, nativeFor, nativeUrl } from './audio/native.js';
 import { extractContour } from './dsp/contour.js';
 import { readingOf } from './g2p/index.js';
-import { loadTakes, saveTake } from './audio/takes.js';
+import { loadTakes, removeTakes, saveTake } from './audio/takes.js';
+import { LivePitch } from './dsp/live-pitch.js';
+import { median } from './dsp/util.js';
 import { ask, explainPrompt, explainRequest, getApiKey } from './ai/claude.js';
 import { numberItems } from './data/numbers.js';
 import { addResults, MIN_INDEX, pronunciationIndex, soundKeysOf, soundLabel, soundResults, weakSounds } from './scoring/sound-profile.js';
 import { nPVI, vowelOnsets } from './scoring/rhythm.js';
-import { addDays, buildCheck, buildLevelTest, buildFixQueue, buildQueue, buildSoundDrill, buildSoundCover, planPace, goalSession, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
-import { applyUiPref, getUiPref, saveUiPref, getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getTodayTakes, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory, getVoicePref, saveVoicePref, backupHash, getSyncMeta, saveSyncMeta, syncAction, guessLang, profileBoard, getStories, saveStory, getStoryDone, saveStoryDone } from './store.js';
+import { addDays, SESSION_SIZE, buildCheck, buildLevelTest, buildFixQueue, buildQueue, buildSoundDrill, buildSoundCover, planPace, goalSession, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
+import { applyUiPref, getUiPref, saveUiPref, getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getTodayTakes, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory, getVoicePref, saveVoicePref, backupHash, getSyncMeta, saveSyncMeta, syncAction, guessLang, profileBoard, getStories, saveStory, getStoryDone, saveStoryDone, getVoiceChecks, getVoiceSkipped } from './store.js';
 import { drawChart } from './ui/chart.js';
 import { ICON, QUALITY_TEXT, micErrorText } from './ui/common.js';
 import { compactHtml, esc, headText, shortLabel, ttsText, wordHtml } from './ui/notation.js';
@@ -133,6 +141,7 @@ function parseHash() {
     state.screen = 'practice';
     return;
   }
+  if (['voice', 'library', 'measure', 'sentence', 'ear'].includes(groupId)) { state.screen = groupId; state.group = null; state.sub = idx || ''; return; }
   state.group = LESSONS[state.lang].groups.find((g) => g.id === groupId) || null;
   state.screen = !state.group ? 'home' : idx === undefined || idx === '' ? 'lesson' : 'practice';
   state.idx = state.group ? Math.min(state.group.items.length - 1, Math.max(0, Number(idx) || 0)) : 0;
@@ -149,16 +158,18 @@ function route() {
   leaveInterpret();
   leaveStory();
   leaveHandsfree();
+  leaveMeasure();
+  leaveSentence();
   parseHash();
   Object.assign(state, { phase: 'idle', outcome: null, take: null, error: null, rated: null, ear: null, sounds: null });
-  if (state.screen === 'shadow') renderShadow($app, { recorder, player, lang: state.lang, backHref: `#/${state.lang}` });
+  if (state.screen === 'shadow') renderShadow($app, { recorder, player, lang: state.lang, backHref: `#/${state.lang}/library` });
   else if (state.screen === 'handsfree') {
     // Today's items (reviews due, then new ones), twice the usual session, plus the learner's own sentences.
     const lang = state.lang, lesson = LESSONS[lang], d = DRIVERS[lang];
     syncMine(lang);
     const queue = buildQueue(lesson, getProgress(lang), today(), 20, null, 20).map((e) => lesson.groups.find((g) => g.id === e.unitId).items[e.idx]);
     const items = [...new Set([...lesson.groups.find((g) => g.id === 'mine').items, ...queue])];
-    renderHandsfree($app, { player, lang, backHref: `#/${lang}`, items, textOf: (it) => ttsText(lang, it),
+    renderHandsfree($app, { player, lang, backHref: `#/${lang}/library`, items, textOf: (it) => ttsText(lang, it),
       say: (it) => { const n = nativeFor(lang, it.id); return n ? player.playUrl(nativeUrl(n)) : player.speakAsync(ttsText(lang, it), d.ttsLang); } });
   }
   else if (state.screen === 'about') renderAbout();
@@ -166,18 +177,18 @@ function route() {
   else if (state.screen === 'story') {
     const lang = state.lang, passes = getLevelPasses(lang);
     const next = LESSONS[lang].levels.find((l) => !passes[l.id]) || LESSONS[lang].levels.at(-1);
-    renderStory($app, { recorder, player, lang, htmlLang: htmlLang(lang), ttsLang: DRIVERS[lang].ttsLang, backHref: `#/${lang}`, readingOf,
+    renderStory($app, { recorder, player, lang, htmlLang: htmlLang(lang), ttsLang: DRIVERS[lang].ttsLang, backHref: `#/${lang}/library`, readingOf,
       level: LEVELS.find((l) => l.id === next.id).title, getStories: () => getStories(lang), saveStory: (st) => saveStory(lang, st),
       getDone: () => getStoryDone(lang), markDone: (id, right, total) => { saveStoryDone(lang, id, right, total); markDayDone(); },
       keep: (text, vi) => keepSentence(lang, text, vi) });
   }
-  else if (state.screen === 'interpret') renderInterpret($app, { recorder, player, lang: state.lang, backHref: `#/${state.lang}`, readingOf });
-  else if (state.screen === 'dictation') renderDictation($app, { player, lang: state.lang, backHref: `#/${state.lang}`, readingOf,
+  else if (state.screen === 'interpret') renderInterpret($app, { recorder, player, lang: state.lang, backHref: `#/${state.lang}/library`, readingOf });
+  else if (state.screen === 'dictation') renderDictation($app, { player, lang: state.lang, backHref: `#/${state.lang}/library`, readingOf,
     getBest: () => getDictation(state.lang), saveBest: (file, score) => saveDictation(state.lang, file, score) });
-  else if (state.screen === 'talk') renderTalk($app, { recorder, player, lang: state.lang, ttsLang: DRIVERS[state.lang].ttsLang, backHref: `#/${state.lang}`,
+  else if (state.screen === 'talk') renderTalk($app, { recorder, player, lang: state.lang, ttsLang: DRIVERS[state.lang].ttsLang, backHref: `#/${state.lang}/library`,
     scoreSounds: supports(state.lang) && getSoundScoring(state.lang) ? (x, text, reading) => scoreSaid(state.lang, x, text, reading) : null,
     keep: (text, vi) => keepSentence(state.lang, text, vi) });
-  else if (state.screen === 'free') renderFree($app, { recorder, player, lang: state.lang, ttsLang: DRIVERS[state.lang].ttsLang, backHref: `#/${state.lang}`,
+  else if (state.screen === 'free') renderFree($app, { recorder, player, lang: state.lang, ttsLang: DRIVERS[state.lang].ttsLang, backHref: `#/${state.lang}/library`,
     scoreSounds: supports(state.lang) && getSoundScoring(state.lang) ? (x, text) => scoreSaid(state.lang, x, text) : null,
     rhythm: state.lang === 'en' && supports('en') && getSoundScoring('en') ? async (x) => {
       const engine = await loadEngine('en'), o = await engine.run(x);
@@ -187,6 +198,11 @@ function route() {
   else if (state.screen === 'done') renderDone();
   else if (state.screen === 'welcome') renderWelcome();
   else if (state.screen === 'lesson') renderLesson();
+  else if (state.screen === 'voice') renderVoiceTab();
+  else if (state.screen === 'library') renderLibrary();
+  else if (state.screen === 'measure') startMeasure(state.sub === 'words' ? 'words' : 'full');
+  else if (state.screen === 'ear') startMeasure('ear');
+  else if (state.screen === 'sentence') renderSentence($app, { recorder, player, lang: state.lang, id: state.sub, owner: takeOwner() });
   else renderHome();
   window.scrollTo(0, 0);
 }
@@ -251,14 +267,10 @@ function statsHtml(lang) {
     </section>`;
 }
 
-// Weakness profile on the home screen, with the entry point to the quick check.
+// Which prosody patterns go wrong most, from every take so far.
 function profileHtml(lang) {
-  const skills = getSkills(lang), has = Object.keys(skills).length > 0;
-  return `
-    <section class="profile">
-      <div class="profile-head"><h2>${has ? 'Điểm mạnh, điểm yếu' : 'Bạn yếu ở đâu?'}</h2><a class="start alt small" href="#/${lang}/check/0">${has ? 'Kiểm tra lại' : 'Kiểm tra nhanh 2 phút'}</a></div>
-      ${has ? skillBars(skills, weakestSkill(skills)) : '<p>Đọc 12 từ, app xếp hạng kiểu cao độ nào bạn hay sai nhất rồi ưu tiên luyện kiểu đó.</p>'}
-    </section>`;
+  const skills = getSkills(lang);
+  return Object.keys(skills).length ? `<section class="profile"><h2>Đúng sai theo từng kiểu</h2>${skillBars(skills, weakestSkill(skills))}</section>` : '';
 }
 
 // Opt-in per-sound scoring: one model download per language, then it runs on the device.
@@ -288,14 +300,14 @@ function wireSoundsCard() {
     if (getSoundScoring(lang)) {
       saveSoundScoring(lang, false);
       await removeModel(lang);
-      return renderHome();
+      return renderVoiceTab();
     }
     btn.disabled = true; bar.hidden = false;
     status.textContent = 'Đang tải model…';
     try {
       await loadEngine(lang, (got, total) => { bar.value = total ? got / total : 0; status.textContent = `Đang tải model: ${Math.round(got / 1e6)}${total ? ` / ${Math.round(total / 1e6)}` : ''} MB`; });
       saveSoundScoring(lang, true);
-      if (state.screen === 'home' && state.lang === lang) renderHome();
+      if (state.screen === 'voice' && state.lang === lang) renderVoiceTab();
     } catch (e) {
       btn.disabled = false; bar.hidden = true;
       status.textContent = `Không tải được model (${e.message}). Kiểm tra mạng rồi thử lại.`;
@@ -374,7 +386,6 @@ function wireReminder() {
 }
 
 const VERSION = '1.0.0-rc.5';
-const WIDE_HOME = window.matchMedia('(min-width: 1000px)');
 
 // About: version, privacy in short, and what the app is built on with each licence.
 function renderAbout() {
@@ -515,7 +526,7 @@ function wireProfiles() {
   });
   document.querySelectorAll('[data-profile-del]').forEach((b) => b.addEventListener('click', () => {
     // Deleting removes that person's progress for good, so it takes a second press.
-    if (b.dataset.armed) { removeProfile(b.dataset.profileDel); reload(); return; }
+    if (b.dataset.armed) { removeProfile(b.dataset.profileDel); removeTakes(b.dataset.profileDel); reload(); return; }
     b.dataset.armed = '1'; b.textContent = 'Bấm lần nữa để xoá hẳn tiến độ của người này';
   }));
 }
@@ -546,9 +557,9 @@ function wireGoal() {
   document.getElementById('goal-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
     saveGoal(lang, { level: document.getElementById('goal-level').value, date: document.getElementById('goal-date').value });
-    renderHome();
+    renderVoiceTab();
   });
-  document.getElementById('goal-clear')?.addEventListener('click', () => { saveGoal(lang, null); renderHome(); });
+  document.getElementById('goal-clear')?.addEventListener('click', () => { saveGoal(lang, null); renderVoiceTab(); });
 }
 
 // The sounds per-sound scoring most often finds wrong, each with a drill on the items that contain it.
@@ -582,32 +593,62 @@ function viErrorsHtml(lang) {
 // Takes a day that fill the ring on the daily card: about two short sessions.
 const DAILY_TAKES = 20;
 
-function ringSvg(n, goal) {
-  const r = 20, c = 2 * Math.PI * r, f = Math.min(1, n / goal);
-  return `<span class="ring" title="${n}/${goal} lượt hôm nay"><svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
-    <circle cx="28" cy="28" r="${r}" fill="none" stroke="currentColor" stroke-opacity="0.25" stroke-width="6"/>
-    <circle cx="28" cy="28" r="${r}" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"
-      stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - f)).toFixed(1)}" transform="rotate(-90 28 28)"/></svg>
-    <span class="ring-n">${f >= 1 ? '✓' : `${n}<small>/${goal}</small>`}</span></span>`;
-}
+const languageLinks = () => LANGS.filter((l) => l !== state.lang).map((l) => `
+    <a href="#/${l}"><span lang="${htmlLang(l)}">${esc(LESSONS[l].name)}</span><small>${esc(LESSONS[l].focus)}</small></a>`).join('');
+const top = () => topHtml(`<span lang="${htmlLang(state.lang)}">${esc(LESSONS[state.lang].name)}</span>`, languageLinks());
 
-// One line from Kowa on the home screen, from today's state.
-function greeting(streak, takes) {
-  if (takes >= DAILY_TAKES) return 'Hôm nay bạn luyện đủ rồi, giỏi lắm! Muốn thêm thì cứ thoải mái.';
-  if (streak.doneToday) return `Xong buổi hôm nay rồi. Thêm ${DAILY_TAKES - takes} lượt nữa là đầy vòng tròn.`;
-  if (streak.streak >= 2) return `Chuỗi ${streak.streak} ngày đang chờ. Năm phút thôi là giữ được!`;
-  if (streak.streak === 1) return 'Hôm qua bạn đã luyện. Hôm nay tiếp nhé, để thành chuỗi.';
-  return 'Chào bạn! Mỗi ngày năm phút, nghe rồi nói theo mình.';
+// What the "Hôm nay" and "Giọng của bạn" screens need to choose the next exercise.
+function todayFacts() {
+  const lang = state.lang, d = DRIVERS[lang], log = getLog(), weak = weakSounds(getSoundTally(lang), { min: 1, max: 1 })[0];
+  const sample = LESSONS[lang].groups.find((g) => kindOf(g.items[0]) === 'prosody').items[0];
+  const goal = getGoal(lang), size = goal ? goalSession(planPace(LESSONS[lang], getProgress(lang), goal, today()).perDay).size : SESSION_SIZE;
+  return { lang, player, top: top(), streak: getStreak(), takes: getTodayTakes(), goal: DAILY_TAKES, due: memoryStats(lang).due, size,
+    fixes: buildFixQueue(LESSONS[lang], getProgress(lang)).length, check: getVoiceChecks(lang).at(-1) || null, skipped: getVoiceSkipped(lang),
+    practised: Object.keys(getProgress(lang)).length > 0, week: Array.from({ length: 7 }, (_, i) => !!log[addDays(today(), i - 6)] || (i === 6 && getStreak().doneToday)),
+    weakSound: weak ? { label: soundLabel(lang, weak.key), href: `#/${lang}/snd~${encodeURIComponent(weak.key)}/0` } : null,
+    wordTemplate: buildTemplate(d.units(sample, d.expectedId(sample)), N_POINTS, d.smoothing) };
 }
 
 function renderHome() {
-  const lesson = LESSONS[state.lang];
-  const progress = getProgress(state.lang);
-  const streak = getStreak();
-  const due = memoryStats(state.lang).due;
-  const takes = getTodayTakes(), fix = buildFixQueue(LESSONS[state.lang], getProgress(state.lang));
-  const others = LANGS.filter((l) => l !== state.lang).map((l) => `
-    <a href="#/${l}" role="menuitem"><span lang="${htmlLang(l)}">${esc(LESSONS[l].name)}</span><small>${esc(LESSONS[l].focus)}</small></a>`).join('');
+  renderToday($app, todayFacts());
+  announceBadges();
+  homeSync();
+}
+
+function renderVoiceTab() {
+  const lang = state.lang, facts = todayFacts(), plan = planToday(facts), fix = facts.check && firstFix(facts.check.levels);
+  renderVoice($app, { lang, player, owner: takeOwner(), check: facts.check, top: facts.top, canWords: supports(lang) && getSoundScoring(lang),
+    go: { href: plan.href || `#/${lang}/sentence`, label: fix ? { intonation: 'Tập ngữ điệu câu', rhythm: 'Tập nói liền hơi', word: 'Tập từ', sounds: 'Tập âm này', ear: 'Luyện tai' }[fix] : 'Tập bài hôm nay' },
+    cards: `${soundsCardHtml(lang)}${goalHtml(lang)}${statsHtml(lang)}${profileHtml(lang)}${weakSoundsHtml(lang)}${viErrorsHtml(lang)}${badgesHtml()}` });
+  wireSoundsCard();
+  wireGoal();
+}
+
+// The voice check, its words-only part, or the listening drill.
+async function startMeasure(mode) {
+  const lang = state.lang, items = LESSONS[lang].groups.flatMap((g) => g.items), byId = new Map(items.map((i) => [i.id, i]));
+  const model = supports(lang) && getSoundScoring(lang) && (mode !== 'full' || await isDownloaded(lang));
+  if (!['measure', 'ear'].includes(state.screen) || state.lang !== lang) return;
+  if (mode === 'words' && !model) { location.replace(`#/${lang}/voice`); return; }
+  // Listening drill: words the course has reached, a different draw each time.
+  const pool = items.filter((i) => !i.kind && DRIVERS[lang].candidateIds(i).length >= 3 && DRIVERS[lang].candidateIds(i).length <= 30).slice(0, 60);
+  renderMeasure($app, { lang, recorder, player, mode, driver: DRIVERS[lang], item: (id) => byId.get(id), owner: takeOwner(), firstUnit: LESSONS[lang].groups[0].id,
+    earItems: pool.map((i) => [Math.random(), i.id]).sort((a, b) => a[0] - b[0]).slice(0, 8).map(([, id]) => id), judgeWord: model ? (item, x) => judgeWord(lang, item, x) : null });
+}
+
+// One word of the voice check, judged by the phoneme model: { verdict, sounds: [{ ok }] } or { blocked }.
+async function judgeWord(lang, item, x) {
+  const out = analyze(x, 16000, item, lang);
+  if (out.quality.blocking.length) return { blocked: out.quality.blocking[0] };
+  const engine = await loadEngine(lang), ctx = { item, samples: x, prosody: true, assist: null };
+  SOUNDS[lang].score(await engine.run(x), engine.vocab, SOUNDS[lang].target(item), ctx);
+  saveSoundResults(lang, ctx.results);
+  if (ctx.assist && out.result) applyAssist(out.result, ctx.assist);
+  return { verdict: ctx.assist && out.result ? out.result.verdict : 'uncertain', sounds: ctx.results || [] };
+}
+
+function renderLibrary() {
+  const lesson = LESSONS[state.lang], progress = getProgress(state.lang);
   const passes = getLevelPasses(state.lang);
   const testRow = (level) => {
     if (!buildLevelTest(level, today(), 1).length) return '';
@@ -627,48 +668,11 @@ function renderHome() {
       <p class="level-goal">${esc(level.goal)}</p>
       <div class="groups">${level.units.map((u) => unitRow(state.lang, u, progress)).join('')}${testRow(level)}</div>
     </section>`).join('');
-  // Progress cards sit in the side column on wide screens; on narrower ones they follow the
-  // course, so the lessons are not pushed below a long column. DOM order matches what is seen.
-  const wide = WIDE_HOME.matches;
-  const progressCards = `${goalHtml(state.lang)}
-      ${statsHtml(state.lang)}
-      ${badgesHtml()}
-      ${profileHtml(state.lang)}
-      ${soundsCardHtml(state.lang)}
-      ${weakSoundsHtml(state.lang)}
-      ${viErrorsHtml(state.lang)}`;
   $app.innerHTML = `
-    <main class="home">
-      <div class="home-side">
-      <header class="masthead with-menu">
-        <div>
-          <h1 lang="${htmlLang(state.lang)}">${esc(lesson.name)}</h1>
-          <p>Kowairo: ${esc(lesson.focus.toLowerCase())}.</p>
-        </div>
-        <div class="masthead-tools">
-          <details class="menu" id="menu">
-            <summary>Đổi ngôn ngữ</summary>
-            <div class="menu-items" role="menu">${others}</div>
-          </details>
-          <a class="settings-link" href="#/settings">Cài đặt</a>
-        </div>
-      </header>
-      <p class="hint sync-note" id="sync-note" hidden><a href="#/settings">Thư mục đồng bộ có dữ liệu từ máy khác. Mở Cài đặt để chọn dữ liệu muốn giữ.</a></p>
-      ${kowaSays(greeting(streak, takes), streak.doneToday ? 'happy' : streak.streak ? 'cheer' : 'calm')}
-      <a class="today" href="#/${state.lang}/today/0">
-        ${ringSvg(takes, DAILY_TAKES)}
-        <span class="today-title">${streak.doneToday ? 'Luyện thêm một buổi' : 'Luyện buổi hôm nay'}</span>
-        <span class="today-sub">Khoảng 5 phút, app tự chọn bài. ${due ? `Có ${due} mục đến hạn ôn. ` : ''}${streak.streak ? '' : 'Chỉ cần bấm và đọc theo.'}</span>
-        ${streak.streak ? `<span class="streak-chip" data-done="${streak.doneToday}">🔥 ${streak.streak} ngày liên tiếp${streak.doneToday ? ', hôm nay đã xong ' : ''}</span>` : ''}
-      </a>
-      ${fix.length >= 2 ? `<a class="fix-card" href="#/${state.lang}/fix/0"><span class="fix-icon" aria-hidden="true">🩹</span>
-        <span><b>Sửa lỗi nhanh, khoảng 2 phút</b><span class="hint">${fix.length} mục bạn hay sai nhất. Sửa chỗ yếu là cách tiến bộ nhanh nhất.</span></span></a>` : ''}
-      ${wide ? progressCards : ''}
-      </div>
-      <div class="home-main">
-      ${levels}
+    <main class="shell" id="library"><div class="wrap">${top()}
+      <h1>Thư viện</h1>
       <section class="level">
-        <h2>Shadowing và nói tự do</h2>
+        <h2>Nghe nói tự do</h2>
         <div class="groups">
           <a class="group" href="#/shadow">
             <span class="group-text">
@@ -726,6 +730,7 @@ function renderHome() {
           </a>
         </div>
       </section>
+      ${levels}
       <details class="note">
         <summary>App này chấm gì và chưa chấm gì</summary>
         <p>App tự chấm cao độ: chỗ hạ giọng trong tiếng Nhật, thanh điệu trong tiếng Trung, trọng âm từ và hướng giọng cuối câu trong tiếng Anh. Khi hai mẫu quá gần nhau, app không kết luận thay vì báo sai.</p>
@@ -736,21 +741,9 @@ function renderHome() {
         <p>Dùng micro của máy, giữ cách miệng một gang tay, ở chỗ yên tĩnh. Tai nghe Bluetooth nén âm thanh rất mạnh khi bật micro, nên tháo ra khi luyện.</p>
         <p>Âm thanh được phân tích ngay trên máy và không gửi đi đâu. App chạy được khi không có mạng.</p>
       </details>
-      ${wide ? '' : `<div class="home-progress">${progressCards}</div>`}
-      </div>
-    </main>`;
-  announceBadges();
-  wireSoundsCard();
-  wireGoal();
-  homeSync();
-  // Close the menu when a click lands outside it.
-  $app.querySelector('.home').addEventListener('click', (e) => {
-    const menu = document.getElementById('menu');
-    if (menu.open && !menu.contains(e.target)) menu.open = false;
-  });
+    </div></main>${navHtml('library', state.lang)}`;
 }
 
-// Settings: look, voice, people on this device, reminder, sync and updates (desktop), backup, install.
 function renderSettings() {
   $app.innerHTML = `<div class="practice" id="settings">
     <header class="bar"><a class="bar-back" href="${getLang() ? `#/${getLang()}` : '#/welcome'}" aria-label="Về trang chính">${ICON.prev}</a><span class="bar-title">Cài đặt</span><span></span></header>
@@ -811,20 +804,18 @@ function renderSettings() {
 
 // First launch (or "Chọn lại ngôn ngữ"): pick the one language to practise.
 function renderWelcome() {
-  const current = getLang();
   $app.innerHTML = `
-    <main class="home welcome">
-      <header class="masthead">
-        <h1>Kowairo</h1>
-        <p>Bạn muốn luyện tiếng nào? App sẽ chỉ hiện giáo trình của tiếng đó. Đổi lại được bất cứ lúc nào trong Menu.</p>
-      </header>
-      <nav class="lang-pick" aria-label="Chọn ngôn ngữ luyện tập">
+    <main class="welcome">
+      <div class="welcome-head">${kowaSvg('happy', 88)}<h1>Nói sao cho người bản xứ nghe là hiểu</h1>
+        <p>Kowairo nghe bạn nói, chỉ ra đúng một chỗ đáng sửa nhất, rồi cho bạn nói lại ngay.</p></div>
+      <nav class="lang-pick" aria-label="Chọn ngôn ngữ luyện tập"><h2>Bạn đang học tiếng nào?</h2>
         ${LANGS.map((l) => `
-          <a class="lang-tab" href="#/${l}" ${l === current ? 'aria-current="true"' : ''}>
+          <a class="lang-tab" href="#/${l}${getVoiceChecks(l).length || Object.keys(getProgress(l)).length ? '' : '/measure'}">
             <span class="lang-name" lang="${htmlLang(l)}">${esc(LESSONS[l].name)}</span>
-            <span class="lang-focus">${esc(LESSONS[l].focus)}</span>
+            <span class="lang-focus">${{ ja: 'Tiếng Nhật', zh: 'Tiếng Trung', en: 'Tiếng Anh' }[l]}</span>
           </a>`).join('')}
       </nav>
+      <p class="hint">Giọng nói được phân tích ngay trên máy và không gửi đi đâu. Không cần tài khoản.</p>
     </main>`;
 }
 
@@ -861,7 +852,7 @@ function renderNumbers() {
   const lang = state.lang, group = syncNumbers(lang), progress = getProgress(lang);
   $app.innerHTML = `
     <div class="practice">
-      <header class="bar"><a class="bar-back" href="#/${lang}" aria-label="Về trang chính">${ICON.prev}</a><span class="bar-title">${esc(group.title)}</span><span></span></header>
+      <header class="bar"><a class="bar-back" href="#/${lang}/library" aria-label="Về Thư viện">${ICON.prev}</a><span class="bar-title">${esc(group.title)}</span><span></span></header>
       <main class="lesson">
         <h1>${esc(group.title)}</h1>
         <p class="lesson-kind">Mười hai mục mới mỗi ngày: nhìn con số, đọc thành tiếng, rồi nghe mẫu và xem app chấm từng âm. Đây là phần dễ vấp nhất khi làm việc, vì cách đọc có nhiều ngoại lệ.</p>
@@ -879,7 +870,7 @@ function renderMine(note = '') {
   const what = lang === 'ja' ? 'cách đọc kana' : lang === 'zh' ? 'pinyin và thanh điệu' : 'phiên âm';
   $app.innerHTML = `
     <div class="practice">
-      <header class="bar"><a class="bar-back" href="#/${lang}" aria-label="Về trang chính">${ICON.prev}</a><span class="bar-title">Câu của tôi</span><span></span></header>
+      <header class="bar"><a class="bar-back" href="#/${lang}/library" aria-label="Về Thư viện">${ICON.prev}</a><span class="bar-title">Câu của tôi</span><span></span></header>
       <main class="lesson" id="mine">
         <h1>Câu của tôi</h1>
         <p class="lesson-kind">Dán câu bạn sắp phải nói (tự giới thiệu, câu trả lời phỏng vấn, câu báo cáo). App tự tìm ${what} ngay trên máy và tạo bài luyện có chấm từng âm; câu cũng được đưa vào lịch ôn.</p>
@@ -946,7 +937,7 @@ function renderLesson() {
   $app.innerHTML = `
     <div class="practice">
       <header class="bar">
-        <a class="bar-back" href="#/${lang}" aria-label="Về danh sách bài">${ICON.prev}</a>
+        <a class="bar-back" href="#/${lang}/library" aria-label="Về Thư viện">${ICON.prev}</a>
         <span class="bar-title">${esc(LESSONS[lang].name)}, ${esc(LEVELS.find((l) => l.id === level.id).title.toLowerCase())}</span>
         <span></span>
       </header>
@@ -1203,7 +1194,8 @@ function fixHtml(out, item) {
   const r = out.result;
   const contrast = r && !r.kind && r.verdict === 'mismatch'
     ? '<p><button type="button" class="contrast" id="contrast">Nghe giai điệu: bạn vừa nói, rồi mẫu đúng</button></p>' : '';
-  return `<div class="fix"><h3>Cách sửa</h3><ol>${fixSteps(out, item).map((t) => `<li>${esc(t)}</li>`).join('')}</ol>${contrast}</div>`;
+  const [first, ...rest] = fixSteps(out, item);
+  return `<div class="fix"><p class="fix-first">${esc(first)}</p>${contrast}${rest.length ? `<details class="fix-more"><summary>Thêm cách sửa</summary><ol>${rest.map((t) => `<li>${esc(t)}</li>`).join('')}</ol></details>` : ''}</div>`;
 }
 
 function wireContrast(out, item) {
@@ -1344,7 +1336,7 @@ function reliabilityNote(r) {
   if (r.kind) return '';
   if (r.source === 'model') return '<p class="reliability">Chấm bằng model nhận dạng âm.</p>';
   const lang = state.lang;
-  if (supports(lang)) return `<p class="reliability">Kết quả này chỉ dựa trên đường cao độ và hay sai với giọng thật. Bật "Chấm từng âm" ở trang chính để app chấm ${lang === 'zh' ? 'thanh điệu' : lang === 'ja' ? 'kiểu cao độ' : 'trọng âm'} bằng model, chính xác hơn nhiều.</p>`;
+  if (supports(lang)) return `<p class="reliability">Kết quả này chỉ dựa trên đường cao độ và hay sai với giọng thật. Bật "Chấm từng âm" ở mục Giọng của bạn để app chấm ${lang === 'zh' ? 'thanh điệu' : lang === 'ja' ? 'kiểu cao độ' : 'trọng âm'} bằng model, chính xác hơn nhiều.</p>`;
   return '';
 }
 
@@ -1416,8 +1408,24 @@ function paintResult() {
   el.dataset.detected = r.detectedId;
   const [title, body] = verdictText(out, item);
   const scored = !r.kind;
-  el.innerHTML = `${scored ? `<div class="verdict">${gaugeHtml(r.score, r.verdict)}<div><h2>${r.verdict === 'match' ? CHECK : ''}${title}</h2><p>${body}</p>${reliabilityNote(r)}</div></div>${breakdownHtml(out, item)}` : `<h2>${r.verdict === 'match' ? CHECK : ''}${title}</h2><p>${body}</p>`}${r.verdict === 'match' ? '' : fixHtml(out, item)}${noisy}${micNote}${detailHtml(out, item)}`;
+  el.innerHTML = `${scored ? `<div class="verdict">${gaugeHtml(r.score, r.verdict)}<div><h2>${r.verdict === 'match' ? CHECK : ''}${title}</h2><p>${body}</p>${reliabilityNote(r)}</div></div>${r.verdict === 'match' ? '' : fixHtml(out, item)}<details class="breakdown"><summary>Xem từng phần của từ</summary>${breakdownHtml(out, item)}</details>` : `<h2>${r.verdict === 'match' ? CHECK : ''}${title}</h2><p>${body}</p>${r.verdict === 'match' ? '' : fixHtml(out, item)}`}${noisy}${micNote}${detailHtml(out, item)}`;
   wireContrast(out, item);
+}
+
+// The learner's line while they are still speaking. The word's real length is not known yet, so
+// the line runs at the model's pace; the finished take is drawn again, fitted to the model.
+function paintLive(chunk, rate) {
+  const canvas = document.getElementById('chart'), { live } = state;
+  if (!canvas || !live || state.phase !== 'recording') return;
+  live.pts.push(...live.track.push(chunk, rate));
+  if (live.pts.length < 3) return;
+  const item = currentItem(), tpl = kindOf(item) === 'prosody' || modelItem() ? expectedTemplate() : null;
+  const span = tpl ? tpl.totalDur * DRIVERS[state.lang].unitSec : 3, begin = live.pts[0][0], mid = median(live.pts.map((p) => p[1]));
+  const st = new Float32Array(N_POINTS).fill(NaN), voiced = new Uint8Array(N_POINTS);
+  for (const [t, hz] of live.pts) { const i = Math.floor(((t - begin) / span) * N_POINTS); if (i < N_POINTS) { st[i] = 12 * Math.log2(hz / mid); voiced[i] = 1; } }
+  let last = -1;
+  for (let i = 0; i < N_POINTS; i++) if (voiced[i]) { for (let k = last + 1; last >= 0 && k < i; k++) st[k] = st[last] + ((st[i] - st[last]) * (k - last)) / (i - last); last = i; }
+  drawChart(canvas, { target: tpl?.st, edges: tpl?.edges || [], labels: tpl?.labels || [], user: { st, voiced } });
 }
 
 async function toggleRecord() {
@@ -1426,8 +1434,10 @@ async function toggleRecord() {
   player.stop();
   state.error = null;
   const long = kindOf(currentItem()) !== 'prosody';
+  state.live = { track: new LivePitch(), pts: [] };
   try {
     await recorder.start({
+      onChunk: paintLive,
       onLevel: (rms) => document.getElementById('rec')?.style.setProperty('--level', Math.min(1, rms * 8).toFixed(3)),
       onAutoStop: finishRecording,
       // Sentences contain short pauses; wait a little longer before deciding the take is over.
@@ -1806,15 +1816,25 @@ globalThis.kowairoDesktop?.onLookup?.(async (text) => {
   location.hash = i >= 0 ? practiceHref(lang, 'mine', i) : `#/${lang}/mine`;
 });
 window.addEventListener('resize', paintChart);
-WIDE_HOME.addEventListener('change', () => { if (state.screen === 'home') renderHome(); });
+let lastWidth = window.innerWidth;
+window.addEventListener('resize', () => {
+  if (window.innerWidth === lastWidth) return; // phone toolbars change the height only
+  lastWidth = window.innerWidth;
+  if (state.screen === 'home') renderHome();
+  else if (state.screen === 'voice') renderVoiceTab();
+  else if (state.screen === 'measure' || state.screen === 'ear') repaintMeasure();
+  else if (state.screen === 'sentence') repaintSentence();
+});
 applyUiPref();
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintChart);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) return;
   if (state.screen === 'shadow') { leaveShadow(); repaintShadow(); return; }
+  if (['measure', 'ear', 'sentence'].includes(state.screen) && recorder.active) { recorder.release(); route(); return; }
   if (state.phase === 'recording') { recorder.release(); state.phase = 'idle'; paintResult(); }
 });
 document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && state.screen === 'sentence' && !e.target.closest('button, a, summary')) { e.preventDefault(); sentenceKey(); }
   if (e.code === 'Space' && state.screen === 'practice' && !e.target.closest('button, a, summary')) { e.preventDefault(); toggleRecord(); }
 });
 if ('speechSynthesis' in window) {

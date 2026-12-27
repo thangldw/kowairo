@@ -1,20 +1,28 @@
 Kowairo 1.0.0-rc.5: a free pronunciation trainer for Japanese, Mandarin and English, for Vietnamese speakers.
 
 **New in this version**
+- Measure your voice first: about three minutes of listening and repeating, then a profile of five sides
+  of your speech with the one thing to fix first. Skip it with "Tôi mới bắt đầu".
+- Three main places: Hôm nay (one exercise chosen for you), Giọng của bạn (your profile and progress) and
+  Thư viện (the course and everything else).
+- Sentence practice: words stand on the native speaker's melody, your line is drawn as you speak, and
+  each take ends with one thing to change. Say the sentence, drill the phrases that came out weakest, say it
+  again and hear the difference; finished sentences come back after some days.
+- Shadowing stars now reward moving your voice like the speaker. The old score favoured flat voices, so
+  personal bests start again; stars already earned still count towards badges.
+- Clearer Vietnamese text in Be Vietnam Pro, and a new first screen.
 - A new look: blue on a warm cream background, with a matching dark mode, shared with thangldw.github.io.
-- Settings (theme, voice, people, reminder, sync, backup, install) moved to their own Cài đặt screen. On
-  phones the lessons now come right after today's session, with your progress cards below them.
-- "Sửa lỗi nhanh": about two minutes on the five items you miss most, offered on the home screen. Fixing
+- Settings (theme, voice, people, reminder, sync, backup, install) moved to their own Cài đặt screen.
+- "Sửa lỗi nhanh": about two minutes on the five items you miss most, offered in Hôm nay. Fixing
   weak spots is the shortest way to improve.
-- Kowa, a small songbird, greets you on the home screen and reacts at the end of each session.
-- A ring on the daily card fills as you practise (20 takes a day).
+- Kowa, a small songbird, sits in Hôm nay and reacts at the end of each session.
 - Shadowing stars: every library phrase earns up to three stars from its intonation score and keeps
   your best; the library list shows stars and takes per clip. A new personal best gets a small
   celebration. Shadowing takes now count towards the daily streak.
 - "Nghe mẫu rồi nghe bạn": hear the model phrase and your own take back to back.
-- Badges on the home screen (streaks, takes, practice days, shadowing, dictation, stories, all three
+- Badges in Giọng của bạn (streaks, takes, practice days, shadowing, dictation, stories, all three
   languages), each with its progress; a new one is announced once.
-- Livelier home screen: the daily card shows your streak, and a good session ends with confetti
+- A good session ends with confetti
   (turned off when the system asks for reduced motion).
 - Windows and Linux builds (x64), a notice when a newer version is out (daily check, or "Kiểm tra bản
   mới" in Cài đặt; nothing is downloaded by the app), and a light/dark theme and text size setting.

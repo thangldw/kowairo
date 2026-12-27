@@ -1,8 +1,12 @@
 // Writes synthetic takes as 48 kHz WAV files, used as a fake microphone by tools/e2e.py.
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { MELODY } from '../src/data/melody.js';
+import { phrasesOf } from '../src/data/phrases.js';
 import { passage, produceEn, produceJa, produceZh, sentence } from '../test/helpers/produce.js';
 
+const ROOT = join(import.meta.dirname, '..');
 const SR = 48000;
 const out = process.argv[2];
 mkdirSync(out, { recursive: true });
@@ -28,3 +32,17 @@ const takes = {
   'shadow-take': passage({ ...opts, baseHz: 220, seed: 5, onlyFirst: true }),
 };
 for (const [name, x] of Object.entries(takes)) writeFileSync(join(out, `${name}.wav`), wav(x));
+
+// Native clips standing in for a learner: one voice-check sentence, a practice sentence, free speech.
+const clip = (name, ...files) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', ...files.flatMap((f) => ['-i', join(ROOT, 'audio/shadow/en', f)]),
+  '-filter_complex', `${files.map((_, i) => `[${i}:a]`).join('')}concat=n=${files.length}:v=0:a=1`, '-ar', String(SR), '-ac', '1', join(out, `${name}.wav`)]);
+clip('voice-en', '01.mp3');
+clip('voice-en05', '05.mp3');
+clip('voice-en07', '07.mp3');
+clip('free-en', '01.mp3', '05.mp3', '02.mp3');
+// The same practice sentence phrase by phrase, for the drill.
+phrasesOf('en/07.mp3').forEach(([a, b], i) => {
+  const { units } = MELODY['en/07.mp3'];
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-ss', String(units[a][1] - 0.05), '-to', String(units[b - 1][2] + 0.05), '-i', join(ROOT, 'audio/shadow/en/07.mp3'),
+    '-af', 'adelay=300,apad=pad_dur=2', '-ar', String(SR), '-ac', '1', join(out, `voice-en07-${i}.wav`)]);
+});

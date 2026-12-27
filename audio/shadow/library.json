@@ -5,7 +5,7 @@
    {
     "file": "ja/01.mp3",
     "text": "彼はWi-Fiで鳴るドアベルを作ったそうです。",
-    "vi": "Ông đã lắp môt chuông cửa WiFi, ông cho biết.",
+    "vi": "Ông đã lắp một chuông cửa WiFi, ông cho biết.",
     "sec": 6.6,
     "voice": "male"
    },
@@ -345,7 +345,7 @@
    {
     "file": "en/01.mp3",
     "text": "He built a WiFi door bell, he said.",
-    "vi": "Ông đã lắp môt chuông cửa WiFi, ông cho biết.",
+    "vi": "Ông đã lắp một chuông cửa WiFi, ông cho biết.",
     "sec": 4.2,
     "voice": "female"
    },

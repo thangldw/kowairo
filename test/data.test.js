@@ -102,7 +102,7 @@ test('service worker precache list matches the files on disk', () => {
   });
   const onDisk = ['index.html', 'styles.css', 'manifest.webmanifest', ...walk(join(ROOT, 'src')), ...walk(join(ROOT, 'icons'))].sort();
   const sw = readFileSync(join(ROOT, 'sw.js'), 'utf8');
-  const listed = [...sw.matchAll(/'([^']+\.(?:js|css|html|png|webmanifest))'/g)].map((m) => m[1]).sort();
+  const listed = [...sw.matchAll(/'([^']+\.(?:js|css|html|png|webmanifest|woff2|txt))'/g)].map((m) => m[1]).sort();
   assert.deepEqual(listed, onDisk);
 });
 

@@ -24,6 +24,7 @@ the package's licence file where the package ships one). The desktop app carries
 | [kuromoji.js](https://github.com/takuyaa/kuromoji.js) 0.1.2 | Apache-2.0; its dictionary is IPADIC under the IPADIC licence (notice reproduced in the kuromoji package) |
 | [pinyin-pro](https://github.com/zh-lx/pinyin-pro) 3.29.5 | MIT |
 | [opencc-js](https://github.com/nk2028/opencc-js) 1.4.2, t2cn only (`src/vendor/opencc-t2cn.js`) | MIT, Copyright (c) 2020-2021 The nk2028 Project |
+| [Be Vietnam Pro](https://github.com/bettergui/BeVietnamPro) font (`src/fonts/`) | SIL Open Font License 1.1 (`src/fonts/OFL.txt`) |
 | [Electron](https://github.com/electron/electron) (desktop app) | MIT |
 
 `data/en-lexicon.txt`: the word list is from [CMUdict](https://github.com/cmusphinx/cmudict)

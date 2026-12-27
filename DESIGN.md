@@ -20,36 +20,41 @@ After any change to `styles.css`, run `npm run sw` so the offline cache picks it
 | `--track` | Segmented track, hover fill | `#f4f2ee` | `#212536` |
 | `--ink` / `--muted` | Text / secondary text | `#1d2233` / `#4b5162` | `#e6e8f0` / `#b3b8c8` |
 | `--line` / `--line-strong` | Card border / control border | `#e4e0d8` / `#cfc9bd` | `#2c3142` / `#3d4360` |
-| `--model` | Brand: model melody, primary buttons, today banner, progress | `#3f57d1` | `#9aa8f2` |
-| `--model-strong` | Hover, streak chip | `#3246b2` | `#b6c0f6` |
+| `--model` | Brand: model melody, primary buttons, progress | `#3f57d1` | `#9aa8f2` |
+| `--field` | Hôm nay field, white text | `#3f57d1` | `#2b3b9b` |
+| `--model-strong` | Hover | `#3246b2` | `#b6c0f6` |
 | `--on-model` | Text on `--model` and `--ok` fills | `#ffffff` (6.0:1) | `#10153a` (7.8:1) |
 | `--ok` | Right: match, correct sound, passed test | `#2e7d46` | `#8fd3a5` |
 | `--amber` | Unsure: stars, unclear sounds | `#8f6512` | `#f0b955` |
 | `--you` | The learner's voice; wrong | `#cf2f66` | `#ff7aa8` |
 | `--native` | Native recording line | `#6a5acd` | `#a99cff` |
 
-Pastel tones (`--tone-{rose,mustard,mint,sky}-{bg,line,ink}`) tint grouped content: the quick-fix card is
-rose, earned badges mustard, explanations and the learner's chat turns mint. Each ink meets WCAG AA on its fill.
+Pastel tones (`--tone-{rose,mustard,mint,sky}-{bg,line,ink}`) tint grouped content: earned badges mustard, explanations and the learner's chat turns mint. Each ink meets WCAG AA on its fill.
 The pitch chart keeps two clearly separate inks, blue for the model and magenta for the learner; they stay
 apart under simulated protanopia, deuteranopia and tritanopia, and the two lines also differ in shape
 (a soft band and a thin line).
 
 ## Shape and depth
 
-Cards use `--radius` (20px; lesson cards 16px), the today banner 24px, buttons and fields `--radius-control`
+Cards use `--radius` (20px; lesson cards 16px), buttons and fields `--radius-control`
 (14px), chips stay pill-shaped. Cards carry a 1px `--line` border and `--shadow`; hover lifts to
 `--shadow-lift`. Reduced motion removes the lift and transitions.
 
 ## Type
 
-System sans for UI text, the Mincho/Songti serif stack (`--display`) for words in the target language and
-headings. Text size follows the in-app setting (`data-text`), so sizes are in rem.
+Be Vietnam Pro (`src/fonts/`, 400/600/700, latin and vietnamese subsets) for Vietnamese and English text and all
+headings. The Mincho/Songti serif stack (`--display`) is only for Japanese and Chinese words: it has no proper
+Vietnamese diacritics. `--head` switches between the two by `lang`. Sizes are in rem and follow `data-text`.
 
 ## Layout
 
-Home leads with the daily session: masthead, Kowa, "Luyện buổi hôm nay" and "Sửa lỗi nhanh". From 1000px the
-progress cards (goal, stats, badges, profile, sounds) sit in a sticky side column; below that width they follow
-the course, rendered in that order in the DOM so focus order matches what is seen (the home redraws when the
-width crosses 1000px). Settings live on their own screen (`#/settings`), opened from the masthead, so the home
-stays a list of things to practise. Touch targets (menu, Cài đặt, chips, rating buttons, settings rows) are at
-least 44px tall.
+Three places in a bottom bar, or a side rail from 1000px: Hôm nay (one blue field, `--field`, with one thing to
+do), Giọng của bạn (the voice profile, then progress cards) and Thư viện (everything else). Recording screens
+(`.say-screen`) drop the bar: the melody fills the space, one message sits under it, and the record button is in
+the middle of the bottom row. Touch targets are at least 44px tall.
+
+## The melody
+
+The one loud element (`src/ui/melody.js`). Each word stands as high as the native voice says it and is as large as
+it is loud, over the pitch line; long sentences wrap to rows. Blue is the model, magenta the learner, and a
+tinted zone marks the one word to change. Nothing else on the screen competes with it.
