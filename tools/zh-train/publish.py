@@ -10,7 +10,7 @@ import json, os, sys
 from huggingface_hub import HfApi
 
 src, metrics_path = sys.argv[1], sys.argv[2]
-repo = sys.argv[3] if len(sys.argv) > 3 else 'thangldw/kowairo-zh-phoneme'
+repo = sys.argv[3] if len(sys.argv) > 3 else 'thangldw/wav2vec2-large-zh-pinyin-tone-ctc'
 token = os.environ.get('HF_TOKEN')
 if not token:
     try:
