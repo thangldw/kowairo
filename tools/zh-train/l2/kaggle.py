@@ -3,7 +3,7 @@
 # usage (notebook cell, after cloning the repository to /tmp/kowairo):
 #   exec(open('/tmp/kowairo/tools/zh-train/l2/kaggle.py').read())
 import os, shutil, subprocess, sys
-subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'pypinyin', 'onnx', 'onnxruntime', 'onnxconverter-common', 'soundfile'], check=True)
+subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'pypinyin', 'onnx', 'onnxruntime', 'onnxconverter-common', 'onnx-ir', 'soundfile'], check=True)
 def node_ok(n):
     try: return bool(n) and int(subprocess.run([n, '--version'], capture_output=True, text=True).stdout.strip().lstrip('v').split('.')[0]) >= 18
     except Exception: return False
