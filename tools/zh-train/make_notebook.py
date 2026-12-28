@@ -56,8 +56,10 @@ open('/kaggle/working/src/publish.py', 'w').write({open(f'{here}/publish.py').re
 open('/kaggle/working/src/metrics.json', 'w').write({open(f'{here}/metrics-v2.json').read()!r})
 model, = glob.glob('/kaggle/input/**/model_q4.onnx', recursive=True)
 os.makedirs('/kaggle/working/model', exist_ok=True)
-for f in ('model_q4.onnx', 'vocab.json'):
-    os.symlink(os.path.join(os.path.dirname(model), f), f'/kaggle/working/model/{{f}}')
+out = os.path.dirname(model)
+for f in ('model_q4.onnx', 'vocab.json', 'hf/config.json', 'hf/model.safetensors'):
+    if os.path.exists(os.path.join(out, f)):  # hf/: PyTorch weights, for transformers users
+        os.symlink(os.path.join(out, f), f'/kaggle/working/model/{{os.path.basename(f)}}')
 subprocess.run([sys.executable, '/kaggle/working/src/publish.py', '/kaggle/working/model', '/kaggle/working/src/metrics.json'], check=True)
 """
 nb = {'cells': [
