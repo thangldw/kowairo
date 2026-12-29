@@ -3,7 +3,7 @@
 // on the second load. ASSETS and VERSION are written by `npm run sw` (tools/sync-sw.mjs):
 // VERSION is a hash of the precached files, so do not edit either by hand.
 
-const VERSION = 'kowairo-e44772168e';
+const VERSION = 'kowairo-f88b541526';
 const ASSETS = [
   './',
   'index.html',
@@ -29,6 +29,10 @@ const ASSETS = [
   'src/data/index.js',
   'src/data/ja.js',
   'src/data/l1.js',
+  'src/data/lab/en-pron.js',
+  'src/data/lab/en.js',
+  'src/data/lab/index.js',
+  'src/data/lab/make.js',
   'src/data/make.js',
   'src/data/mouth-map.js',
   'src/data/numbers.js',
@@ -46,6 +50,7 @@ const ASSETS = [
   'src/dsp/util.js',
   'src/dsp/wav.js',
   'src/g2p/index.js',
+  'src/lab.js',
   'src/lang/kana.js',
   'src/phoneme/align.js',
   'src/phoneme/calib.js',
@@ -80,10 +85,12 @@ const ASSETS = [
   'src/ui/free-screen.js',
   'src/ui/handsfree-screen.js',
   'src/ui/interpret-screen.js',
+  'src/ui/lab-screen.js',
   'src/ui/mascot.js',
   'src/ui/mouth.js',
   'src/ui/notation.js',
   'src/ui/shadow-screen.js',
+  'src/ui/spark.js',
   'src/ui/story-screen.js',
   'src/ui/talk-screen.js',
   'src/vendor/opencc-t2cn.js',

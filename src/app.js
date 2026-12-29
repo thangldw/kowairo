@@ -40,8 +40,12 @@ import { numberItems } from './data/numbers.js';
 import { addResults, MIN_INDEX, pronunciationIndex, soundKeysOf, soundLabel, soundResults, weakSounds } from './scoring/sound-profile.js';
 import { nPVI, vowelOnsets } from './scoring/rhythm.js';
 import { addDays, buildCheck, buildLevelTest, buildFixQueue, buildQueue, buildSoundDrill, buildSoundCover, planPace, goalSession, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
-import { applyUiPref, getUiPref, saveUiPref, getL1, saveL1, getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getTodayTakes, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory, getVoicePref, saveVoicePref, backupHash, getSyncMeta, saveSyncMeta, syncAction, guessLang, profileBoard, getStories, saveStory, getStoryDone, saveStoryDone } from './store.js';
+import { applyUiPref, getUiPref, saveUiPref, getL1, saveL1, getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getTodayTakes, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory, getVoicePref, saveVoicePref, backupHash, getSyncMeta, saveSyncMeta, syncAction, guessLang, profileBoard, getStories, saveStory, getStoryDone, saveStoryDone, getLab, saveLabAnswer, addLabWords, saveLabRound } from './store.js';
 import { drawChart } from './ui/chart.js';
+import { sparkline } from './ui/spark.js';
+import { leaveLab, renderLab } from './ui/lab-screen.js';
+import { LABS } from './data/lab/index.js';
+import { isSteady, practiceItem } from './lab.js';
 import { ICON, QUALITY_TEXT, micErrorText } from './ui/common.js';
 import { compactHtml, esc, headText, shortLabel, ttsText, wordHtml } from './ui/notation.js';
 import { leaveShadow, renderShadow, repaintShadow } from './ui/shadow-screen.js';
@@ -91,8 +95,23 @@ function syncNumbers(lang) {
   return g;
 }
 
+// Words missed in the practice labs: one more virtual group, so they are spoken, scored and reviewed.
+function syncLab(lang) {
+  const lesson = LESSONS[lang];
+  let g = lesson.groups.find((x) => x.id === 'lab');
+  if (!g) { g = { id: 'lab', title: 'Từ cần nói lại', concept: [''], items: [] }; lesson.groups.push(g); }
+  g.items = getLab(lang).say.map((key) => practiceItem(lang, LABS[lang], key)).filter(Boolean);
+  return g;
+}
+
 function parseHash() {
   const [lang, groupId, idx] = location.hash.replace(/^#\/?/, '').split('/');
+  if (lang === 'lab') {
+    Object.assign(state, { screen: 'lab', group: null, session: null, lang: getLang() || state.lang, lab: { which: groupId, sub: idx } });
+    if (!getLang()) state.screen = 'welcome';
+    else if (!LABS[state.lang]?.[groupId]) state.screen = 'home';
+    return;
+  }
   if (lang === 'welcome') { state.screen = 'welcome'; state.group = null; state.session = null; return; }
   if (lang === 'shadow' || lang === 'free' || lang === 'talk' || lang === 'dictation' || lang === 'interpret' || lang === 'handsfree' || lang === 'story' || lang === 'about' || lang === 'settings') { state.screen = lang; state.group = null; state.lang = getLang() || state.lang; return; }
   // A language in the URL is an explicit choice and is remembered; otherwise use the stored one.
@@ -101,7 +120,7 @@ function parseHash() {
   state.session = null;
   if (!chosen) { state.screen = 'welcome'; state.group = null; return; }
   state.lang = chosen;
-  if (LESSONS[state.lang]) { syncMine(state.lang); syncNumbers(state.lang); }
+  if (LESSONS[state.lang]) { syncMine(state.lang); syncNumbers(state.lang); syncLab(state.lang); }
   const testLevel = groupId?.startsWith('test-') ? LESSONS[state.lang].levels.find((l) => `test-${l.id}` === groupId) : null;
   const soundKey = groupId?.startsWith('snd~') ? decodeURIComponent(groupId.slice(4)) : null;
   if (groupId === 'today' || groupId === 'check' || groupId === 'fix' || testLevel || soundKey) {
@@ -111,8 +130,9 @@ function parseHash() {
       const weak = weakestSkill(getSkills(state.lang));
       // Items that train a weak sound are pulled forward too, when per-sound scoring has found some.
       const lang = state.lang, weakKeys = getSoundScoring(lang) ? weakSounds(getSoundTally(lang)).map((w) => w.key) : [];
-      const prefer = weak || weakKeys.length
-        ? (item) => (weak && !item.kind && keysOf(item).includes(weak)) || (weakKeys.length > 0 && soundKeysOf(lang, item).some((k) => weakKeys.includes(k)))
+      // So are the words missed in the practice labs.
+      const prefer = weak || weakKeys.length || getLab(lang).say.length
+        ? (item) => item.lab || (weak && !item.kind && keysOf(item).includes(weak)) || (weakKeys.length > 0 && soundKeysOf(lang, item).some((k) => weakKeys.includes(k)))
         : null;
       const queue = testLevel ? buildLevelTest(testLevel, today())
         // With per-sound scoring on, the check also samples the sound inventory (words that between them cover the most sounds).
@@ -134,7 +154,7 @@ function parseHash() {
     return;
   }
   state.group = LESSONS[state.lang].groups.find((g) => g.id === groupId) || null;
-  state.screen = !state.group ? 'home' : idx === undefined || idx === '' ? 'lesson' : 'practice';
+  state.screen = !state.group ? 'home' : idx === undefined || idx === '' || !state.group.items.length ? 'lesson' : 'practice';
   state.idx = state.group ? Math.min(state.group.items.length - 1, Math.max(0, Number(idx) || 0)) : 0;
 }
 
@@ -149,6 +169,7 @@ function route() {
   leaveInterpret();
   leaveStory();
   leaveHandsfree();
+  leaveLab();
   parseHash();
   Object.assign(state, { phase: 'idle', outcome: null, take: null, error: null, rated: null, ear: null, sounds: null });
   if (state.screen === 'shadow') renderShadow($app, { recorder, player, lang: state.lang, backHref: `#/${state.lang}` });
@@ -160,6 +181,21 @@ function route() {
     const items = [...new Set([...lesson.groups.find((g) => g.id === 'mine').items, ...queue])];
     renderHandsfree($app, { player, lang, backHref: `#/${lang}`, items, textOf: (it) => ttsText(lang, it),
       say: (it) => { const n = nativeFor(lang, it.id); return n ? player.playUrl(nativeUrl(n)) : player.speakAsync(ttsText(lang, it), d.ttsLang); } });
+  }
+  else if (state.screen === 'lab') {
+    const lang = state.lang, d = DRIVERS[lang];
+    renderLab($app, { player, lang, htmlLang: htmlLang(lang), ttsLang: d.ttsLang, backHref: `#/${lang}`, lab: LABS[lang], ...state.lab,
+      hz: () => Math.min(300, Math.max(90, getVoiceHz() || 150)), stats: () => getLab(lang).stats,
+      saveAnswer: (key, ok) => saveLabAnswer(lang, key, ok),
+      // Returns the address where the first of these words is spoken. A planned session that already
+      // points into the list is dropped, since the list has just changed under it.
+      toSpeak: (keys) => {
+        addLabWords(lang, keys);
+        const at = syncLab(lang).items.findIndex((it) => it.id === practiceItem(lang, LABS[lang], keys[0])?.id);
+        if (plan?.queue.some((e) => e.unitId === 'lab')) plan = null;
+        return at < 0 ? null : practiceHref(lang, 'lab', at);
+      },
+      finish: (which, right, total) => { saveLabRound(lang, which, right, total); markDayDone(); } });
   }
   else if (state.screen === 'about') renderAbout();
   else if (state.screen === 'settings') renderSettings();
@@ -605,6 +641,23 @@ function greeting(streak, takes) {
   return 'Chào bạn! Mỗi ngày năm phút, nghe rồi nói theo mình.';
 }
 
+// The two practice labs, first in the course column: short tapping rounds that need no microphone.
+function labCardsHtml(lang) {
+  const labs = LABS[lang];
+  if (!labs) return '';
+  const { stats, say } = getLab(lang);
+  const card = (which, icon) => {
+    const { title, lead, groups } = labs[which], steady = groups.filter((g) => isSteady(stats[`${which}/${g.id}`])).length;
+    return `<a class="lab-card lab-card-${which}" href="#/lab/${which}"><span class="lab-icon" aria-hidden="true">${icon}</span>
+      <span class="lab-card-text"><b>${esc(title)}</b><span class="hint">${esc(lead)}</span>
+      <span class="group-bar" role="img" aria-label="${steady} trên ${groups.length} nhóm đã vững"><span style="width:${(100 * steady) / groups.length}%"></span></span></span></a>`;
+  };
+  return `<section class="level labs"><h2>Phòng luyện</h2>
+    <p class="level-goal">Mỗi lượt 10 câu, chỉ cần nghe và chạm, không cần micro.</p>
+    <div class="lab-cards">${card('sound', '👂')}${card('beat', '🥁')}</div>
+    ${say.length ? `<p class="lab-say"><a href="#/${lang}/lab">Từ cần nói lại (${say.length})</a></p>` : ''}</section>`;
+}
+
 function renderHome() {
   const lesson = LESSONS[state.lang];
   const progress = getProgress(state.lang);
@@ -671,6 +724,7 @@ function renderHome() {
       ${wide ? progressCards : ''}
       </div>
       <div class="home-main">
+      ${labCardsHtml(state.lang)}
       ${levels}
       <section class="level">
         <h2>Shadowing và nói tự do</h2>
@@ -839,21 +893,6 @@ function renderWelcome() {
 
 // ---------- lesson intro ----------
 
-// Small drawing of the pitch movement an item asks for.
-function sparkline(lang, item) {
-  if (item.kind === 'listen' || item.kind === 'focus' || item.kind === 'chunk') return '';
-  if (item.kind === 'terminal') {
-    const up = item.expect === 'rise' || item.expect === 'raised';
-    return `<svg class="spark" viewBox="0 0 100 36" aria-hidden="true"><path d="M6 20 H62 L94 ${up ? 6 : 32}" /></svg>`;
-  }
-  const d = DRIVERS[lang];
-  const tpl = buildTemplate(d.units(item, d.expectedId(item)), 40, d.smoothing);
-  const y = (st) => (18 - Math.max(-5.5, Math.min(5.5, st)) * 2.7).toFixed(1);
-  const pts = Array.from(tpl.st, (st, i) => `${(4 + (i * 92) / 39).toFixed(1)},${y(st)}`).join(' ');
-  const ticks = tpl.edges.slice(1).map(([e]) => `<line x1="${(4 + e * 92).toFixed(1)}" y1="3" x2="${(4 + e * 92).toFixed(1)}" y2="33" />`).join('');
-  return `<svg class="spark" viewBox="0 0 100 36" aria-hidden="true">${ticks}<polyline points="${pts}" /></svg>`;
-}
-
 function itemCard(lang, group, item, idx, progress) {
   const mem = memoryState(progress[item.id]);
   const long = item.kind && [...item.text].length > (lang === 'en' ? 12 : 5);
@@ -867,17 +906,23 @@ function itemCard(lang, group, item, idx, progress) {
 }
 
 function renderNumbers() {
-  const lang = state.lang, group = syncNumbers(lang), progress = getProgress(lang);
+  renderWordList(syncNumbers(state.lang), 'Mười hai mục mới mỗi ngày: nhìn con số, đọc thành tiếng, rồi nghe mẫu và xem app chấm từng âm. Đây là phần dễ vấp nhất khi làm việc, vì cách đọc có nhiều ngoại lệ.');
+}
+
+// A virtual group as a plain list of cards, one per item.
+function renderWordList(group, about) {
+  const lang = state.lang, progress = getProgress(lang);
   $app.innerHTML = `
     <div class="practice">
       <header class="bar"><a class="bar-back" href="#/${lang}" aria-label="Về trang chính">${ICON.prev}</a><span class="bar-title">${esc(group.title)}</span><span></span></header>
       <main class="lesson">
         <h1>${esc(group.title)}</h1>
-        <p class="lesson-kind">Mười hai mục mới mỗi ngày: nhìn con số, đọc thành tiếng, rồi nghe mẫu và xem app chấm từng âm. Đây là phần dễ vấp nhất khi làm việc, vì cách đọc có nhiều ngoại lệ.</p>
+        <p class="lesson-kind">${about}</p>
+        ${group.items.length ? '' : '<p class="hint">Chưa có mục nào.</p>'}
         <ul class="mine-list">${group.items.map((it, i) => `
-          <li><a class="card wide" href="${practiceHref(lang, 'numbers', i)}">
+          <li><a class="card wide" href="${practiceHref(lang, group.id, i)}">
             <span class="card-top"><span class="mem mem-${memoryState(progress[it.id])}"></span><span class="card-vi">${esc(it.vi)}</span></span>
-            <span class="card-head long">${esc(it.text)}</span></a></li>`).join('')}</ul>
+            <span class="card-head long" lang="${htmlLang(lang)}">${esc(headText(lang, it))}</span></a></li>`).join('')}</ul>
       </main>
     </div>`;
 }
@@ -936,6 +981,7 @@ function renderLesson() {
   const { lang, group } = state;
   if (group.id === 'mine') return renderMine();
   if (group.id === 'numbers') return renderNumbers();
+  if (group.id === 'lab') return renderWordList(syncLab(lang), 'Những từ bạn chọn sai trong các phòng luyện, hoặc đã bấm "Nói thử". Đọc thành tiếng để nhớ lâu; app cũng đưa chúng vào buổi hôm nay.');
   const level = LESSONS[lang].levels.find((l) => l.units.includes(group));
   const progress = getProgress(lang);
   const firstOpen = Math.max(0, group.items.findIndex((it) => !progress[it.id]?.passed));

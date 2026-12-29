@@ -103,6 +103,26 @@ export class Player {
     this.current = { stop: () => nodes.forEach((n) => { try { n.stop(); } catch { /* already ended */ } }) };
   }
 
+  // The rhythm of a word as drum beats, a loud low one on the stressed syllable. Resolves when done.
+  beats(count, strong) {
+    this.stop();
+    const ctx = this.context(), step = 0.34, t0 = ctx.currentTime + 0.05;
+    const nodes = Array.from({ length: count }, (_, i) => {
+      const on = i === strong, t = t0 + i * step, osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.frequency.setValueAtTime(on ? 210 : 330, t);
+      osc.frequency.exponentialRampToValueAtTime(on ? 95 : 260, t + 0.12);
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(on ? 0.7 : 0.13, t + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + (on ? 0.3 : 0.09));
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.32);
+      return osc;
+    });
+    this.current = { stop: () => nodes.forEach((n) => { try { n.stop(); } catch { /* already ended */ } }) };
+    return new Promise((resolve) => setTimeout(resolve, 1000 * (count * step + 0.15)));
+  }
+
   // Two quick rising notes: the "that was right" signal.
   chime() {
     const ctx = this.context();
