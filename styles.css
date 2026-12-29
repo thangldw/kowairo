@@ -1578,3 +1578,25 @@ svg.kowa { width: 72px; height: 72px; fill: none; stroke: none; }
 }
 @media (min-width: 1000px) { .lab-list { grid-template-columns: repeat(3, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .lab-card, .lab-card:hover { transition: none; transform: none; } }
+
+/* ---------- 30-second voice check (src/ui/voice-screen.js) ---------- */
+
+.lab-card-voice { grid-column: 1 / -1; background: var(--tone-rose-bg); border-color: var(--tone-rose-line); }
+.voice .actions { display: flex; justify-content: center; }
+.voice .lesson { max-width: 46rem; width: 100%; margin: 0 auto; }
+.voice-text { margin: 0.75rem 0; padding: 0.4rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.voice-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 0.5rem; align-items: start; padding: 0.6rem 0; }
+.voice-line + .voice-line { border-top: 1px solid var(--line); }
+.voice-said { margin: 0; font-size: 1.3rem; line-height: 1.7; }
+.voice-said ruby { line-height: 2.1; } .voice-said rt { font-size: 0.62em; color: var(--muted); }
+.voice-line .hint { grid-column: 1; margin: 0; }
+.voice-line .lab-say-btn { grid-column: 2; grid-row: 1 / 3; }
+.voice-said .is-off { color: var(--you); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+.voice-score { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.3rem 0.8rem; margin: 0.5rem 0; }
+.voice-score b { font: 600 3.4rem/1 var(--display); color: var(--model); }
+.voice-sounds { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.75rem; }
+.voice-sounds > li { padding: 0.9rem 1rem; border: 1px solid var(--line); border-left: 4px solid var(--you); border-radius: 14px; background: var(--surface); }
+.voice-sounds h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; margin: 0; font-size: 1.2rem; }
+.voice-sounds h3 small { color: var(--muted); font-weight: 400; font-size: 0.85rem; }
+.voice-tag { padding: 0.1rem 0.6rem; border-radius: 999px; background: var(--tone-mustard-bg); border: 1px solid var(--tone-mustard-line); font-size: 0.8rem; font-weight: 600; }
+.voice-sounds p { margin: 0.4rem 0; }

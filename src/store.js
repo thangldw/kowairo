@@ -328,6 +328,16 @@ export const saveLabRound = (lang, which, right, total) => editLab(lang, (lab) =
   lab.best[which] = Math.max(lab.best[which] || 0, Math.round((100 * right) / total));
 });
 
+// The 30-second voice check: [{ day, score }] per language, newest last. A second check on the
+// same day replaces the first, so the list shows change over time.
+const MAX_VOICE_CHECKS = 12;
+export const getVoiceChecks = (lang) => read().voice?.[lang] || [];
+export function saveVoiceCheck(lang, entry) {
+  const data = read(), list = (data.voice?.[lang] || []).filter((e) => e.day !== entry.day);
+  (data.voice ||= {})[lang] = [...list, entry].slice(-MAX_VOICE_CHECKS);
+  write(data);
+}
+
 // Mini-stories: stories written by Claude (newest first, at most 20) and results per story id.
 export function getStories(lang) {
   return read().stories?.[lang] || [];

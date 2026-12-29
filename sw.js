@@ -3,7 +3,7 @@
 // on the second load. ASSETS and VERSION are written by `npm run sw` (tools/sync-sw.mjs):
 // VERSION is a hash of the precached files, so do not edit either by hand.
 
-const VERSION = 'kowairo-c75ce6d9ea';
+const VERSION = 'kowairo-0f491ea90e';
 const ASSETS = [
   './',
   'index.html',
@@ -39,8 +39,10 @@ const ASSETS = [
   'src/data/mouth-map.js',
   'src/data/numbers.js',
   'src/data/packs.js',
+  'src/data/passages.js',
   'src/data/scripts.js',
   'src/data/sentences.js',
+  'src/data/sound-how.js',
   'src/data/stories.js',
   'src/data/vi-errors.js',
   'src/data/zh.js',
@@ -95,7 +97,9 @@ const ASSETS = [
   'src/ui/spark.js',
   'src/ui/story-screen.js',
   'src/ui/talk-screen.js',
+  'src/ui/voice-screen.js',
   'src/vendor/opencc-t2cn.js',
+  'src/voice-check.js',
 ];
 
 self.addEventListener('install', (e) => {

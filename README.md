@@ -22,6 +22,9 @@ builds can be made from source. [RELEASE_NOTES.md](RELEASE_NOTES.md) describes r
 - Practice labs ("Phòng luyện"), two per language: how letters, kana, pinyin and characters are read, and the rules
   of stress, pitch accent and tone. Ten-question rounds answered by tapping; missed words go to speaking practice. Content and sources are in
   [docs/practice-labs.md](docs/practice-labs.md).
+- **30-second voice check**: read one short passage and see what share of the sounds was heard as
+  intended, which sounds give the accent away and a drill for each. Method and limits:
+  [docs/voice-check.md](docs/voice-check.md).
 - Sentence drills (focus and pausing), phrasing checks for Japanese, free speaking (pace, pauses, pitch
   range, loudness), ear training on sound contrasts and animated mouth diagrams.
 - A shadowing and dictation library of native clips per language (FLEURS, CC BY 4.0), plus any audio the

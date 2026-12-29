@@ -16,6 +16,12 @@ export const QUALITY_TEXT = {
   noisy: 'Xung quanh quá ồn nên chưa chấm được. Tìm chỗ yên tĩnh hơn rồi thu lại.',
 };
 
+// "2026-12-29" as "29/12", or "hôm nay" for today.
+export const dayLabel = (day, now = new Date()) => {
+  const d = new Date(`${day}T12:00:00`);
+  return d.toDateString() === now.toDateString() ? 'hôm nay' : d.toLocaleDateString('vi-VN', { day: 'numeric', month: 'numeric' });
+};
+
 export function micErrorText(err) {
   if (err.name === 'NotAllowedError' || err.name === 'SecurityError') {
     return 'Trang chưa được phép dùng micro. Cho phép micro trong cài đặt trình duyệt rồi bấm Thu âm lại.';
