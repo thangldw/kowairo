@@ -1570,7 +1570,7 @@ svg.kowa { width: 72px; height: 72px; fill: none; stroke: none; }
 
 @media (min-width: 740px) {
   .lab-cards, .lab-list { grid-template-columns: 1fr 1fr; }
-  .lesson.lab { max-width: 56rem; margin: 0 auto; }
+  .lesson.lab { width: 100%; max-width: 56rem; margin: 0 auto; }
   .lab-options.n4:not(.k-tap) { grid-template-columns: repeat(4, 1fr); max-width: 52rem; }
   .lab-options.n3:not(.k-tap) { grid-template-columns: repeat(3, 1fr); }
 }
