@@ -6,14 +6,17 @@
 #
 #   Teacher  train.py's output: `kowairo-zh/hf/` from an attached kowairo-zh-train notebook, else the
 #            published model (CFG teacher, a Hugging Face repo id)
-#   Loss     (1 - kd) * CTC on the corpus labels + kd * KL(teacher || student) per frame, temperature T
+#   Loss     (1 - kd) * CTC on the corpus labels + kd * KL(teacher || student) per frame, temperature T.
+#            The teacher runs once over the corpus, at each augmentation speed and on every GPU, and its
+#            TOP best logits per frame are kept in temporary space, so an epoch costs only the student's
+#            pass. The teacher hears clean audio; the student hears it with gain and noise
 #   Student  fixed log-mel front end (25 ms window, 20 ms hop, so frames line up with wav2vec2's),
 #            then a Conformer encoder; trained from scratch, resumed across Kaggle sessions like train.py
 #   Output   OUT/model_q4.onnx, OUT/vocab.json, OUT/ckpt.pt, OUT/student.pt, OUT/metrics.json,
 #            OUT/eval-fleurs*.zip (the same evaluation as train.py, for compare.py)
 #
 # Data, labels, export and the FLEURS evaluation come from train.py (same folder), unchanged.
-import gc, glob, json, math, os, random, re, sys, time
+import gc, glob, json, math, os, queue, random, re, sys, threading, time
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
@@ -34,6 +37,8 @@ CFG.update(D)
 if 'out' not in json.loads(os.environ.get('CFG', '{}')) and 'OUT' not in os.environ:
     CFG['out'] = '/kaggle/working/kowairo-zh-small'
 log, SR = T.log, T.SR
+SPEEDS = ((1, 1), (10, 9), (10, 11))  # train.py's speed augmentation, as resample_poly(x, down, up)
+TOP = 16  # teacher logits kept per frame; the rest share one value that keeps their total probability
 HOP, WIN = 320, 400  # wav2vec2's feature encoder: 400-sample receptive field, 320-sample stride
 
 
@@ -42,6 +47,28 @@ def frames(n):
     for k, s in ((10, 5), (3, 2), (3, 2), (3, 2), (3, 2), (2, 2), (2, 2)):
         n = (n - k) // s + 1
     return n
+
+
+def at_speed(x, v):
+    from scipy.signal import resample_poly
+    return x if v == 0 else resample_poly(x, SPEEDS[v][1], SPEEDS[v][0]).astype(np.float32)
+
+
+def pad_norm(x):  # as the app pads and normalises
+    x = np.concatenate([np.zeros(3200, np.float32), x, np.zeros(3200, np.float32)])
+    return (x - x.mean()) / (x.std() + 1e-7)
+
+
+def pack(tl, t):
+    """(frames, vocab) logits -> the TOP best, their tokens, and one logit for all the others at temperature t."""
+    import torch
+    tl = tl.float(); top, idx = tl.topk(TOP, -1)
+    rest = tl.scatter(-1, idx, float('-inf'))
+    return top, idx, t * (torch.logsumexp(rest / t, -1) - math.log(tl.shape[-1] - TOP))
+
+
+def unpack(top, idx, rest, n_vocab):
+    return rest.float()[..., None].repeat(1, 1, n_vocab).scatter_(-1, idx.long(), top.float())
 
 
 def build_student(n_vocab):
@@ -177,10 +204,11 @@ def main():
     held = set(rng.sample(keys, max(1, len(keys) // 100))) if len(keys) > 1 else set()
     train = [r for r in index if spk(r) not in held]
     val = [r for r in index if spk(r) in held][:300] or index[:20]
+    if CFG['limit']: train = train[:CFG['limit']]  # for a dry run
     log(f'train {len(train)} utterances ({sum(r[2] for r in train) / SR / 3600:.1f} h), validation {len(val)}')
 
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
-    tdev = 'cuda:1' if dev == 'cuda' and torch.cuda.device_count() > 1 else dev  # T4 x2: the teacher has its own GPU
+    tdev = 'cuda:1' if dev == 'cuda' and torch.cuda.device_count() > 1 else dev  # T4 x2: both run the teacher first
     teacher = load_teacher(tdev)
     student = build_student(len(T.VOCAB)).to(dev)
     log(f"student {sum(p.numel() for p in student.parameters()) / 1e6:.1f}M parameters "
@@ -214,42 +242,87 @@ def main():
         if cur: out.append(cur)
         r.shuffle(out); return out
 
-    def augment(x, r):  # as train.py: speed, gain, broadband noise
-        if r.random() < 0.5:
-            from scipy.signal import resample_poly
-            up, down = r.choice([(10, 9), (10, 11)]); x = resample_poly(x, down, up).astype(np.float32)
+    def audio(u): return pcm[u[1]:u[1] + u[2]].astype(np.float32) / 32768
+
+    def augment(x, r):  # as train.py, after the speed change: gain, broadband noise
         x = x * 10 ** (r.uniform(-6, 6) / 20)
         if r.random() < 0.5:
             p = float(np.mean(x ** 2)) + 1e-9
             x = x + np.random.default_rng(r.randrange(1 << 30)).standard_normal(len(x)).astype(np.float32) * math.sqrt(p / 10 ** (r.uniform(10, 30) / 10))
         return x
 
-    def collate(us, r=None):
-        xs = []
-        for u in us:
-            x = pcm[u[1]:u[1] + u[2]].astype(np.float32) / 32768
-            if r: x = augment(x, r)
-            x = np.concatenate([np.zeros(3200, np.float32), x, np.zeros(3200, np.float32)])  # as the app pads
-            xs.append((x - x.mean()) / (x.std() + 1e-7))  # as the app normalises
-        n = max(len(x) for x in xs)
-        X = np.zeros((len(xs), n), np.float32); M = np.zeros((len(xs), n), np.int64)
+    def stack(xs):
+        X = np.zeros((len(xs), max(len(x) for x in xs)), np.float32); M = np.zeros(X.shape, np.int64)
         for i, x in enumerate(xs): X[i, :len(x)] = x; M[i, :len(x)] = 1
-        lens = torch.tensor([frames(len(x)) for x in xs])
-        ys = [torch.tensor(u[3]) for u in us]
-        return torch.from_numpy(X), torch.from_numpy(M), lens, torch.cat(ys), torch.tensor([len(y) for y in ys])
+        return torch.from_numpy(X), torch.from_numpy(M)
 
-    def teach(X, M):
-        X = X.to(tdev)
+    def teach(X, M, model=teacher):
+        d = next(model.parameters()).device; X = X.to(d)
         with torch.no_grad(), torch.autocast(dev, enabled=dev == 'cuda'):
-            return teacher(X.half() if dev == 'cuda' else X, attention_mask=M.to(tdev)).logits
+            return model(X.half() if dev == 'cuda' else X, attention_mask=M.to(d)).logits
 
-    def losses(X, M, lens, Y, ylens):
-        tl = teach(X, M)  # queued on its own GPU, so the student's pass below runs at the same time
+    row, off, n_frames = {u[1]: i for i, u in enumerate(train)}, np.zeros((len(train), len(SPEEDS) + 1), np.int64), 0
+    for i, u in enumerate(train):
+        for v, (up, down) in enumerate(SPEEDS):
+            off[i, v] = n_frames; n_frames += frames(-(-u[2] * down // up) + 6400)
+        off[i, -1] = n_frames
+    kept = [np.memmap(f"{CFG['tmp']}/teacher.{k}", dtype=t, mode='w+', shape=(n_frames, *d))
+            for k, t, d in (('top', np.float16, (TOP,)), ('idx', np.uint16, (TOP,)), ('rest', np.float16, ()))]
+
+    def run_teacher():
+        jobs, cur = queue.Queue(), []
+        length = lambda j: j[0][2] * SPEEDS[j[1]][1] / SPEEDS[j[1]][0]
+        for u, v in sorted(((u, v) for u in train for v in range(len(SPEEDS))), key=length, reverse=True):
+            if cur and (len(cur) + 1) * length(cur[0]) / SR > CFG['forward_sec']: jobs.put(cur); cur = []
+            cur.append((u, v))
+        if cur: jobs.put(cur)
+        total_jobs, errors = jobs.qsize(), []
+        def work(model, lock):
+            try:
+                while not errors:
+                    job = jobs.get_nowait()
+                    X, M = stack([pad_norm(at_speed(audio(u), v)) for u, v in job])
+                    with lock:
+                        tl = teach(X, M, model)
+                        packed = [y.cpu().numpy() for y in pack(tl, CFG['temp'])]
+                    if job[0] == first:  # what keeping only the best logits costs, against the loss's own size
+                        full, back = (y.float().cpu() / CFG['temp'] for y in (tl[:1], unpack(*map(torch.from_numpy, packed), tl.shape[-1])[:1]))
+                        log('teacher: KL lost by keeping the best %d logits: %.5f' % (TOP, F.kl_div(back.log_softmax(-1), full.softmax(-1), reduction='sum') / full.shape[1]))
+                    for k, (u, v) in enumerate(job):
+                        o, e = off[row[u[1]], v], off[row[u[1]], v + 1]
+                        for y, m in zip(packed, kept): m[o:e] = y[k, :e - o]
+                    done_jobs = total_jobs - jobs.qsize()
+                    if done_jobs % 500 == 0: log(f'teacher: batch {done_jobs}/{total_jobs}')
+            except queue.Empty: pass
+            except Exception as e: errors.append(e)
+        first = jobs.queue[0][0]
+        models = [teacher] + [load_teacher(d) for d in ([dev] if tdev != dev else [])]
+        threads = [threading.Thread(target=work, args=(m, l)) for m, l in ((m, threading.Lock()) for m in models) for _ in range(2)]
+        t0 = time.time()
+        for t in threads: t.start()
+        for t in threads: t.join()
+        del models[1:]
+        if errors: raise errors[0]
+        hours = sum(u[2] for u in train) / SR / 3600 * sum(down / up for up, down in SPEEDS)
+        log(f'teacher done: {hours:.1f} h of audio at {hours * 3600 / (time.time() - t0):.0f} s of audio/s')
+
+    def collate(us, seed):
+        r = random.Random(seed)
+        vs = [r.choice((1, 2)) if r.random() < 0.5 else 0 for _ in us]
+        X, _ = stack([pad_norm(augment(at_speed(audio(u), v), r)) for u, v in zip(us, vs)])
+        spans = [(off[row[u[1]], v], off[row[u[1]], v + 1]) for u, v in zip(us, vs)]
+        lens = [int(e - o) for o, e in spans]
+        soft = [np.zeros((len(us), max(lens), *m.shape[1:]), m.dtype) for m in kept]
+        for y, m in zip(soft, kept):
+            for i, (o, e) in enumerate(spans): y[i, :e - o] = m[o:e]
+        ys = [torch.tensor(u[3]) for u in us]
+        return X, torch.tensor(lens), torch.cat(ys), torch.tensor([len(y) for y in ys]), [torch.from_numpy(y) for y in soft]
+
+    def losses(X, lens, Y, ylens, soft):
         X, lens, Y, ylens = X.to(dev), lens.to(dev), Y.to(dev), ylens.to(dev)
         with torch.autocast(dev, enabled=dev == 'cuda'):
             sl = student(X, lens).float()
-        tl = tl.to(dev).float()
-        n = min(sl.shape[1], tl.shape[1]); sl, tl = sl[:, :n], tl[:, :n]; lens = lens.clamp(max=n)
+        tl = unpack(*(y.to(dev) for y in soft), sl.shape[-1]); n = sl.shape[1]
         lp = sl.log_softmax(-1)
         ctc = F.ctc_loss(lp.transpose(0, 1), Y, lens, ylens, blank=0, reduction='mean', zero_infinity=True)
         valid = (torch.arange(n, device=sl.device)[None] < lens[:, None]).float()
@@ -262,7 +335,7 @@ def main():
         student.eval(); err = tot = agree = nf = 0
         with torch.no_grad():
             for u in val:
-                X, M, lens, Y, _ = collate([u])
+                X, M = stack([pad_norm(audio(u))])
                 sl = student(X.to(dev))[0]; tl = teach(X, M)[0].to(dev)
                 n = min(len(sl), len(tl)); agree += int((sl[:n].argmax(-1) == tl[:n].argmax(-1)).sum()); nf += n
                 p = sl.argmax(-1).tolist(); hyp = [a for k, a in enumerate(p) if a != 0 and (k == 0 or a != p[k - 1])]
@@ -277,15 +350,16 @@ def main():
         os.replace(p + '.tmp', p)
 
     budget = CFG['budget_hours'] * 3600 - 2400
-    student.train(); r = random.Random(step); acc, t_last, sec_done, bad = 0.0, time.time(), 0.0, 0
+    if step < total: run_teacher()
+    student.train(); acc, t_last, sec_done, bad = 0.0, time.time(), 0.0, 0
     done = step >= total
-    pool = ThreadPoolExecutor(1)  # one thread, so the augmentation draws stay in order
+    pool = ThreadPoolExecutor(3)
     while not done:
         bs = batches(epoch)
-        ahead = deque(pool.submit(collate, b, r) for b in bs[pos:pos + 4])
+        ahead = deque(pool.submit(collate, bs[k], f'{epoch}/{k}') for k in range(pos, min(pos + 8, len(bs))))
         while pos < len(bs):
             b = bs[pos]; pos += 1
-            if pos + 3 < len(bs): ahead.append(pool.submit(collate, bs[pos + 3], r))
+            if pos + 7 < len(bs): ahead.append(pool.submit(collate, bs[pos + 7], f'{epoch}/{pos + 7}'))
             sec = sum(u[2] for u in b) / SR
             loss, ctc, kd = losses(*ahead.popleft().result())
             bad = 0 if math.isfinite(loss.item()) else bad + 1
