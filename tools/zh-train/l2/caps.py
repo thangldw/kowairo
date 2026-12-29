@@ -7,7 +7,7 @@ os.makedirs(out, exist_ok=True)
 tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'phoneme-calibrate-zh.py')
 summary = {}
 for cap in caps:
-    path = f'{out}/calib-v2-cap{cap}.json'
+    path = f"{out}/calib-{os.environ.get('CALIB_TAG', 'v2')}-cap{cap}.json"
     log = subprocess.run([sys.executable, tool, vocab, lp, path, cap], capture_output=True, text=True, check=True).stdout
     open(path.replace('.json', '.log'), 'w').write(log)
     c = json.load(open(path)); t = np.array([v['threshold'] for v in c['segments'].values()])

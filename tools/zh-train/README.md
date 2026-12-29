@@ -49,9 +49,12 @@ wav2vec2's feature encoder. Data, labels, export and the FLEURS evaluation are t
 - Size: `CFG` keys `d_model`, `layers`, `heads`, `ff`; `{"d_model": 144, "ff": 576}` gives 3.9M parameters
   (about 5 MB).
 - Teacher: `kowairo-zh/hf/` from an attached `kowairo-zh-train`, else the published model.
-- Runs in resumable Kaggle sessions like train.py. Compare its `eval-fleurs.zip` with the v2 model's using
-  `compare.py`; switch the app only if tone recognition and false flags stay close to v2's, then
-  calibrate thresholds for it as for v2.
+- Runs in resumable Kaggle sessions like train.py.
+- Then the notebook `kowairo-zh-small-eval` (CPU; attach the outputs of `kowairo-zh-distill` and
+  `kowairo-zh-train`) runs `l2/small.py`: it calibrates thresholds for the small model on FLEURS dev and
+  scores both models with the app's own scorer on FLEURS test natives and OMPAL learners. Read
+  `small-summary.json` and `ompal-report.md`; switch the app only if the small model's false flags on
+  natives and its OMPAL tone F1 stay close to v2's, taking its thresholds from `calib-small/`.
 
 Checked so far on CPU only, with synthetic audio and a tiny random teacher: training, resume, export,
 the frame count against wav2vec2's, and fp32 ONNX against PyTorch (max difference 2e-6). Not yet run on
