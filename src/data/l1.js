@@ -1,7 +1,8 @@
 // The learner's first language (L1): Vietnamese, Japanese or English. It picks the language of the
-// Mandarin per-sound feedback, the list of sounds that speakers of that L1 tend to get wrong, and the
-// extra checks for the confusions typical of that L1 (src/data/l1-pairs.js, measured by
-// tools/zh-train/l1/). The rest of the interface is in Vietnamese.
+// Mandarin per-sound feedback and tips, and the list of sounds that speakers of that L1 tend to get
+// wrong. The scoring itself is the same for every L1: tools/zh-train/l1/ found that extra per-L1
+// checks catch no more of the typical confusions (README there). The rest of the interface is in
+// Vietnamese.
 
 import { VI_ERRORS } from './vi-errors.js';
 

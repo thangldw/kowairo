@@ -11,7 +11,8 @@
 //
 // usage: node l1sim.mjs <dev labels.json> <dev lp dir> <test labels.json> <test lp dir> <vocab.json> <confusions.json> <out dir>
 //   labels: tools/zh-train/l2/fleurs.py labels; lp dirs: float16 log-probabilities (infer.py).
-// Writes <out>/l1sim.json, <out>/l1sim.md and <out>/l1-pairs.json (for src/data/l1-pairs.js).
+// Writes <out>/l1sim.json, <out>/l1sim.md and <out>/l1-pairs.json (the checks that passed the bar,
+// per L1; the app would need them added to scoreMandarin, and none passed on 2026-12-29).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parsePinyin } from '../../../src/phoneme/pinyin.js';
 import { scoreMandarin } from '../../../src/phoneme/mandarin.js';
@@ -81,7 +82,7 @@ for (const [split, [labels, lpDir]] of Object.entries(splits)) {
     if (!existsSync(`${lpDir}/${key}.npy`)) continue;
     const [logp, frames, V] = readNpy(`${lpDir}/${key}.npy`);
     const tgt = (py) => py.map((p) => ({ shown: p, numbered: p }));
-    const base = scoreMandarin(logp, frames, V, vocab, tgt(u.pinyin), { pairs: [], probs: true });
+    const base = scoreMandarin(logp, frames, V, vocab, tgt(u.pinyin), { probs: true });
     if (!base) continue;
     const syls = parsePinyin(u.pinyin.join(' '));
     if (syls.length !== base.syllables.length) continue;
@@ -97,7 +98,7 @@ for (const [split, [labels, lpDir]] of Object.entries(splits)) {
         if (R[ck].sim.length >= CAP) continue;
         const py = substitute(u.pinyin, syls, k, c);
         if (!py) continue;
-        const sub = scoreMandarin(logp, frames, V, vocab, tgt(py), { pairs: [], probs: true });
+        const sub = scoreMandarin(logp, frames, V, vocab, tgt(py), { probs: true });
         if (!sub) continue;
         const ss = parsePinyin(py[k])[0], sy = sub.syllables[k], r = ratio(part, x, y, sy, ss);
         if (r === null) continue;
