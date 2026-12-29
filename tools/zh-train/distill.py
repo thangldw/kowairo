@@ -28,7 +28,7 @@ D = dict(
     teacher='thangldw/wav2vec2-large-zh-pinyin-tone-ctc',
     d_model=256, heads=4, ff=1024, layers=8, kernel=15, n_mels=80, dropout=0.1,
     kd=0.7, temp=2.0,              # weight of the teacher's soft labels, and their temperature
-    lr=1e-3, warmup=2000, epochs=30, weight_decay=0.01,
+    lr=1e-3, warmup=2000, epochs=0, weight_decay=0.01,  # epochs 0: as many as fit in this session, at most 30
     run='s1',
 )
 D.update({k: v for k, v in json.loads(os.environ.get('CFG', '{}')).items() if k in D})
@@ -215,7 +215,7 @@ def main():
         f"(d_model {CFG['d_model']}, {CFG['layers']} layers)")
     opt = torch.optim.AdamW(student.parameters(), lr=CFG['lr'], weight_decay=CFG['weight_decay'])
     per_epoch = max(1, int(sum(r[2] for r in train) / SR / CFG['step_sec']))
-    total = per_epoch * CFG['epochs']
+    total = per_epoch * CFG['epochs'] or math.inf  # inf until the speed is known; the learning rate then stays at its peak
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, (s + 1) / CFG['warmup']) * max(0.02, 0.5 * (1 + math.cos(math.pi * min(1, s / total)))))
     step, epoch, pos = 0, 0, 0
     ck = None
@@ -227,6 +227,7 @@ def main():
         if st.get('run') == CFG['run']:
             opt.load_state_dict(st['opt']); sched.load_state_dict(st['sched'])
             step, epoch, pos = st['step'], st['epoch'], st['pos']
+            if not CFG['epochs']: total = st['total']
             log(f'resumed from {ck}: step {step}/{total}, epoch {epoch}')
         else:
             log(f"warm start from {ck} (run {st.get('run')}): new run {CFG['run']}, {total} steps")
@@ -346,7 +347,7 @@ def main():
     def save():
         p = f"{CFG['out']}/ckpt.pt"
         torch.save({'model': student.state_dict(), 'opt': opt.state_dict(), 'sched': sched.state_dict(), 'step': step,
-                    'epoch': epoch, 'pos': pos, 'run': CFG['run']}, p + '.tmp')
+                    'epoch': epoch, 'pos': pos, 'total': total, 'run': CFG['run']}, p + '.tmp')
         os.replace(p + '.tmp', p)
 
     budget = CFG['budget_hours'] * 3600 - 2400
@@ -372,9 +373,13 @@ def main():
             scaler.step(opt); scaler.update(); opt.zero_grad(set_to_none=True); sched.step(); step += 1
             if step % 100 == 0:
                 speed = sec_done / (time.time() - t_last); sec_done, t_last = 0.0, time.time()
+                if total == math.inf and step >= 500:  # 0.92: validation and checkpoints take time too
+                    left = budget - (time.time() - T.T0)
+                    total = min(per_epoch * 30, step + int(0.92 * left * speed / CFG['step_sec']))
+                    log(f'{left / 3600:.1f} h left at {speed:.0f} s of audio/s: {total} steps, {total / per_epoch:.1f} epochs')
                 log(f'step {step}/{total} epoch {epoch} loss {loss.item():.3f} (ctc {ctc.item():.3f}, kd {kd.item():.3f}) '
                     f'{speed:.0f} s of audio/s, about {(total - step) * CFG["step_sec"] / max(speed, 1e-9) / 3600:.1f} h left')
-            if step % 1000 == 0: log('validation token error {:.3f}, frames agreeing with teacher {:.3f}'.format(*evaluate()))
+            if step in (1000, 2000) or step % 5000 == 0: log('validation token error {:.3f}, frames agreeing with teacher {:.3f}'.format(*evaluate()))
             if step % 5000 == 0: save()
             if step >= total or time.time() - T.T0 > budget or (CFG['steps'] and step >= CFG['steps']):
                 done = step >= total; break
@@ -392,7 +397,7 @@ def main():
     student = student.float().cpu().eval()
     T.export(_Exportable(student))
     fleurs = {s: T.evaluate_fleurs(s) for s in CFG['fleurs_splits']}
-    json.dump({'step': step, 'total': total, 'run': CFG['run'], 'val_token_error': round(ter, 4),
+    json.dump({'step': step, 'total': total if total < math.inf else None, 'run': CFG['run'], 'val_token_error': round(ter, 4),
                'teacher_frame_agreement': round(agree, 4), 'fleurs_tone': fleurs,
                'params_m': round(sum(p.numel() for p in student.parameters()) / 1e6, 2),
                'onnx_mb': round(os.path.getsize(f"{CFG['out']}/model_q4.onnx") / 1e6, 1)},

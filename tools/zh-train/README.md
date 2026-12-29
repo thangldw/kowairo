@@ -52,7 +52,8 @@ wav2vec2's feature encoder. Data, labels, export and the FLEURS evaluation are t
 - Size: `CFG` keys `d_model`, `layers`, `heads`, `ff`; `{"d_model": 144, "ff": 576}` gives 3.9M parameters
   (about 5 MB).
 - Teacher: `kowairo-zh/hf/` from an attached `kowairo-zh-train`, else the published model.
-- Runs in resumable Kaggle sessions like train.py.
+- Runs in resumable Kaggle sessions like train.py. With `epochs` 0 (the default) it measures its speed
+  after 500 steps and picks the number of epochs that fits in the session, at most 30.
 - Then the notebook `kowairo-zh-small-eval` (CPU; attach the outputs of `kowairo-zh-distill` and
   `kowairo-zh-train`) runs `l2/small.py`: it calibrates thresholds for the small model on FLEURS dev and
   scores both models with the app's own scorer on FLEURS test natives and OMPAL learners. Read
