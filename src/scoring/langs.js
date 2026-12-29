@@ -122,6 +122,7 @@ const ZH_HINT = {
 };
 
 const ZH_FIX = {
+  0: () => 'đọc ngắn và nhẹ, buông giọng ngay, không kéo dài và không nhấn.',
   1: () => 'lên thẳng mức cao nhất của giọng và giữ đều như ngân một nốt nhạc, không để rơi ở cuối.',
   2: () => 'bắt đầu ở mức giữa rồi đi lên, như khi hỏi lại "hả?".',
   3: (last) => (last

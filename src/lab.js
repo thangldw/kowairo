@@ -10,6 +10,7 @@
 //   oddBeat  - four words of equal length, one with a different pattern
 
 import { splitMorae } from './lang/kana.js';
+import { markedToNumbered } from './phoneme/pinyin.js';
 import { DRIVERS } from './scoring/langs.js';
 import { EN_PRON } from './data/lab/en-pron.js';
 
@@ -66,7 +67,8 @@ function tap(lang, group, rand) {
 function pattern(lang, group, rand) {
   const item = pick(group.items, rand), right = patternOf(lang, item);
   const distance = (id) => (lang === 'zh' ? [...id].filter((c, i) => c !== right[i]).length : Math.abs(id - right));
-  const others = DRIVERS[lang].candidateIds(item).filter((id) => id !== right)
+  // Two third tones in a row are never spoken (the first becomes a second tone), so they are not offered.
+  const others = DRIVERS[lang].candidateIds(item).filter((id) => id !== right && !(lang === 'zh' && id.includes('33')))
     .map((id) => ({ id, d: distance(id) + rand() })).sort((a, b) => a.d - b.d).slice(0, lang === 'en' ? 3 : 2).map((x) => x.id);
   if (!others.length) return null;
   const options = lang === 'zh' ? shuffle([right, ...others], rand) : [right, ...others].sort((a, b) => a - b);
@@ -75,7 +77,7 @@ function pattern(lang, group, rand) {
 
 // Three words with one pattern and one with another; at least one of them comes from `group`.
 function oddBeat(lang, group, rand, pool) {
-  const usable = (it) => !it.set; // spelled alike, stressed two ways: no single right answer
+  const usable = (it) => lang !== 'en' || !it.set; // spelled alike, stressed two ways: no single right answer
   const own = shuffle(group.items.filter(usable), rand);
   const all = pool.filter(usable);
   for (const it of own.slice(0, 6)) {
@@ -162,7 +164,12 @@ export function practiceItem(lang, lab, key) {
   if (!r) return null;
   const w = r.words.find((x) => x.show === show);
   const base = { id: `S:${gid}:${show}`, kind: 'listen', vi: w.vi, note: r.how, mouth: r.mouth, lab: true };
-  return { ...base, text: show, reading: EN_PRON[show]?.[0] || '', ...withPhones(show) };
+  if (lang === 'en') return { ...base, text: show, reading: EN_PRON[show]?.[0] || '', ...withPhones(show) };
+  // One of the two forms is the reading: the marked one, unless the group marks the characters.
+  const [text, reading] = group.hide ? [show, w.other] : [w.other || show, show];
+  if (lang === 'zh') { const py = reading.split(' '); return { ...base, text, reading, py, tones: py.map((s) => Number(markedToNumbered(s).slice(-1)) % 5) }; }
+  // は and へ as particles are written one way and said another.
+  return { ...base, text, reading, ...(['wa', 'e'].includes(r.label) ? { custom: { kana: reading.slice(0, w.from) + (r.label === 'wa' ? 'わ' : 'え') + reading.slice(w.to) } } : {}) };
 }
 
 const VOWEL = /[aeiouæɑɒɔəɚɛɜɪʊʌᵻɐ]/, SCHWA = /^(ə|ɚ|ɐ)/;

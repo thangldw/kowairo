@@ -1,7 +1,7 @@
 # Practice labs: content and sources
 
 Two labs per language. **Sound**: one written form that is read in several ways. **Beat**: the word's
-prosody (stress in English). A learner reads a short rule, hears the words, answers by tapping, and
+prosody (stress in English, pitch accent in Japanese, spoken tones in Mandarin). A learner reads a short rule, hears the words, answers by tapping, and
 the words they missed go to speaking practice, where the app records and scores them.
 
 The labs were prompted by two web apps for Vietnamese learners of English, Sound Lab and Stress Lab
@@ -22,4 +22,38 @@ letters are not read as the group says, when the stress differs, or when `en-pro
 The accent is General American throughout, the same as the rest of the English course; a British
 voice reads some of these words differently (*water*, *watch*).
 
-Not checked by a native speaker or a teacher: the articulation hints in Vietnamese and the glosses.
+## Japanese (`src/data/lab/ja.js`)
+
+Japanese has no stress, and its kana are nearly regular, so the two labs ask different questions: which
+sound a kana or a kanji takes in this word, and after which mora the pitch drops. Tokyo accent.
+
+| What | Source |
+|---|---|
+| Accents and kanji readings | kanjium accent list (CC BY-SA 4.0), via `tools/lab-check.py`; アメリカ and ガラス, which it spells differently, against UniDic |
+| ん before each kind of consonant; devoiced i and u; rendaku and Lyman's law | Vance (2008), *The Sounds of Japanese*; Labrune (2012), *The Phonology of Japanese* |
+| えい and おう as long vowels, は へ を as particles | 現代仮名遣い (Cabinet notice, 1986) |
+| Which special morae are hard for Vietnamese learners | A VNU study of 533 learners: geminates are perceived best, then short vowels, then long vowels |
+| Loanwords drop after the third mora from the end; four light morae tend to be flat | Kubozono's work on loanword accent, as summarised by Labrune (2012) |
+| Compounds: a second part of three or more morae keeps its own drop or takes one on its first mora; short second parts put it before themselves | NINJAL (Giriko 2011); NHK accent dictionary, appendix |
+| ます, ました, ません, ましょう | NHK accent dictionary, appendix; checked by rule, since dictionaries list verbs in the plain form |
+
+## Mandarin (`src/data/lab/zh.js`)
+
+Mandarin's counterpart of "one letter, several sounds" is pinyin itself (i, u, e, a, o and the vowels that
+iu, ui, un leave out) and characters with two readings. The counterpart of word stress is the tones as
+spoken: third-tone sandhi, 不, 一 and the neutral tone. Putonghua.
+
+| What | Source |
+|---|---|
+| Pinyin of every word | pypinyin's phrase dictionary, via `tools/lab-check.py`, which also applies the sandhi rules to it |
+| Values of the pinyin letters | Lin (2007), *The Sounds of Chinese*; Duanmu (2007), *The Phonology of Standard Chinese* |
+| Learners drop the vowel that iu, ui, un do not spell | Bassetti (2006), on learners of Mandarin |
+| Ordinal 一 keeps its first tone; 电子 and 男子 keep a full 子 | Standard dictionary readings. pypinyin writes a neutral zi for these two, so they are listed as exceptions by the tool |
+
+`python3 tools/lab-check.py accents.txt` prints what disagrees and what the dictionaries do not hold.
+
+## Not checked
+
+No native speaker or teacher has reviewed the articulation hints in Vietnamese, the glosses, or the choice
+of words. Vance, Labrune, Lin and Duanmu are cited for the standard rules; their text was not consulted
+while writing.

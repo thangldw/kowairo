@@ -19,8 +19,8 @@ builds can be made from source. [RELEASE_NOTES.md](RELEASE_NOTES.md) describes r
   stress, and statement vs question endings.
 - Opt-in per-sound scoring with in-browser phoneme models: English phonemes, Japanese morae (wrong, unclear,
   too short, too long) and Mandarin initial, final and tone per syllable.
-- Practice labs ("Phòng luyện", English so far): spelling-to-sound rules and stress rules, ten-question rounds
-  answered by tapping, and the words you miss handed on to speaking practice. Content and sources are in
+- Practice labs ("Phòng luyện"), two per language: how letters, kana, pinyin and characters are read, and the rules
+  of stress, pitch accent and tone. Ten-question rounds answered by tapping; missed words go to speaking practice. Content and sources are in
   [docs/practice-labs.md](docs/practice-labs.md).
 - Sentence drills (focus and pausing), phrasing checks for Japanese, free speaking (pace, pauses, pitch
   range, loudness), ear training on sound contrasts and animated mouth diagrams.
