@@ -14,6 +14,8 @@
 #
 # Data, labels, export and the FLEURS evaluation come from train.py (same folder), unchanged.
 import gc, glob, json, math, os, random, re, sys, time
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() else '.')
@@ -68,9 +70,10 @@ def build_student(n_vocab):
             self.register_buffer('dft', torch.tensor(k[:, None, :], dtype=torch.float32))
             self.register_buffer('fb', torch.tensor(mel_filters(WIN, n_mels))[:, :, None])  # a conv, not a MatMul: 4-bit quantisation skips it
         def forward(self, x):  # (B, samples) -> (B, frames, n_mels)
-            y = F.conv1d(x[:, None], self.dft, stride=HOP)
-            re_, im = y.chunk(2, 1)
-            return torch.log(F.conv1d(re_ ** 2 + im ** 2, self.fb) + 1e-6).transpose(1, 2)
+            with torch.autocast(x.device.type, enabled=False):  # speech power passes float16's maximum (65504)
+                y = F.conv1d(x.float()[:, None], self.dft, stride=HOP)
+                re_, im = y.chunk(2, 1)
+                return torch.log(F.conv1d(re_ ** 2 + im ** 2, self.fb) + 1e-6).transpose(1, 2)
 
     class FF(nn.Module):
         def __init__(s, d, f, p): super().__init__(); s.n = nn.Sequential(nn.LayerNorm(d), nn.Linear(d, f), nn.SiLU(), nn.Dropout(p), nn.Linear(f, d), nn.Dropout(p))
@@ -122,8 +125,8 @@ def build_student(n_vocab):
         def forward(s, input_values, lengths=None):
             x = s.inp(s.norm(s.mel(input_values)))
             n = x.shape[1]
-            pos = torch.arange(n, device=x.device, dtype=x.dtype)[:, None]
-            div = torch.exp(torch.arange(0, s.d, 2, device=x.device, dtype=x.dtype) * (-math.log(10000.0) / s.d))
+            pos = torch.arange(n, device=x.device, dtype=torch.float32)[:, None]  # float16 would round the phases
+            div = torch.exp(torch.arange(0, s.d, 2, device=x.device, dtype=torch.float32) * (-math.log(10000.0) / s.d))
             x = x + torch.stack([torch.sin(pos * div), torch.cos(pos * div)], -1).flatten(1)
             if lengths is None:
                 keep, pad = torch.ones_like(x[..., :1]), None
@@ -158,7 +161,7 @@ def load_teacher(dev):
         raise RuntimeError(f'teacher has {t.config.vocab_size} tokens, the app has {len(T.VOCAB)}')
     log('teacher', src, f'{sum(p.numel() for p in t.parameters()) / 1e6:.0f}M parameters')
     t.config.layerdrop = 0.0
-    return t.to(dev).eval().half() if dev == 'cuda' else t.to(dev).eval()
+    return t.to(dev).eval().half() if dev.startswith('cuda') else t.to(dev).eval()
 
 
 def main():
@@ -177,7 +180,8 @@ def main():
     log(f'train {len(train)} utterances ({sum(r[2] for r in train) / SR / 3600:.1f} h), validation {len(val)}')
 
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
-    teacher = load_teacher(dev)
+    tdev = 'cuda:1' if dev == 'cuda' and torch.cuda.device_count() > 1 else dev  # T4 x2: the teacher has its own GPU
+    teacher = load_teacher(tdev)
     student = build_student(len(T.VOCAB)).to(dev)
     log(f"student {sum(p.numel() for p in student.parameters()) / 1e6:.1f}M parameters "
         f"(d_model {CFG['d_model']}, {CFG['layers']} layers)")
@@ -232,14 +236,19 @@ def main():
         for i, x in enumerate(xs): X[i, :len(x)] = x; M[i, :len(x)] = 1
         lens = torch.tensor([frames(len(x)) for x in xs])
         ys = [torch.tensor(u[3]) for u in us]
-        return (torch.from_numpy(X).to(dev), torch.from_numpy(M).to(dev), lens.to(dev),
-                torch.cat(ys).to(dev), torch.tensor([len(y) for y in ys]).to(dev))
+        return torch.from_numpy(X), torch.from_numpy(M), lens, torch.cat(ys), torch.tensor([len(y) for y in ys])
+
+    def teach(X, M):
+        X = X.to(tdev)
+        with torch.no_grad(), torch.autocast(dev, enabled=dev == 'cuda'):
+            return teacher(X.half() if dev == 'cuda' else X, attention_mask=M.to(tdev)).logits
 
     def losses(X, M, lens, Y, ylens):
-        with torch.no_grad(), torch.autocast(dev, enabled=dev == 'cuda'):
-            tl = teacher(X if dev != 'cuda' else X.half(), attention_mask=M).logits.float()
+        tl = teach(X, M)  # queued on its own GPU, so the student's pass below runs at the same time
+        X, lens, Y, ylens = X.to(dev), lens.to(dev), Y.to(dev), ylens.to(dev)
         with torch.autocast(dev, enabled=dev == 'cuda'):
             sl = student(X, lens).float()
+        tl = tl.to(dev).float()
         n = min(sl.shape[1], tl.shape[1]); sl, tl = sl[:, :n], tl[:, :n]; lens = lens.clamp(max=n)
         lp = sl.log_softmax(-1)
         ctc = F.ctc_loss(lp.transpose(0, 1), Y, lens, ylens, blank=0, reduction='mean', zero_infinity=True)
@@ -254,22 +263,33 @@ def main():
         with torch.no_grad():
             for u in val:
                 X, M, lens, Y, _ = collate([u])
-                sl = student(X)[0]; tl = teacher(X if dev != 'cuda' else X.half(), attention_mask=M).logits[0]
+                sl = student(X.to(dev))[0]; tl = teach(X, M)[0].to(dev)
                 n = min(len(sl), len(tl)); agree += int((sl[:n].argmax(-1) == tl[:n].argmax(-1)).sum()); nf += n
                 p = sl.argmax(-1).tolist(); hyp = [a for k, a in enumerate(p) if a != 0 and (k == 0 or a != p[k - 1])]
                 err += T.edit(hyp, u[3]); tot += len(u[3])
         student.train()
         return err / max(1, tot), agree / max(1, nf)
 
+    def save():
+        p = f"{CFG['out']}/ckpt.pt"
+        torch.save({'model': student.state_dict(), 'opt': opt.state_dict(), 'sched': sched.state_dict(), 'step': step,
+                    'epoch': epoch, 'pos': pos, 'run': CFG['run']}, p + '.tmp')
+        os.replace(p + '.tmp', p)
+
     budget = CFG['budget_hours'] * 3600 - 2400
-    student.train(); r = random.Random(step); acc, t_last, sec_done = 0.0, time.time(), 0.0
+    student.train(); r = random.Random(step); acc, t_last, sec_done, bad = 0.0, time.time(), 0.0, 0
     done = step >= total
+    pool = ThreadPoolExecutor(1)  # one thread, so the augmentation draws stay in order
     while not done:
         bs = batches(epoch)
+        ahead = deque(pool.submit(collate, b, r) for b in bs[pos:pos + 4])
         while pos < len(bs):
             b = bs[pos]; pos += 1
+            if pos + 3 < len(bs): ahead.append(pool.submit(collate, bs[pos + 3], r))
             sec = sum(u[2] for u in b) / SR
-            loss, ctc, kd = losses(*collate(b, r))
+            loss, ctc, kd = losses(*ahead.popleft().result())
+            bad = 0 if math.isfinite(loss.item()) else bad + 1
+            if bad >= 20: raise RuntimeError(f'the loss was not finite for {bad} batches in a row (step {step}, ctc {ctc.item()}, kd {kd.item()})')
             scaler.scale(loss * (sec / CFG['step_sec'])).backward()
             acc += sec; sec_done += sec
             if acc < CFG['step_sec']: continue
@@ -281,6 +301,7 @@ def main():
                 log(f'step {step}/{total} epoch {epoch} loss {loss.item():.3f} (ctc {ctc.item():.3f}, kd {kd.item():.3f}) '
                     f'{speed:.0f} s of audio/s, about {(total - step) * CFG["step_sec"] / max(speed, 1e-9) / 3600:.1f} h left')
             if step % 1000 == 0: log('validation token error {:.3f}, frames agreeing with teacher {:.3f}'.format(*evaluate()))
+            if step % 5000 == 0: save()
             if step >= total or time.time() - T.T0 > budget or (CFG['steps'] and step >= CFG['steps']):
                 done = step >= total; break
         else:
@@ -288,8 +309,7 @@ def main():
         break
     ter, agree = evaluate()
     log(f'validation token error {ter:.3f}, frames agreeing with teacher {agree:.3f}')
-    torch.save({'model': student.state_dict(), 'opt': opt.state_dict(), 'sched': sched.state_dict(), 'step': step,
-                'epoch': epoch, 'pos': pos, 'run': CFG['run']}, f"{CFG['out']}/ckpt.pt")
+    save()
     cfg_keys = ('d_model', 'heads', 'ff', 'layers', 'kernel', 'n_mels', 'dropout')
     torch.save({'config': {k: CFG[k] for k in cfg_keys}, 'model': student.state_dict()}, f"{CFG['out']}/student.pt")
     log('checkpoint saved', 'TRAINING DONE' if step >= total else f'(step {step}/{total}: run the next session)')
