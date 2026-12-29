@@ -10,7 +10,7 @@ REV = '5b57f982955aa960f1b91c5aac1068d8bb3abd49'
 def sh(*a, **k): print('$', ' '.join(a), flush=True); return subprocess.run(a, check=True, **k)
 vocab = f'{work}/vocab.json'
 if not os.path.exists(vocab):
-    urllib.request.urlretrieve(f'https://huggingface.co/thangldw/wav2vec2-large-zh-pinyin-tone-ctc/resolve/{REV}/vocab.json', vocab)
+    urllib.request.urlretrieve(f'https://huggingface.co/thangldw/wav2vec2-large-chinese-pinyin-tone-phoneme-ctc/resolve/{REV}/vocab.json', vocab)
 def lp(split):
     d = f'{work}/fleurs-{split}'
     if glob.glob(f'{d}/*.npy'): return d

@@ -28,7 +28,7 @@ HF_FILES = {
 }
 
 src, metrics_path = sys.argv[1], sys.argv[2]
-repo = sys.argv[3] if len(sys.argv) > 3 else 'thangldw/wav2vec2-large-zh-pinyin-tone-ctc'
+repo = sys.argv[3] if len(sys.argv) > 3 else 'thangldw/wav2vec2-large-chinese-pinyin-tone-phoneme-ctc'
 token = os.environ.get('HF_TOKEN')
 if not token:
     try:
