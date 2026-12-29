@@ -6,7 +6,8 @@
 # usage: python3 publish.py <dir with model_q4.onnx and vocab.json> <metrics.json> [repo]
 #   metrics.json: training data and the numbers for the card, from compare.py output (metrics-v2.json).
 #   An optional "card" object describes another model (the small one from distill.py): "tags",
-#   "base_model", "base" (the Base line) and "licence"; left out, the card describes v2.
+#   "base_model", "relation" (to the base model), "datasets", "base" (the Base line) and "licence"; left out,
+#   the card describes v2. "learner" is the text on learner speech.
 #   If the dir also holds config.json and model.safetensors (train.py's hf/ output), they are uploaded
 #   with a feature extractor and tokenizer, so the model loads with transformers as well as ONNX.
 # Prints the commit hash to pin in src/phoneme/engine.js (MODELS.zh.rev).
@@ -37,7 +38,9 @@ if not token:
     except Exception:
         sys.exit('No HF_TOKEN: add it as a Kaggle secret or an environment variable.')
 m = json.load(open(metrics_path))
-C = {'tags': ['pronunciation', 'pinyin', 'tones', 'ctc', 'onnx', 'wav2vec2'], 'base_model': 'TencentGameMate/chinese-wav2vec2-large',
+C = {'tags': ['pronunciation', 'phoneme-recognition', 'mispronunciation-detection', 'mandarin', 'pinyin', 'tones', 'ctc', 'onnx', 'wav2vec2'],
+     'base_model': 'TencentGameMate/chinese-wav2vec2-large', 'relation': 'finetune',  # with ONNX files the Hub guesses "quantized"
+     'datasets': ['AISHELL/AISHELL-1', 'AISHELL/AISHELL-3'],  # THCHS-30 has no official copy on the Hub
      'base': '`TencentGameMate/chinese-wav2vec2-large` (MIT), fine-tuned with CTC.',
      'licence': """Apache-2.0. The base model was pretrained by Tencent on WenetSpeech; WenetSpeech's own terms are,
 as far as this project knows, for non-commercial use, while the released base weights carry MIT.""", **m.get('card', {})}
@@ -60,6 +63,9 @@ language: zh
 pipeline_tag: automatic-speech-recognition
 tags: [{', '.join(C['tags'])}]
 base_model: {C['base_model']}
+base_model_relation: {C['relation']}
+datasets: [{', '.join(C['datasets'])}]{"""
+library_name: transformers""" if has_hf else ''}
 model-index: {model_index()}
 ---
 
@@ -123,7 +129,7 @@ other, exactly as the app runs the model (`tools/phoneme-calibrate-zh.py`):
 
 {rows}
 
-Native read speech only. Accuracy on learner speech has not been measured.
+FLEURS is native read speech only.{m.get('learner', ' Accuracy on learner speech has not been measured.')}
 
 ## Licence
 
