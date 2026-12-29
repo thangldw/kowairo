@@ -1,5 +1,6 @@
 // Practice history, kept on the device only.
 
+import { addStat } from './lab.js';
 import { boardRow, nextSchedule, nextStreak } from './session.js';
 
 const KEY = 'kowairo.progress.v1';
@@ -307,6 +308,25 @@ export function saveDictation(lang, file, score) {
   const data = read(), d = ((data.dictation ||= {})[lang] ||= {});
   if (!(d[file] >= score)) { d[file] = Math.round(score * 100) / 100; write(data); }
 }
+
+// Practice labs: { stats: { 'sound/<group>': [right, total] }, say: [word keys to speak], rounds, best }.
+const MAX_LAB_WORDS = 20;
+export function getLab(lang) {
+  return { stats: {}, say: [], rounds: 0, best: {}, ...read().lab?.[lang] };
+}
+const editLab = (lang, fn) => {
+  const data = read(), lab = { stats: {}, say: [], rounds: 0, best: {}, ...data.lab?.[lang] };
+  fn(lab);
+  (data.lab ||= {})[lang] = lab;
+  write(data);
+};
+export const saveLabAnswer = (lang, group, ok) => editLab(lang, (lab) => { lab.stats[group] = addStat(lab.stats[group], ok); });
+// New words go to the end; past the limit the oldest leave.
+export const addLabWords = (lang, keys) => editLab(lang, (lab) => { lab.say = [...lab.say, ...keys.filter((k) => !lab.say.includes(k))].slice(-MAX_LAB_WORDS); });
+export const saveLabRound = (lang, which, right, total) => editLab(lang, (lab) => {
+  lab.rounds++;
+  lab.best[which] = Math.max(lab.best[which] || 0, Math.round((100 * right) / total));
+});
 
 // Mini-stories: stories written by Claude (newest first, at most 20) and results per story id.
 export function getStories(lang) {

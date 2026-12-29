@@ -54,3 +54,4 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 37. done — Appearance: light, dark or follow the system, and three text sizes (menu, Giao diện).
 38. done — Motivation: shadowing stars and personal bests per library phrase, A/B playback (model then you), badges for streaks, takes, shadowing, dictation and stories, and a small celebration for records, badges and good sessions.
 39. done — Study less, gain more: "Sửa lỗi nhanh" (about 2 minutes on the items you miss most), a daily ring of 20 takes, and Kowa, a mascot that greets you and reacts to your session.
+40. partly — Practice labs for English: how letters are read and where the stress falls, with rules, listening, ten-question rounds, tests and word search; missed words go to speaking practice. Japanese and Mandarin to follow.
