@@ -4,7 +4,9 @@
 # token in the environment.
 #
 # usage: python3 publish.py <dir with model_q4.onnx and vocab.json> <metrics.json> [repo]
-#   metrics.json: training data and the numbers for the card, from compare.py output (metrics-v2.json)
+#   metrics.json: training data and the numbers for the card, from compare.py output (metrics-v2.json).
+#   An optional "card" object describes another model (the small one from distill.py): "tags",
+#   "base_model", "base" (the Base line) and "licence"; left out, the card describes v2.
 #   If the dir also holds config.json and model.safetensors (train.py's hf/ output), they are uploaded
 #   with a feature extractor and tokenizer, so the model loads with transformers as well as ONNX.
 # Prints the commit hash to pin in src/phoneme/engine.js (MODELS.zh.rev).
@@ -35,6 +37,10 @@ if not token:
     except Exception:
         sys.exit('No HF_TOKEN: add it as a Kaggle secret or an environment variable.')
 m = json.load(open(metrics_path))
+C = {'tags': ['pronunciation', 'pinyin', 'tones', 'ctc', 'onnx', 'wav2vec2'], 'base_model': 'TencentGameMate/chinese-wav2vec2-large',
+     'base': '`TencentGameMate/chinese-wav2vec2-large` (MIT), fine-tuned with CTC.',
+     'licence': """Apache-2.0. The base model was pretrained by Tencent on WenetSpeech; WenetSpeech's own terms are,
+as far as this project knows, for non-commercial use, while the released base weights carry MIT.""", **m.get('card', {})}
 has_hf = all(os.path.exists(os.path.join(src, f)) for f in ('config.json', 'model.safetensors'))
 head = '| Measure | ' + ' | '.join(f'{s} this model | {s} previous model' for s in m['splits']) + ' |'
 def model_index():
@@ -52,8 +58,8 @@ card = f"""---
 license: apache-2.0
 language: zh
 pipeline_tag: automatic-speech-recognition
-tags: [pronunciation, pinyin, tones, ctc, onnx, wav2vec2]
-base_model: TencentGameMate/chinese-wav2vec2-large
+tags: [{', '.join(C['tags'])}]
+base_model: {C['base_model']}
 model-index: {model_index()}
 ---
 
@@ -63,7 +69,7 @@ Recognises Mandarin as pinyin initials and tone-carrying finals (CTC, 20 ms fram
 pronunciation feedback: which initial, final or tone was heard. Used by
 [Kowairo](https://github.com/thangldw/kowairo), a free pronunciation trainer for Vietnamese speakers.
 
-- Base: `TencentGameMate/chinese-wav2vec2-large` (MIT), fine-tuned with CTC.
+- Base: {C['base']}
 - Data: {m['data']}.
   Labels: the corpora's pinyin with spoken tones (tone sandhi applied by pypinyin).
 - Files: `model_q4.onnx` (4-bit MatMul weights, onnxruntime / onnxruntime-web), `vocab.json`{
@@ -121,8 +127,7 @@ Native read speech only. Accuracy on learner speech has not been measured.
 
 ## Licence
 
-Apache-2.0. The base model was pretrained by Tencent on WenetSpeech; WenetSpeech's own terms are,
-as far as this project knows, for non-commercial use, while the released base weights carry MIT.
+{C['licence']}
 """
 api = HfApi(token=token)
 api.create_repo(repo, repo_type='model', exist_ok=True)
