@@ -36,3 +36,23 @@ notebook `kowairo-zh-publish` with the secret `HF_TOKEN` attached; it prints the
 
 Pretraining caveat (unverified): the base model was pretrained by Tencent on WenetSpeech, whose terms are believed to be
 non-commercial; the released weights carry MIT. Kowairo is free, which fits either reading.
+
+## Small model by distillation (`distill.py`, notebook `kowairo-zh-distill`)
+
+Trains a Conformer CTC student (12.2M parameters by default, 4-bit ONNX about 14 MB) from the v2 model,
+which stays the teacher. The student keeps the app's interface: same `vocab.json`, raw 16 kHz audio in as
+`input_values` (normalised and padded as the app does), `logits` out at one frame per 20 ms. Its log-mel
+front end uses a 400-sample window and a 320-sample hop, so it gives exactly as many frames as
+wav2vec2's feature encoder. Data, labels, export and the FLEURS evaluation are train.py's, unchanged.
+
+- Loss: `(1 - kd) * CTC + kd * KL(teacher || student)` per frame, `kd` 0.7, temperature 2.
+- Size: `CFG` keys `d_model`, `layers`, `heads`, `ff`; `{"d_model": 144, "ff": 576}` gives 3.9M parameters
+  (about 5 MB).
+- Teacher: `kowairo-zh/hf/` from an attached `kowairo-zh-train`, else the published model.
+- Runs in resumable Kaggle sessions like train.py. Compare its `eval-fleurs.zip` with the v2 model's using
+  `compare.py`; switch the app only if tone recognition and false flags stay close to v2's, then
+  calibrate thresholds for it as for v2.
+
+Checked so far on CPU only, with synthetic audio and a tiny random teacher: training, resume, export,
+the frame count against wav2vec2's, and fp32 ONNX against PyTorch (max difference 2e-6). Not yet run on
+the real data, so its accuracy is unknown.

@@ -1,6 +1,7 @@
 # Writes the Kaggle notebooks (train.py and the token table inside each):
 #   kowairo-zh-data-a.ipynb, kowairo-zh-data-b.ipynb  CPU: download and convert corpora, save as output
 #   kowairo-zh-train.ipynb                           GPU: train run v2 on all corpora from the v1 model
+#   kowairo-zh-distill.ipynb                         GPU: distil the trained model into a small student
 #   kowairo-zh-publish.ipynb                         CPU: upload the trained model to Hugging Face
 import json, os
 here = os.path.dirname(os.path.abspath(__file__))
@@ -11,14 +12,15 @@ SETUP = ('import os\nos.makedirs("/kaggle/working/src", exist_ok=True)\n'
          f'open("/kaggle/working/src/train.py", "w").write({src!r})\n'
          'print("ok")\n')
 
-def notebook(name, md, cfg, gpu):
+def notebook(name, md, cfg, gpu, script='train.py'):
     cells = [
         {'cell_type': 'markdown', 'metadata': {}, 'source': md},
         {'cell_type': 'code', 'metadata': {}, 'execution_count': None, 'outputs': [],
          'source': '!pip install -q pypinyin soundfile onnx onnx-ir onnxscript onnxruntime\n'},
-        {'cell_type': 'code', 'metadata': {}, 'execution_count': None, 'outputs': [], 'source': SETUP},
+        {'cell_type': 'code', 'metadata': {}, 'execution_count': None, 'outputs': [], 'source': SETUP if script == 'train.py' else
+         SETUP.replace('print("ok")', f'open("/kaggle/working/src/{script}", "w").write({open(f"{here}/{script}").read()!r})\nprint("ok")')},
         {'cell_type': 'code', 'metadata': {}, 'execution_count': None, 'outputs': [],
-         'source': f"!cd /kaggle/working/src && CFG='{json.dumps(cfg)}' python train.py\n"},
+         'source': f"!cd /kaggle/working/src && CFG='{json.dumps(cfg)}' python {script}\n"},
     ]
     kaggle = {'accelerator': 'nvidiaTeslaT4' if gpu else 'none', 'isInternetEnabled': True, 'isGpuEnabled': gpu}
     nb = {'cells': cells, 'metadata': {'kernelspec': {'name': 'python3', 'display_name': 'Python 3', 'language': 'python'},
@@ -49,6 +51,22 @@ Train tiếp model nhận dạng âm đầu, vần và thanh điệu pinyin trê
 `metrics.json`, `eval-fleurs.zip` (FLEURS dev) và `eval-fleurs-test.zip` (FLEURS test).
 """, {'run': 'v2', 'corpora': ['thchs30', 'aishell3', 'aishell1'], 'epochs': 2, 'lr': 3e-5, 'head_lr': 1e-4,
       'warmup': 300, 'budget_hours': 11.0, 'fleurs_splits': ['dev', 'test']}, gpu=True)
+
+notebook('kowairo-zh-distill', """# Kowairo: model tiếng Trung nhỏ (distillation)
+
+Train một model Conformer CTC nhỏ (khoảng 12M tham số, ONNX 4-bit khoảng 14 MB) học theo model lớn của
+`kowairo-zh-train`: cùng token, cùng input/output ONNX, nên app chỉ cần đổi file model và ngưỡng.
+Loss = 0.3 × CTC trên nhãn pinyin + 0.7 × KL với xác suất của model lớn (temperature 2).
+
+**Input cần gắn (Add Input → Your Work → Notebooks):** `kowairo-zh-data-a`, `kowairo-zh-data-b` (dữ liệu),
+`kowairo-zh-train` (model thầy, thư mục `kowairo-zh/hf/`; không gắn thì tải bản đã publish trên Hugging Face)
+và chính notebook này (checkpoint của phiên trước, từ phiên thứ hai).
+**Session options:** Accelerator **GPU T4 x2**, Internet **On**. Chạy lại đến khi log có `TRAINING DONE`.
+
+**Kết quả** (tab Output, thư mục `kowairo-zh-small`): `model_q4.onnx`, `vocab.json`, `student.pt`, `metrics.json`,
+`eval-fleurs.zip` và `eval-fleurs-test.zip` (so với model lớn bằng `compare.py`).
+""", {'run': 's1', 'corpora': ['thchs30', 'aishell3', 'aishell1'], 'epochs': 30, 'budget_hours': 11.0,
+      'fleurs_splits': ['dev', 'test']}, gpu=True, script='distill.py')
 
 PUBLISH = f"""import glob, os, subprocess, sys
 os.makedirs('/kaggle/working/src', exist_ok=True)
