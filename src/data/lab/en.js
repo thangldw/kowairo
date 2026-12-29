@@ -5,7 +5,7 @@
 import { beatGroup, soundGroup, stressWord } from './make.js';
 
 // How to say each sound, compared with the nearest Vietnamese one, and its mouth diagram.
-const HOW = {
+export const HOW = {
   '/æ/': ['Há miệng rộng, khoé môi kéo sang ngang, nằm giữa "a" và "e".', 'openFront'],
   '/eɪ/': ['Bắt đầu ở "ê" rồi trượt về "i", đừng dừng ở "ê".'],
   '/ɔː/': ['Môi tròn, hàm hạ thấp, gần "o" kéo dài.'],
