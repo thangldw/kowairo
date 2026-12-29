@@ -1,7 +1,7 @@
 # Mandarin v2 on learner speech, and a higher calibration ceiling
 
 Run 2026-12-28 on Kaggle (notebook `kowairo-zh-l2-eval`, CPU, 3 h 16 min) at kowairo commit
-`4be2031`, model `thangldw/wav2vec2-large-zh-pinyin-tone-ctc` revision `5b57f98`, against the
+`4be2031`, model `thangldw/wav2vec2-large-chinese-pinyin-tone-phoneme-ctc` revision `5b57f98`, against the
 current model (`snu-nia-12/wav2vec2-large-xlsr-53_nia12_phone-pinyin_chinese`, rebuilt locally by
 `tools/zh-model/make_zh_model.py`, not redistributed). Both are scored by the app's own
 `scoreMandarin` (`score.mjs`), with the app's preprocessing (`infer.py`).

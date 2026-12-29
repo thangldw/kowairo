@@ -11,7 +11,7 @@ import glob, json, os, shutil, subprocess, sys, tarfile, urllib.request, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.abspath(f'{HERE}/../../..')
 work, out = map(os.path.abspath, sys.argv[1:3]); os.makedirs(work, exist_ok=True); os.makedirs(out, exist_ok=True)
 REV = '5b57f982955aa960f1b91c5aac1068d8bb3abd49'
-HF_REPOS = ['thangldw/wav2vec2-large-zh-pinyin-tone-ctc', 'thangldw/kowairo-zh-phoneme']  # renamed; the old name redirects
+HF_REPOS = ['thangldw/wav2vec2-large-chinese-pinyin-tone-phoneme-ctc', 'thangldw/kowairo-zh-phoneme']  # renamed; the old name redirects
 CAPS = ['0.5', '0.65', '0.8', '0.9', '0.95']
 TONE_OK = ['0.2', '0.4', '0.5', '0.6']
 def sh(*a, **k): print('$', ' '.join(a), flush=True); return subprocess.run(a, check=True, **k)

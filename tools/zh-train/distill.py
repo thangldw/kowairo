@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) if '__file__' in g
 import train as T  # reads the same CFG environment variable; the keys below are this script's
 
 D = dict(
-    teacher='thangldw/wav2vec2-large-zh-pinyin-tone-ctc',
+    teacher='thangldw/wav2vec2-large-chinese-pinyin-tone-phoneme-ctc',
     d_model=256, heads=4, ff=1024, layers=8, kernel=15, n_mels=80, dropout=0.1,
     kd=0.7, temp=2.0,              # weight of the teacher's soft labels, and their temperature
     lr=1e-3, warmup=2000, epochs=0, weight_decay=0.01,  # epochs 0: as many as fit in this session, at most 30

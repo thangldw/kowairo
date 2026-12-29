@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.abspath(f'{HER
 work, out = map(os.path.abspath, sys.argv[1:3]); os.makedirs(work, exist_ok=True); os.makedirs(out, exist_ok=True)
 INPUT = os.environ.get('INPUT_DIR', '/kaggle/input')
 REV = '5b57f982955aa960f1b91c5aac1068d8bb3abd49'  # v2, as in run.py and the app's calib-v2.json
-HF_REPOS = ['thangldw/wav2vec2-large-zh-pinyin-tone-ctc', 'thangldw/kowairo-zh-phoneme']
+HF_REPOS = ['thangldw/wav2vec2-large-chinese-pinyin-tone-phoneme-ctc', 'thangldw/kowairo-zh-phoneme']
 CAPS = ['0.5', '0.65', '0.8']
 def sh(*a, **k): print('$', ' '.join(a), flush=True); return subprocess.run(a, check=True, **k)
 def py(*a, env=None): return sh(sys.executable, *a, env=env)

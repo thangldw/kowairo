@@ -1,7 +1,7 @@
 # Mandarin v2 for learners whose first language is Vietnamese, Japanese or English
 
 Run 2026-12-29 on Kaggle (notebook `kowairo-zh-l1-sim`, CPU, 277 s) at kowairo commit `32d3457`,
-model `thangldw/wav2vec2-large-zh-pinyin-tone-ctc` revision `5b57f98`, on the FLEURS Mandarin
+model `thangldw/wav2vec2-large-chinese-pinyin-tone-phoneme-ctc` revision `5b57f98`, on the FLEURS Mandarin
 log-probabilities from the `kowairo-zh-train` notebook (dev 292 clips, test 646 clips after
 `../l2/fleurs.py labels`). Everything is scored by the app's own `scoreMandarin`.
 
