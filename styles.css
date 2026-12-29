@@ -1572,6 +1572,7 @@ svg.kowa { width: 72px; height: 72px; fill: none; stroke: none; }
 
 @media (min-width: 740px) {
   .lab-cards, .lab-list { grid-template-columns: 1fr 1fr; }
+  .lab-card-voice { grid-column: span 2; }
   .lesson.lab { width: 100%; max-width: 56rem; margin: 0 auto; }
   .lab-options.n4:not(.k-tap) { grid-template-columns: repeat(4, 1fr); max-width: 52rem; }
   .lab-options.n3:not(.k-tap) { grid-template-columns: repeat(3, 1fr); }
@@ -1581,7 +1582,7 @@ svg.kowa { width: 72px; height: 72px; fill: none; stroke: none; }
 
 /* ---------- 30-second voice check (src/ui/voice-screen.js) ---------- */
 
-.lab-card-voice { grid-column: 1 / -1; background: var(--tone-rose-bg); border-color: var(--tone-rose-line); }
+.lab-card-voice { background: var(--tone-rose-bg); border-color: var(--tone-rose-line); }
 .voice .actions { display: flex; justify-content: center; }
 .voice .lesson { max-width: 46rem; width: 100%; margin: 0 auto; }
 .voice-text { margin: 0.75rem 0; padding: 0.4rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
