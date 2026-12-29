@@ -2,6 +2,7 @@
 #   kowairo-zh-data-a.ipynb, kowairo-zh-data-b.ipynb  CPU: download and convert corpora, save as output
 #   kowairo-zh-train.ipynb                           GPU: train run v2 on all corpora from the v1 model
 #   kowairo-zh-distill.ipynb                         GPU: distil the trained model into a small student
+#   kowairo-zh-small-eval.ipynb                      CPU: the small model against v2 (l2/small.py)
 #   kowairo-zh-publish.ipynb                         CPU: upload the trained model to Hugging Face
 import json, os
 here = os.path.dirname(os.path.abspath(__file__))
@@ -86,3 +87,29 @@ nb = {'cells': [
     'metadata': {'kernelspec': {'name': 'python3', 'display_name': 'Python 3', 'language': 'python'}, 'language_info': {'name': 'python'}},
     'nbformat': 4, 'nbformat_minor': 5}
 json.dump(nb, open(f'{here}/kowairo-zh-publish.ipynb', 'w'), ensure_ascii=False, indent=1)
+
+SMALL_EVAL = """import os, subprocess
+if not os.path.exists('/tmp/kowairo'):
+    subprocess.run(['git', 'clone', '--depth', '1', 'https://github.com/thangldw/kowairo', '/tmp/kowairo'], check=True)
+os.environ['L2_SCRIPT'] = 'small.py'
+exec(open('/tmp/kowairo/tools/zh-train/l2/kaggle.py').read())
+"""
+nb = {'cells': [
+    {'cell_type': 'markdown', 'metadata': {}, 'source': """# Kowairo: model tiếng Trung nhỏ so với v2
+
+Chạy `tools/zh-train/l2/small.py` từ nhánh `main`: tính ngưỡng cho model nhỏ trên FLEURS dev, rồi chấm cả hai model
+bằng chính bộ chấm của app trên người bản xứ (FLEURS test) và người học (OMPAL, CC BY 4.0).
+
+**Input cần gắn:** output của `kowairo-zh-distill` (thư mục `kowairo-zh-small/`, bắt buộc) và của `kowairo-zh-train`
+(log-probabilities FLEURS của v2; không gắn thì chấm lại ở đây). **Settings:** Internet **On**, accelerator **None**.
+
+**Kết quả** (`/kaggle/working/l2/`): `small-summary.json`, `ompal-report.md`, `calib-small/` (ngưỡng cho model nhỏ).
+"""},
+    {'cell_type': 'code', 'metadata': {}, 'execution_count': None, 'outputs': [], 'source': SMALL_EVAL},
+    {'cell_type': 'code', 'metadata': {}, 'execution_count': None, 'outputs': [],
+     'source': "print(open('/kaggle/working/l2/small-summary.json').read())\nprint(open('/kaggle/working/l2/ompal-report.md').read())"}],
+    'metadata': {'kernelspec': {'name': 'python3', 'display_name': 'Python 3', 'language': 'python'}, 'language_info': {'name': 'python'},
+                 'kaggle': {'accelerator': 'none', 'isInternetEnabled': True, 'isGpuEnabled': False}},
+    'nbformat': 4, 'nbformat_minor': 5}
+json.dump(nb, open(f'{here}/kowairo-zh-small-eval.ipynb', 'w'), ensure_ascii=False, indent=1)
+print('wrote kowairo-zh-small-eval.ipynb')
