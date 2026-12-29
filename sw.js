@@ -3,7 +3,7 @@
 // on the second load. ASSETS and VERSION are written by `npm run sw` (tools/sync-sw.mjs):
 // VERSION is a hash of the precached files, so do not edit either by hand.
 
-const VERSION = 'kowairo-3560a48042';
+const VERSION = 'kowairo-d1414585a7';
 const ASSETS = [
   './',
   'index.html',
@@ -28,6 +28,8 @@ const ASSETS = [
   'src/data/foundation.js',
   'src/data/index.js',
   'src/data/ja.js',
+  'src/data/l1-pairs.js',
+  'src/data/l1.js',
   'src/data/make.js',
   'src/data/mouth-map.js',
   'src/data/numbers.js',

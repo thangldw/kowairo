@@ -127,6 +127,27 @@ test('Mandarin and English sound scoring from model output', async () => {
   const eng = scoreMandarin(...say(nasal, ['m', 'eng1']), men).syllables[0];
   assert.deepEqual([eng.final, eng.verdict], ['wrong', 'wrong']);
   assert.ok(eng.notes.join().includes('eng'));
+  // Notes and tips follow the learner's first language; extra checks catch an L1's typical confusion.
+  const badJa = scoreMandarin(...say(zh, ['m', 'a3', 's', 'i4']), target, { l1: 'ja' }).syllables;
+  assert.ok(badJa[0].notes.join().includes('第3声') && badJa[1].notes.join().includes('声母が s'));
+  assert.ok(badJa[1].tips.join().includes('そり舌') || badJa[1].tips.join().includes('反らせ'));
+  assert.ok(scoreMandarin(...say(zh, ['m', 'a3', 's', 'i4']), target, { l1: 'en' }).syllables[1].tips.join().includes('curl'));
+  assert.deepEqual(bad[1].heard, { initial: 's' });
+  const blur = (vocab, mix) => { // one frame per symbol: { symbol: probability } per position
+    const x = new Float32Array(mix.length * 3 * vocab.length).fill(-20);
+    mix.forEach((m, k) => { for (const [s, p] of Object.entries(m)) x[(3 * k) * vocab.length + vocab.indexOf(s)] = Math.log(p); x[(3 * k + 1) * vocab.length] = 0; x[(3 * k + 2) * vocab.length] = 0; });
+    return [logSoftmaxRows(x, mix.length * 3, vocab.length), mix.length * 3, vocab.length, vocab];
+  };
+  const an = ['<pad>', 'm', 'an1', 'ang1'], man = spokenPinyin({ py: ['mān'], tones: [1] });
+  const half = blur(an, [{ m: 1 }, { an1: 0.55, ang1: 0.45 }]);
+  assert.equal(scoreMandarin(...half, man, { pairs: [] }).syllables[0].final, 'ok');
+  const caught = scoreMandarin(...half, man, { pairs: [{ part: 'final', target: 'an', vs: 'ang', tau: 0.4 }], l1: 'ja' }).syllables[0];
+  assert.deepEqual([caught.final, caught.heard.final], ['wrong', 'ang']);
+  assert.ok(caught.tips[0].includes('-n'));
+  const tones = ['<pad>', 'm', 'a2', 'a3'], ma3 = spokenPinyin({ py: ['mǎ'], tones: [3] });
+  const rising = blur(tones, [{ m: 1 }, { a3: 0.6, a2: 0.4 }]);
+  assert.equal(scoreMandarin(...rising, ma3, { pairs: [] }).syllables[0].tone, 'ok');
+  assert.equal(scoreMandarin(...rising, ma3, { pairs: [{ part: 'tone', target: 3, vs: 2, tau: 0.35 }] }).syllables[0].heardTone, 2);
   const en = ['<pad>', 'θ', 't', 'ɪ', 'ŋ', 'k', 's'];
   assert.deepEqual(spokenPhones({ id: 'L:think' }), ['θ', 'ɪ', 'ŋ', 'k']);
   assert.equal(scoreEnglish(...say(en, ['θ', 'ɪ', 'ŋ', 'k']), ['θ', 'ɪ', 'ŋ', 'k']).ok, true);
