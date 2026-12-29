@@ -5,6 +5,9 @@ import { EN_PRON } from '../src/data/lab/en-pron.js';
 import { LABS } from '../src/data/lab/index.js';
 import { MOUTH } from '../src/ui/mouth.js';
 import { addStat, buildRound, groupWeight, isSteady, lengthOf, practiceItem, ROUND, wordKey, wordOf, wordsOf } from '../src/lab.js';
+import { spokenKana } from '../src/phoneme/japanese.js';
+import { kanaToPhonemes } from '../src/phoneme/kana.js';
+import { spokenPinyin } from '../src/phoneme/mandarin.js';
 import { DRIVERS } from '../src/scoring/langs.js';
 import { REDUCED_SYMBOLS } from '../src/phoneme/prosody.js';
 
@@ -83,8 +86,26 @@ test('lab words become practice items that can be spoken and scored', () => {
       assert.ok(EN_PRON[which === 'sound' ? w.show : w.id.slice(2)][0].startsWith('/'), key);
     }
   }
+  // Japanese and Mandarin words carry what the sound models need: kana, or pinyin with tones.
+  const target = { ja: (it) => kanaToPhonemes(spokenKana(it) || '').length > 0, zh: (it) => spokenPinyin(it)?.length > 0 };
+  for (const lang of ['ja', 'zh']) for (const which of ['sound', 'beat']) for (const g of LABS[lang][which].groups) for (const w of wordsOf(g))
+    assert.ok(target[lang](practiceItem(lang, LABS[lang], wordKey(which, g, w))), `${lang}/${which}/${g.id}`);
+  assert.equal(spokenKana(practiceItem('ja', LABS.ja, 'sound/wa/わたしは')), 'わたしわ');
+  const zi = practiceItem('zh', LABS.zh, 'sound/de/觉得');
+  assert.deepEqual([zi.text, zi.py, zi.tones], ['觉得', ['jué', 'de'], [2, 0]]);
   assert.equal(practiceItem('en', LABS.en, 'sound/a/nothing-here'), null);
   assert.equal(practiceItem('en', LABS.en, 'beat/W:gone9'), null);
+});
+
+test('Mandarin lab: spoken tones only, and every wrong tone has advice', () => {
+  for (const g of LABS.zh.beat.groups) for (const it of g.items) {
+    const id = it.tones.join('');
+    assert.ok(!id.includes('33'), it.hanzi);
+    assert.equal([...it.hanzi].length, it.py.length, it.hanzi);
+    for (let i = 0; i < id.length; i++) assert.ok(DRIVERS.zh.fix(it, id, `${id.slice(0, i)}x${id.slice(i + 1)}`)[0].includes(it.hanzi[i]), it.hanzi);
+  }
+  for (let s = 0; s < 40; s++) for (const q of buildRound('zh', 'beat', LABS.zh.beat, LABS.zh.beat.groups, {}, ROUND, seeded(s)))
+    if (q.kind === 'pattern') assert.ok(q.options.every((o) => !o.includes('33')), q.item.hanzi);
 });
 
 test('English lab: the stress mark in the transcription agrees with the stressed syllable', () => {

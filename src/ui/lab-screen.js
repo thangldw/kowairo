@@ -77,6 +77,8 @@ async function playBeat(item, thenWord = false) {
 const marked = (w) => `${esc(w.show.slice(0, w.from))}<u>${esc(w.show.slice(w.from, w.to))}</u>${esc(w.show.slice(w.to))}`;
 // Browsers may break a line after a slash, so transcriptions are kept whole.
 const text = (s) => esc(s).replace(/\/[^\s/]+\//g, '<span class="ipa">$&</span>');
+// Readings are named in the language itself, or in Vietnamese where that is clearer.
+const labelLang = (g) => g.labels || deps.htmlLang;
 const slash = (label) => (label.startsWith('/') ? text(label) : `「${esc(label)}」`);
 const otherForm = (w) => (deps.lang === 'en' ? EN_PRON[w.show]?.[0] || '' : w.other || '');
 
@@ -143,7 +145,7 @@ function paintGroup(g) {
     ${w.show === undefined && deps.lang !== 'en' ? `<small>${compactHtml(deps.lang, w)}</small>` : otherForm(w) ? `<small>${text(otherForm(w))}</small>` : ''}<small lang="vi">${esc(w.vi)}</small></button>`;
   let i = 0;
   const table = g.readings
-    ? g.readings.map((r, k) => `<section class="lab-reading"><div class="lab-reading-head"><h2 lang="${deps.htmlLang}">${text(r.label)}</h2>
+    ? g.readings.map((r, k) => `<section class="lab-reading"><div class="lab-reading-head"><h2 lang="${labelLang(g)}">${text(r.label)}</h2>
         <button type="button" class="start alt small" data-row="${k}" ${canSay() ? '' : 'disabled'}>Nghe cả hàng</button></div>
         <p>${text(r.how)}</p>${r.mouth ? `<details class="lab-mouth"><summary>Xem khẩu hình</summary>${mouthSvg(r.mouth)}</details>` : ''}
         <div class="lab-chips">${r.words.map(() => chip(words[i], i++)).join('')}</div></section>`).join('')
@@ -177,10 +179,10 @@ const optionWords = (q) => (q.kind === 'oddSound' || q.kind === 'oddBeat' ? q.op
 function optionHtml(q, i, shown) {
   const o = q.options[i];
   if (q.kind === 'oddSound') return `<span class="lab-word" lang="${deps.htmlLang}">${marked(o)}</span>${!o.group?.hide && deps.lang !== 'en' && o.other ? `<small lang="${deps.htmlLang}">${esc(o.other)}</small>` : ''}
-    ${shown ? `<small class="lab-ans" lang="${deps.htmlLang}">${o.group?.hide || deps.lang === 'en' ? `${text(otherForm(o))} ` : ''}<b>${text(o.label)}</b></small>` : ''}`;
+    ${shown ? `<small class="lab-ans" lang="${deps.htmlLang}">${o.group?.hide || deps.lang === 'en' ? `${text(otherForm(o))} ` : ''}<b lang="${labelLang(o.group)}">${text(o.label)}</b></small>` : ''}`;
   if (q.kind === 'oddBeat') return `<span class="lab-word" lang="${deps.htmlLang}">${esc(headText(deps.lang, o))}${o.particle ? `<span class="particle">${esc(o.particle)}</span>` : ''}</span>
     ${shown ? `<small class="lab-ans">${compactHtml(deps.lang, o)}${patternHtml(o)}</small>` : ''}`;
-  if (q.kind === 'read') return `<span class="lab-word sym" lang="${deps.htmlLang}">${esc(o)}</span>`;
+  if (q.kind === 'read') return `<span class="lab-word sym" lang="${labelLang(q.group)}">${esc(o)}</span>`;
   if (q.kind === 'pattern') return `${patternHtml(q.item, o)}${shown || deps.lang === 'en' ? `<small>${esc(patternName(q.item, o))}</small>` : ''}`;
   // tap
   if (deps.lang === 'en') return `<span class="lab-word">${esc(q.item.syllables[Number(o)])}</span>`;
@@ -210,7 +212,7 @@ function whyHtml(q, picked, named = false) {
     const r = g.readings.find((x) => x.label === right.label);
     how = r.how; mouth = r.mouth;
   } else if (q.kind === 'read') {
-    line = `Phần gạch chân trong <b lang="${deps.htmlLang}">${esc(q.word.show)}</b> đọc ${slash(right)}${otherForm(q.word) ? `, cả từ là <span lang="${deps.htmlLang}">${esc(otherForm(q.word))}</span>` : ''}.`;
+    line = `Phần gạch chân trong <b lang="${deps.htmlLang}">${esc(q.word.show)}</b> đọc ${slash(right)}${deps.lang === 'en' || g.hide ? `, cả từ là <span lang="${deps.htmlLang}">${esc(otherForm(q.word))}</span>` : ''}.`;
     const r = g.readings.find((x) => x.label === right);
     how = r.how; mouth = r.mouth;
   } else if (q.kind === 'oddBeat') {
