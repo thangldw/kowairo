@@ -6,5 +6,6 @@
   ["Natives wrongly flagged", "2.1%", "10.2%", "2.6%", "10.0%"],
   ["Wrong tone flagged (target tone swapped)", "98.8%", "91.4%", "98.4%", "90.7%"],
   ["Native initials and finals under threshold", "1.5%", "4.2%", "1.5%", "3.7%"]
- ]
+ ],
+ "learner": "\n\n### Learner speech\n\n[OMPAL](https://github.com/phantomhsieh/OMPAL-corpus) (CC BY 4.0; Hsieh et al., Interspeech 2025): 46 French\nlearners reading Mandarin, 1749 utterances. The app's \"wrong\" verdict against the majority of three human raters:\n\n| Sound | F1 this model | F1 previous model | false alarms this model | false alarms previous model | errors caught this model | errors caught previous model |\n|---|---|---|---|---|---|---|\n| Tone | 47.8% | 45.3% | 11.1% | 18.6% | 55% | 65% |\n| Consonant | 29.9% | 26.4% | 5.0% | 6.9% | 62% | 68% |\n| Vowel | 25.1% | 19.0% | 5.1% | 7.9% | 55% | 56% |\n\nOn learners this model raises fewer false alarms than the previous one, but it also catches fewer errors (about\nas many for vowels). The 95% intervals of the F1 scores overlap, so treat the F1 gain as small. One rater against the other two reaches\na tone F1 of 55.6% with 4.4% false alarms, so do not use the model as the only judge of a learner. Only French\nspeakers were measured; learners with other first languages may differ. Details: `tools/zh-train/l2/README.md` in the\nKowairo repository."
 }
