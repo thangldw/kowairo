@@ -127,6 +127,12 @@ test('Mandarin and English sound scoring from model output', async () => {
   const eng = scoreMandarin(...say(nasal, ['m', 'eng1']), men).syllables[0];
   assert.deepEqual([eng.final, eng.verdict], ['wrong', 'wrong']);
   assert.ok(eng.notes.join().includes('eng'));
+  // Notes and tips follow the learner's first language; extra checks catch an L1's typical confusion.
+  const badJa = scoreMandarin(...say(zh, ['m', 'a3', 's', 'i4']), target, { l1: 'ja' }).syllables;
+  assert.ok(badJa[0].notes.join().includes('第3声') && badJa[1].notes.join().includes('声母が s'));
+  assert.ok(badJa[1].tips.join().includes('そり舌') || badJa[1].tips.join().includes('反らせ'));
+  assert.ok(scoreMandarin(...say(zh, ['m', 'a3', 's', 'i4']), target, { l1: 'en' }).syllables[1].tips.join().includes('curl'));
+  assert.deepEqual(bad[1].heard, { initial: 's' });
   const en = ['<pad>', 'θ', 't', 'ɪ', 'ŋ', 'k', 's'];
   assert.deepEqual(spokenPhones({ id: 'L:think' }), ['θ', 'ɪ', 'ŋ', 'k']);
   assert.equal(scoreEnglish(...say(en, ['θ', 'ɪ', 'ŋ', 'k']), ['θ', 'ɪ', 'ŋ', 'k']).ok, true);
