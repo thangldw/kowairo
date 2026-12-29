@@ -1,0 +1,20 @@
+{
+  "_doc": "Mandarin confusions typical of each first language, as [part, target, said]: a learner asked for `target` says `said`. Sources in README.md. part: initial | final | tone.",
+  "vi": [
+    ["tone", 1, 4], ["tone", 4, 1], ["tone", 3, 2], ["tone", 2, 3],
+    ["initial", "zh", "z"], ["initial", "zh", "j"], ["initial", "ch", "zh"], ["initial", "q", "j"],
+    ["initial", "x", "sh"], ["initial", "c", "s"], ["final", "u:", "u"]
+  ],
+  "ja": [
+    ["tone", 3, 2], ["tone", 2, 3],
+    ["final", "an", "ang"], ["final", "ang", "an"], ["final", "en", "eng"], ["final", "eng", "en"], ["final", "in", "ing"], ["final", "ing", "in"],
+    ["initial", "zh", "z"], ["initial", "ch", "c"], ["initial", "sh", "s"], ["initial", "zh", "j"], ["initial", "ch", "q"], ["initial", "sh", "x"],
+    ["initial", "r", "l"], ["initial", "p", "b"], ["initial", "t", "d"], ["initial", "k", "g"], ["initial", "q", "j"], ["initial", "ch", "zh"], ["initial", "c", "z"],
+    ["final", "u:", "u"]
+  ],
+  "en": [
+    ["tone", 2, 3], ["tone", 3, 2], ["tone", 1, 4], ["tone", 4, 1],
+    ["initial", "x", "sh"], ["initial", "x", "s"], ["initial", "q", "ch"], ["initial", "j", "zh"], ["initial", "zh", "j"],
+    ["initial", "c", "s"], ["initial", "c", "k"], ["final", "u:", "u"]
+  ]
+}

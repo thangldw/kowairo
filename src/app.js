@@ -20,7 +20,7 @@ import { leaveInterpret, renderInterpret } from './ui/interpret-screen.js';
 import { PACKS } from './data/packs.js';
 import { MODELS as CREDIT_MODELS, LIBRARIES, DATA } from './data/credits.js';
 import { nativeCredits } from './audio/native.js';
-import { VI_ERRORS } from './data/vi-errors.js';
+import { L1_ERRORS, L1_PANEL, L1S, zhSoundLabel } from './data/l1.js';
 import { leaveStory, renderStory } from './ui/story-screen.js';
 import { leaveHandsfree, renderHandsfree } from './ui/handsfree-screen.js';
 import { mouthSvg, playMouth } from './ui/mouth.js';
@@ -40,7 +40,7 @@ import { numberItems } from './data/numbers.js';
 import { addResults, MIN_INDEX, pronunciationIndex, soundKeysOf, soundLabel, soundResults, weakSounds } from './scoring/sound-profile.js';
 import { nPVI, vowelOnsets } from './scoring/rhythm.js';
 import { addDays, buildCheck, buildLevelTest, buildFixQueue, buildQueue, buildSoundDrill, buildSoundCover, planPace, goalSession, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
-import { applyUiPref, getUiPref, saveUiPref, getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getTodayTakes, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory, getVoicePref, saveVoicePref, backupHash, getSyncMeta, saveSyncMeta, syncAction, guessLang, profileBoard, getStories, saveStory, getStoryDone, saveStoryDone } from './store.js';
+import { applyUiPref, getUiPref, saveUiPref, getL1, saveL1, getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getTodayTakes, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory, getVoicePref, saveVoicePref, backupHash, getSyncMeta, saveSyncMeta, syncAction, guessLang, profileBoard, getStories, saveStory, getStoryDone, saveStoryDone } from './store.js';
 import { drawChart } from './ui/chart.js';
 import { ICON, QUALITY_TEXT, micErrorText } from './ui/common.js';
 import { compactHtml, esc, headText, shortLabel, ttsText, wordHtml } from './ui/notation.js';
@@ -477,6 +477,8 @@ function wireLook() {
   if (!theme) return;
   const save = () => { saveUiPref({ theme: theme.value, text: text.value }); paintChart(); };
   theme.addEventListener('change', save); text.addEventListener('change', save);
+  // Mandarin feedback (notes, tips, hard sounds) is given in this language; the rest stays Vietnamese.
+  document.getElementById('ui-l1')?.addEventListener('change', (e) => saveL1(e.target.value));
 }
 
 function wireVoice() {
@@ -569,14 +571,17 @@ function weakSoundsHtml(lang) {
     <p class="hint">Buổi luyện hằng ngày cũng ưu tiên các từ chứa những âm này.</p></section>`;
 }
 
-// Sounds Vietnamese speakers are known to find hard, each opening a drill on words that contain it.
+// Sounds that speakers of the learner's first language are known to find hard, each opening a drill
+// on words that contain it. Written in that first language.
 function viErrorsHtml(lang) {
-  if (!supports(lang) || !getSoundScoring(lang)) return '';
-  return `<details class="weak-sounds vi-errors"><summary>Âm người Việt hay sai</summary>
-    <ul>${VI_ERRORS[lang].map((e) => `<li><span class="ws-label" lang="${htmlLang(lang)}">${esc(soundLabel(lang, e.key))}</span>
+  const l1 = getL1(), list = L1_ERRORS[l1]?.[lang], ui = L1_PANEL[l1];
+  if (!list || !supports(lang) || !getSoundScoring(lang)) return '';
+  const label = (key) => (lang === 'zh' ? zhSoundLabel(l1, key) : soundLabel(lang, key));
+  return `<details class="weak-sounds vi-errors" lang="${l1}"><summary>${esc(ui.title)}</summary>
+    <ul>${list.map((e) => `<li><span class="ws-label" lang="${htmlLang(lang)}">${esc(label(e.key))}</span>
       <span class="ws-rate">${esc(e.why)}</span>
-      <a class="start alt small" href="#/${lang}/snd~${encodeURIComponent(e.key)}/0">Luyện</a></li>`).join('')}</ul>
-    <p class="hint">Danh sách theo tài liệu giảng dạy, không phải đo từ giọng bạn. Khi mục "Âm bạn hay sai" đã có dữ liệu thì ưu tiên mục đó.</p></details>`;
+      <a class="start alt small" href="#/${lang}/snd~${encodeURIComponent(e.key)}/0">${esc(ui.drill)}</a></li>`).join('')}</ul>
+    <p class="hint">${esc(ui.note)}</p></details>`;
 }
 
 // Takes a day that fill the ring on the daily card: about two short sessions.
@@ -758,6 +763,7 @@ function renderSettings() {
       <details class="note look">
         <summary>Giao diện</summary>
         <p class="backup-row"><label>Màu nền <select id="ui-theme">${[['system', 'Theo máy'], ['light', 'Sáng'], ['dark', 'Tối']].map(([v, l]) => `<option value="${v}" ${getUiPref().theme === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label>Tiếng mẹ đẻ / 母語 / First language <select id="ui-l1">${Object.entries(L1S).map(([v, l]) => `<option value="${v}" lang="${v}" ${getL1() === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <label>Cỡ chữ <select id="ui-text">${[['normal', 'Vừa'], ['large', 'Lớn'], ['xlarge', 'Rất lớn']].map(([v, l]) => `<option value="${v}" ${getUiPref().text === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></p>
       </details>
       ${'speechSynthesis' in window ? `<details class="note voice-pref">
@@ -825,7 +831,10 @@ function renderWelcome() {
             <span class="lang-focus">${esc(LESSONS[l].focus)}</span>
           </a>`).join('')}
       </nav>
+      <p class="backup-row"><label>Tiếng mẹ đẻ / 母語 / First language <select id="ui-l1">${Object.entries(L1S).map(([v, l]) => `<option value="${v}" lang="${v}" ${getL1() === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></p>
+      <p class="hint">Nhận xét phát âm tiếng Trung theo tiếng mẹ đẻ. 中国語の発音コメントは母語で表示。Mandarin feedback is shown in your first language.</p>
     </main>`;
+  document.getElementById('ui-l1').addEventListener('change', (e) => saveL1(e.target.value));
 }
 
 // ---------- lesson intro ----------
@@ -1514,7 +1523,7 @@ const SOUNDS = {
   zh: {
     target: spokenPinyin,
     score: (o, vocab, target, ctx) => {
-      const r = scoreMandarin(o.logp, o.frames, o.vocabSize, vocab, target);
+      const r = scoreMandarin(o.logp, o.frames, o.vocabSize, vocab, target, { l1: getL1() });
       if (r && ctx.prosody) {
         const t = r.syllables.map((x) => x.tone);
         // A syllable whose final was heard as another sound has no tone to judge: leave the take undecided.
@@ -1523,7 +1532,7 @@ const SOUNDS = {
           detectedId: r.syllables.map((x, k) => (ctx.item.tones[k] === 0 ? 0 : x.tone === 'wrong' ? x.heardTone : ctx.item.tones[k])).join('') };
       }
       if (ctx) ctx.results = soundResults('zh', r);
-      return r && r.syllables.map((x) => ({ shown: x.shown, verdict: x.verdict, note: x.notes.join(', ') }));
+      return r && r.syllables.map((x) => ({ shown: x.shown, verdict: x.verdict, note: [x.notes.join(', '), ...x.tips].filter(Boolean).join('. ') }));
     },
     hint: 'Mỗi ô là một âm tiết: app xét âm đầu, vần và thanh riêng.',
   },

@@ -23,6 +23,16 @@ const writeProfiles = (p) => { try { localStorage.setItem(PROFILES_KEY, JSON.str
 const keyOf = (id) => (id === 'default' ? KEY : `${KEY}.${id}`);
 
 export const getProfiles = () => readProfiles();
+
+// The current profile's first language (vi, ja or en): the language of the Mandarin feedback.
+export function getL1() {
+  const p = readProfiles();
+  return p.list.find((x) => x.id === p.current)?.l1 || 'vi';
+}
+export function saveL1(l1) {
+  const p = readProfiles(), x = p.list.find((y) => y.id === p.current);
+  if (x && ['vi', 'ja', 'en'].includes(l1)) { x.l1 = l1; writeProfiles(p); }
+}
 export function addProfile(name) {
   const p = readProfiles(), id = `p${Date.now().toString(36)}`;
   p.list.push({ id, name: name.trim().slice(0, 24) || 'Người dùng' });
