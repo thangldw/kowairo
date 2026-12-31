@@ -333,8 +333,10 @@ test('release: versions match and every shipped native recording has a credit', 
 test('models are pinned to commits, and the desktop shell pins Whisper the same way', async () => {
   const { MODELS } = await import('../src/phoneme/engine.js');
   const { readFileSync } = await import('node:fs');
-  for (const lang of ['ja', 'en']) assert.match(MODELS[lang].rev, /^[0-9a-f]{40}$/, lang);
-  assert.ok(MODELS.zh.local && (MODELS.zh.repo === null || /^[0-9a-f]{40}$/.test(MODELS.zh.rev)));
+  for (const lang of ['ja', 'en', 'zh']) assert.match(MODELS[lang].rev, /^[0-9a-f]{40}$/, lang);
+  // The Mandarin thresholds belong to the published weights: the app must use the ones calibrated on them.
+  const { CALIB } = await import('../src/phoneme/calib.js');
+  assert.deepEqual(CALIB.zh, JSON.parse(readFileSync(new URL('../tools/zh-train/calib-v2.json', import.meta.url), 'utf8')));
   const rev = /ASR_REV = '([0-9a-f]{40})'/.exec(readFileSync(new URL('../src/asr/whisper.js', import.meta.url), 'utf8'))[1];
   assert.ok(readFileSync(new URL('../desktop/main.js', import.meta.url), 'utf8').includes(`'onnx-community/whisper-small': '${rev}'`));
 });

@@ -3,286 +3,290 @@
  "win": 0.5,
  "toneOk": 0.3,
  "toneWin": 0.5,
- "defaultThreshold": 0.347,
+ "defaultThreshold": 0.5,
  "toneThreshold": {
-  "3": 0.114,
-  "1": 0.169,
-  "2": 0.05,
-  "4": 0.153,
-  "5": 0.05
+  "3": 0.5,
+  "2": 0.5,
+  "4": 0.5,
+  "1": 0.5,
+  "5": 0.5
  },
  "segments": {
   "a": {
-   "threshold": 0.05,
-   "n": 46
+   "threshold": 0.5,
+   "n": 185
   },
   "ai": {
    "threshold": 0.5,
-   "n": 38
+   "n": 204
   },
   "an": {
-   "threshold": 0.469,
-   "n": 51
+   "threshold": 0.5,
+   "n": 146
   },
   "ang": {
-   "threshold": 0.073,
-   "n": 38
+   "threshold": 0.5,
+   "n": 155
   },
   "ao": {
    "threshold": 0.5,
-   "n": 34
+   "n": 135
   },
   "b": {
    "threshold": 0.5,
-   "n": 52
+   "n": 241
   },
   "c": {
-   "threshold": 0.347,
-   "n": 18
+   "threshold": 0.5,
+   "n": 66
   },
   "ch": {
-   "threshold": 0.347,
-   "n": 21
+   "threshold": 0.5,
+   "n": 110
   },
   "d": {
    "threshold": 0.5,
-   "n": 124
+   "n": 559
   },
   "e": {
    "threshold": 0.5,
-   "n": 113
+   "n": 533
   },
   "ei": {
    "threshold": 0.5,
-   "n": 39
+   "n": 168
   },
   "en": {
-   "threshold": 0.198,
-   "n": 37
+   "threshold": 0.5,
+   "n": 169
   },
   "eng": {
-   "threshold": 0.347,
-   "n": 23
+   "threshold": 0.5,
+   "n": 140
   },
   "er": {
-   "threshold": 0.347,
-   "n": 4
+   "threshold": 0.5,
+   "n": 41
   },
   "f": {
    "threshold": 0.5,
-   "n": 40
+   "n": 123
   },
   "g": {
    "threshold": 0.5,
-   "n": 47
+   "n": 215
   },
   "h": {
    "threshold": 0.5,
-   "n": 51
+   "n": 232
   },
   "i": {
    "threshold": 0.5,
-   "n": 128
+   "n": 620
   },
   "ia": {
-   "threshold": 0.347,
-   "n": 8
+   "threshold": 0.5,
+   "n": 37
   },
   "ian": {
-   "threshold": 0.347,
-   "n": 22
+   "threshold": 0.5,
+   "n": 139
   },
   "iang": {
-   "threshold": 0.347,
-   "n": 17
+   "threshold": 0.5,
+   "n": 89
   },
   "iao": {
-   "threshold": 0.347,
-   "n": 11
+   "threshold": 0.5,
+   "n": 70
   },
   "ie": {
-   "threshold": 0.347,
-   "n": 15
+   "threshold": 0.5,
+   "n": 90
   },
   "in": {
-   "threshold": 0.347,
-   "n": 19
+   "threshold": 0.5,
+   "n": 96
   },
   "ing": {
-   "threshold": 0.347,
-   "n": 26
+   "threshold": 0.5,
+   "n": 144
   },
   "iu": {
-   "threshold": 0.347,
-   "n": 6
+   "threshold": 0.5,
+   "n": 38
   },
   "j": {
-   "threshold": 0.39,
-   "n": 59
+   "threshold": 0.5,
+   "n": 309
   },
   "k": {
    "threshold": 0.5,
-   "n": 33
+   "n": 127
   },
   "l": {
    "threshold": 0.5,
-   "n": 52
+   "n": 269
   },
   "m": {
    "threshold": 0.5,
-   "n": 31
+   "n": 184
   },
   "n": {
-   "threshold": 0.347,
-   "n": 19
+   "threshold": 0.5,
+   "n": 103
   },
   "o": {
-   "threshold": 0.347,
-   "n": 3
+   "threshold": 0.5,
+   "n": 36
   },
   "ong": {
    "threshold": 0.5,
-   "n": 32
+   "n": 189
   },
   "ou": {
-   "threshold": 0.347,
-   "n": 28
+   "threshold": 0.5,
+   "n": 100
   },
   "p": {
-   "threshold": 0.347,
-   "n": 10
+   "threshold": 0.5,
+   "n": 56
   },
   "q": {
-   "threshold": 0.201,
-   "n": 32
+   "threshold": 0.5,
+   "n": 149
   },
   "r": {
-   "threshold": 0.347,
-   "n": 26
+   "threshold": 0.5,
+   "n": 106
   },
   "s": {
-   "threshold": 0.347,
-   "n": 16
+   "threshold": 0.5,
+   "n": 74
   },
   "sh": {
-   "threshold": 0.404,
-   "n": 65
+   "threshold": 0.5,
+   "n": 308
   },
   "t": {
    "threshold": 0.5,
-   "n": 30
+   "n": 187
   },
   "u": {
-   "threshold": 0.083,
-   "n": 69
+   "threshold": 0.5,
+   "n": 344
   },
   "u:": {
-   "threshold": 0.347,
-   "n": 3
+   "threshold": 0.5,
+   "n": 21
   },
   "u:e": {
-   "threshold": 0.347,
-   "n": 2
+   "threshold": 0.5,
+   "n": 5
   },
   "ua": {
-   "threshold": 0.347,
-   "n": 13
+   "threshold": 0.5,
+   "n": 27
   },
   "uai": {
-   "threshold": 0.347,
-   "n": 2
+   "threshold": 0.5,
+   "n": 8
   },
   "uan": {
-   "threshold": 0.347,
-   "n": 19
+   "threshold": 0.5,
+   "n": 76
   },
   "uang": {
-   "threshold": 0.347,
-   "n": 7
+   "threshold": 0.5,
+   "n": 25
   },
   "ue": {
-   "threshold": 0.347,
-   "n": 11
+   "threshold": 0.5,
+   "n": 30
   },
   "ui": {
-   "threshold": 0.347,
-   "n": 22
+   "threshold": 0.5,
+   "n": 96
   },
   "un": {
-   "threshold": 0.347,
-   "n": 6
+   "threshold": 0.5,
+   "n": 45
   },
   "uo": {
-   "threshold": 0.347,
-   "n": 26
+   "threshold": 0.5,
+   "n": 172
   },
   "w": {
    "threshold": 0.5,
-   "n": 30
+   "n": 161
   },
   "x": {
    "threshold": 0.5,
-   "n": 43
+   "n": 241
   },
   "ya": {
-   "threshold": 0.347,
-   "n": 1
+   "threshold": 0.5,
+   "n": 9
   },
   "yan": {
-   "threshold": 0.347,
-   "n": 2
+   "threshold": 0.5,
+   "n": 19
   },
   "yang": {
-   "threshold": 0.347,
-   "n": 2
+   "threshold": 0.5,
+   "n": 13
   },
   "yao": {
-   "threshold": 0.347,
-   "n": 4
+   "threshold": 0.5,
+   "n": 37
   },
   "ye": {
-   "threshold": 0.347,
-   "n": 6
+   "threshold": 0.5,
+   "n": 17
   },
   "yi": {
-   "threshold": 0.347,
-   "n": 27
+   "threshold": 0.5,
+   "n": 136
   },
   "yin": {
-   "threshold": 0.347,
-   "n": 8
+   "threshold": 0.5,
+   "n": 27
   },
   "ying": {
-   "threshold": 0.347,
-   "n": 4
-  },
-  "yong": {
-   "threshold": 0.347,
-   "n": 5
-  },
-  "you": {
-   "threshold": 0.347,
-   "n": 23
-  },
-  "yu": {
-   "threshold": 0.347,
-   "n": 8
-  },
-  "yuan": {
-   "threshold": 0.347,
-   "n": 6
-  },
-  "yun": {
-   "threshold": 0.347,
-   "n": 2
-  },
-  "z": {
-   "threshold": 0.347,
+   "threshold": 0.5,
    "n": 32
   },
+  "yong": {
+   "threshold": 0.5,
+   "n": 26
+  },
+  "you": {
+   "threshold": 0.5,
+   "n": 92
+  },
+  "yu": {
+   "threshold": 0.5,
+   "n": 58
+  },
+  "yuan": {
+   "threshold": 0.5,
+   "n": 30
+  },
+  "yue": {
+   "threshold": 0.5,
+   "n": 8
+  },
+  "yun": {
+   "threshold": 0.5,
+   "n": 3
+  },
+  "z": {
+   "threshold": 0.5,
+   "n": 145
+  },
   "zh": {
-   "threshold": 0.108,
-   "n": 71
+   "threshold": 0.5,
+   "n": 331
   }
  }
 }

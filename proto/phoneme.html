@@ -92,9 +92,7 @@ const LANGS = {
   ja: { repo: 'air-air/japanese-hubert-base-phoneme-ctc-v4-ONNX', file: 'onnx/model_q4.onnx', normalize: false, kana: true,
     help: 'Nhập cách đọc bằng kana (hiragana hoặc katakana). Để trống nếu chỉ muốn xem model nghe ra gì.',
     presets: [['がくせい', '学生'], ['びょういん', '病院'], ['びよういん', '美容院'], ['がっこう', '学校'], ['つづく', '続く'], ['りょこう', '旅行'], ['しゅくだい', '宿題'], ['おばさん', 'おばさん'], ['おばあさん', 'おばあさん'], ['よろしくおねがいします', 'よろしくお願いします']] },
-  // Pinyin-with-tone model (converted from snu-nia-12/wav2vec2-large-xlsr-53_nia12_phone-pinyin_chinese).
-  // It is not on Hugging Face in this form, so it is read from the app's models/zh folder.
-  zh: { base: q.get('zh') || '../models/zh/', file: 'model_q4.onnx', normalize: true, pinyin: true,
+  zh: { repo: 'thangldw/wav2vec2-large-chinese-pinyin-tone-phoneme-ctc', file: 'model_q4.onnx', normalize: true, pinyin: true,
     help: 'Nhập pinyin kèm số thanh, cách nhau bằng dấu cách (thanh nhẹ là 5, ü gõ là v). Để trống nếu chỉ muốn xem model nghe ra gì.',
     presets: [['xie4 xie5', '谢谢'], ['ni3 hao3', '你好'], ['zhong1 guo2', '中国'], ['chi1 fan4', '吃饭'], ['zhi1 dao4', '知道'], ['ri4 ben3', '日本'], ['nv3 ren2', '女人'], ['xue2 xi2', '学习'], ['chu1 zu1 che1', '出租车'], ['qing3 wen4', '请问']] },
   en: { ...ESPEAK,
@@ -150,7 +148,7 @@ async function fetchCached(url, onProgress) {
 
 $('load').onclick = async () => {
   $('load').disabled = true;
-  const lang = $('lang').value, c = cfg(), backend = $('backend').value, base = c.base ?? `${HF}${c.repo}/resolve/main/`, name = c.repo ?? 'model pinyin có thanh điệu';
+  const lang = $('lang').value, c = cfg(), backend = $('backend').value, base = `${HF}${c.repo}/resolve/main/`, name = c.repo;
   try {
     $('load-status').textContent = 'Đang tải bộ chạy model…';
     ort ??= await import(`${ORT_BASE}ort.all.min.mjs`);

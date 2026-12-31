@@ -204,7 +204,7 @@ function route() {
   else if (state.screen === 'voice') {
     const lang = state.lang;
     renderVoice($app, { recorder, player, lang, htmlLang: htmlLang(lang), ttsLang: DRIVERS[lang].ttsLang, backHref: `#/${lang}`, passage: PASSAGES[lang], l1: getL1(),
-      supported: supports(lang), ready: () => getSoundScoring(lang), megabytes: MODELS[lang].megabytes, ownModel: lang === 'zh' && !MODELS.zh.repo, bundled: BUNDLED,
+      supported: supports(lang), ready: () => getSoundScoring(lang), megabytes: MODELS[lang].megabytes, bundled: BUNDLED,
       enable: (onProgress) => enableSounds(lang, onProgress), history: () => getVoiceChecks(lang), score: (x, onPiece) => scoreVoice(lang, x, onPiece),
       // Weak sounds that some course items contain have a drill; the address names the sound.
       drillHref: (key) => (LESSONS[lang].groups.some((g) => g.items.some((it) => soundKeysOf(lang, it).includes(key))) ? `#/${lang}/snd~${encodeURIComponent(key)}/0` : null) });
@@ -319,9 +319,7 @@ function soundsCardHtml(lang) {
         <button type="button" class="start alt small" id="sounds-toggle">${on ? 'Tắt' : (BUNDLED ? 'Bật' : `Bật (tải ${mb} MB)`)}</button></div>
       <p id="sounds-status">${on
         ? `Đang bật. Sau mỗi lần thu, app chỉ ra ${lang === 'ja' ? 'âm nào nghe thành âm khác và nhịp nào bị thiếu hoặc kéo dài' : lang === 'zh' ? 'âm đầu, vần và thanh nào nghe thành cái khác' : 'âm nào nghe thành âm khác'}. Các âm bạn hay sai được ghi lại và ưu tiên trong buổi luyện hằng ngày.`
-        : lang === 'zh' && !MODELS.zh.repo
-          ? `Cần model tiếng Trung (${mb} MB) tự tạo trên máy bằng Tao-model-tieng-Trung.command (bản Mac). Model chạy ngay trên máy; bản thu không rời khỏi máy.`
-          : BUNDLED
+        : BUNDLED
           ? `Model nhận dạng âm đã có sẵn trong app (${mb} MB), chạy ngay trên máy; bản thu không rời khỏi máy. Lần bật đầu mất vài giây để nạp.`
           : `App tải một model nhận dạng âm (${mb} MB, một lần, nên dùng Wi-Fi) rồi chạy ngay trên máy; bản thu không rời khỏi máy.`}</p>
       <progress id="sounds-bar" value="0" max="1" hidden></progress>

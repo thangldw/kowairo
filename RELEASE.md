@@ -4,13 +4,7 @@ Version: `package.json`, `desktop/package.json` and `VERSION` in `src/app.js` mu
 
 ## Blockers before any public release
 
-1. **Mandarin phoneme model: no licence.** snu-nia-12/wav2vec2-large-xlsr-53_nia12_phone-pinyin_chinese
-   states no licence, so it may not be redistributed. Public builds leave it out (`build.sh --public`)
-   and Mandarin per-sound scoring then reports that the model is missing; tones are still scored from
-   pitch. Users can build the model themselves from the original (`desktop/Tao-model-tieng-Trung.command`,
-   which runs `tools/zh-model/make_zh_model.py`), so the project never distributes it. To ship it: get written permission from the authors, or replace it with a model under an
-   open licence and recalibrate (`tools/phoneme-calibrate-zh.py`, `tools/zh-pairs.py`).
-2. **JSUT for the Japanese accent scorer.** JSUT allows research and personal use; commercial use needs
+1. **JSUT for the Japanese accent scorer.** JSUT allows research and personal use; commercial use needs
    the author's consent. A free release is not clearly "personal use" either. Ask the author
    (Shinnosuke Takamichi) before release, or refit `src/scoring/ja-accent.js` on data with an open
    licence (none with per-mora H/L labels is known to this project).
@@ -18,7 +12,7 @@ Version: `package.json`, `desktop/package.json` and `VERSION` in `src/app.js` mu
 ## Decided (2026-12-05)
 
 Free. Mac outside the App Store, plus unsigned Windows and Linux builds. Public repository under
-Apache-2.0. Mandarin model: user-built (above). No CI: builds and releases are made by hand (below).
+Apache-2.0. Mandarin model: Kowairo's own, Apache-2.0 (`tools/zh-train/`). No CI: builds and releases are made by hand (below).
 
 ## Decisions for the owner (original list)
 
@@ -57,7 +51,7 @@ the shortcut and the sync folder work.
 ## Web build
 
 Any static host. Serve with COOP `same-origin` and COEP `require-corp` (multi-threaded onnxruntime) and
-`Permissions-Policy: microphone=(self)`. Do not put `models/zh/` on a public host.
+`Permissions-Policy: microphone=(self)`.
 
 ## Before tagging
 
