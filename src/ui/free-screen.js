@@ -4,7 +4,7 @@
 import { resample } from '../dsp/resample.js';
 import { voiceReport } from '../scoring/voice.js';
 import { EN_RHYTHM } from '../scoring/rhythm.js';
-import { ASR_MB, transcribe } from '../asr/whisper.js';
+import { ASR_MB, transcribe } from '../asr/tinyasr.js';
 import { ICON, micErrorText } from './common.js';
 import { esc } from './notation.js';
 
@@ -173,7 +173,7 @@ function paint() {
       ${s.report.pending ? '<p class="hint" id="rhythm-pending">Đang đo nhịp bằng model…</p>' : ''}
       <div class="free-transcript" id="free-transcript">${s.report.transcript !== undefined
         ? (s.report.transcript === null ? '<p class="hint">Đang chép lời…</p>' : `<h3>App nghe được</h3><p lang="${lang === 'zh' ? 'zh-CN' : lang}">${esc(s.report.transcript || '(không nghe ra câu nào)')}</p><p class="hint">Chỗ nào khác với điều bạn định nói là chỗ người nghe dễ hiểu nhầm: luyện lại các từ đó.</p>${soundsHtml(s.report.sounds, lang)}`)
-        : `<button type="button" class="start alt" id="free-asr">Chép lời bạn vừa nói</button><p class="hint">Nhận dạng chạy ngay trên máy, lần đầu tải ${ASR_MB} MB.</p>`}</div>
+        : `<button type="button" class="start alt" id="free-asr">Chép lời bạn vừa nói</button><p class="hint">Nhận dạng chạy ngay trên máy, lần đầu tải ${ASR_MB[deps.lang]} MB.</p>`}</div>
       <p class="lesson-kind">Khoảng so sánh lấy từ người bản ngữ đọc từng câu. Nói tự do thường chậm hơn và ngắt nhiều hơn đọc, nên hãy coi đây là hướng điều chỉnh, không phải điểm số. App không kiểm tra nội dung hay ngữ pháp của câu trả lời.</p>
       <button type="button" class="start alt" id="free-replay">Nghe lại bản thu</button>
     </section>`;

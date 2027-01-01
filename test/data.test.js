@@ -220,12 +220,10 @@ test('scripted conversations: three scenes in three languages, readable by the s
   }
 });
 
-test('transcripts: a phrase looped by the recogniser is kept once', async () => {
-  const { collapseRepeats } = await import('../src/asr/whisper.js');
-  assert.equal(collapseRepeats('彼の名前を言うと、彼の名前を言うと、彼の名前を言うと、彼の名前を言うと、'), '彼の名前を言うと、');
-  assert.equal(collapseRepeats('Thank you. Thank you. Thank you. Thank you.'), 'Thank you.');
-  assert.equal(collapseRepeats('I said no, no, no way.'), 'I said no, no, no way.');           // short repeats are speech
-  assert.equal(collapseRepeats('今日は雨です。明日は晴れです。'), '今日は雨です。明日は晴れです。');
+test('transcripts: the stray full stop after 。 is dropped, an unfinished English sentence keeps its dots', async () => {
+  const { tidy } = await import('../src/asr/tinyasr.js');
+  assert.equal(tidy(' 良き友人でした。.'), '良き友人でした。');
+  assert.equal(tidy(' He went home...'), 'He went home...');
 });
 
 test('explaining flagged sounds: the request carries the word and the flags, nothing else', async () => {
@@ -339,13 +337,15 @@ test('a phoneme model is never downloaded by scoring, only by a caller that repo
   assert.deepEqual(asked, []);
 });
 
-test('models are pinned to commits, and the desktop shell pins Whisper the same way', async () => {
+test('models are pinned to commits, and the desktop build fetches the same speech recogniser', async () => {
   const { MODELS } = await import('../src/phoneme/engine.js');
   const { readFileSync } = await import('node:fs');
   for (const lang of ['ja', 'en', 'zh']) assert.match(MODELS[lang].rev, /^[0-9a-f]{40}$/, lang);
   // The Mandarin thresholds belong to the published weights: the app must use the ones calibrated on them.
   const { CALIB } = await import('../src/phoneme/calib.js');
   assert.deepEqual(CALIB.zh, JSON.parse(readFileSync(new URL('../tools/zh-train/calib-v2.json', import.meta.url), 'utf8')));
-  const rev = /ASR_REV = '([0-9a-f]{40})'/.exec(readFileSync(new URL('../src/asr/whisper.js', import.meta.url), 'utf8'))[1];
-  assert.ok(readFileSync(new URL('../desktop/main.js', import.meta.url), 'utf8').includes(`'onnx-community/whisper-small': '${rev}'`));
+  const { ASR_REV, ASR_MB } = await import('../src/asr/tinyasr.js');
+  assert.match(ASR_REV, /^[0-9a-f]{40}$/);
+  assert.ok(readFileSync(new URL('../tools/desktop-build.sh', import.meta.url), 'utf8').includes(`get TelegramMessenger/TinyASR models/$f.gz ${ASR_REV}`));
+  for (const lang of ['ja', 'en', 'zh']) assert.ok(ASR_MB[lang] > 30 && ASR_MB[lang] < 50, lang);
 });

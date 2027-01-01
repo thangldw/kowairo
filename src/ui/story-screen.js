@@ -3,7 +3,7 @@
 // device and checked by sound against the key part of the expected answer.
 
 import { resample } from '../dsp/resample.js';
-import { transcribe, ASR_MB } from '../asr/whisper.js';
+import { transcribe, ASR_MB } from '../asr/tinyasr.js';
 import { ask, getApiKey, parseJson } from '../ai/claude.js';
 import { STORIES, validStory } from '../data/stories.js';
 import { compare, tokensOf } from './dictation-screen.js';
@@ -119,7 +119,7 @@ function pickerHtml() {
   const done = deps.getDone(), list = all();
   return `<main class="lesson">
     <h1>Truyện ngắn: nghe và trả lời</h1>
-    <p class="lesson-kind">Mỗi truyện bốn bước: nghe truyện, xem từ mới, trả lời thành tiếng nhiều câu hỏi dễ về truyện, rồi nghe lại truyện ở một thì hoặc ngôi khác. Trả lời nhanh, ngắn, không cần dịch trong đầu: đó là cách luyện phản xạ nói. Câu trả lời được chép lời ngay trên máy (lần đầu tải ${ASR_MB} MB).</p>
+    <p class="lesson-kind">Mỗi truyện bốn bước: nghe truyện, xem từ mới, trả lời thành tiếng nhiều câu hỏi dễ về truyện, rồi nghe lại truyện ở một thì hoặc ngôi khác. Trả lời nhanh, ngắn, không cần dịch trong đầu: đó là cách luyện phản xạ nói. Câu trả lời được chép lời ngay trên máy (lần đầu tải ${ASR_MB[deps.lang]} MB).</p>
     <ul class="talk-scenes">${list.map((st, i) => `<li><button type="button" class="group" data-story="${i}">
       <span class="lib-text" lang="${deps.htmlLang}">${esc(st.title)}</span><span class="lib-vi">${esc(st.vi || '')}</span>
       <span class="lib-meta">${done[st.id] ? `Đã làm, đúng ${done[st.id].right}/${done[st.id].total} câu hỏi` : 'Chưa làm'}${st.made ? ', truyện do Claude viết' : ''}</span></button></li>`).join('')}</ul>
