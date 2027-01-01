@@ -66,4 +66,41 @@ wav2vec2's feature encoder. Data, labels, export and the FLEURS evaluation are t
 
 Checked on Kaggle T4 x2 with the teacher running at every step (400 steps on THCHS-30): finite loss,
 193 s of audio per second, 14.2 MB ONNX. That run was limited by the teacher (its GPU about 90% busy, the
-student's about 20%), hence the single teacher pass. Accuracy is not known yet.
+student's about 20%), hence the single teacher pass.
+
+Result of one session (2027-01-01, 10 h 26 min, 85% of the schedule): worse than v2 on every measure below,
+so the app keeps v2.
+
+## TinyASR's Mandarin encoder as a base (`tinyasr/`, notebook `kowairo-zh-tinyasr-probe`)
+
+The encoder of the Mandarin pack that the app already downloads for transcripts (56.9M parameters, one frame
+per 20 ms), frozen, with a 2M-parameter convolutional head on the outputs of its six stacks. The head trained
+for 30 minutes on a CPU, on 15 h of audio (2.8 epochs). All three models scored by the app's scorer, thresholds calibrated on FLEURS dev:
+
+| Measure | v2, 241 MB | distilled, 14 MB | TinyASR, frozen |
+|---|---|---|---|
+| Tone recognised, FLEURS dev / test | 97.4% / 96.6% | 89.8% / 88.6% | 91.2% / 90.1% |
+| Natives wrongly flagged, FLEURS test: initial / final / tone | 0.9 / 1.3 / 2.0% | 4.9 / 4.8 / 7.8% | 2.8 / 2.8 / 6.0% |
+| OMPAL learners, tone: F1 / false alarm | 47.8 / 11.1% | 45.3 / 15.7% | 46.8 / 15.2% |
+| OMPAL learners, consonant: F1 / false alarm | 29.9 / 5.0% | 19.9 / 10.1% | 26.5 / 7.0% |
+| OMPAL learners, vowel: F1 / false alarm | 25.1 / 5.1% | 15.4 / 10.8% | 19.4 / 7.9% |
+
+The 95% intervals of the three tone F1 values overlap (v2 43.3 to 51.6, distilled 39.6 to 49.8, TinyASR 41.9
+to 51.1), so on learners the false alarms tell the models apart better than F1 does.
+
+Where the tone information is (tones recognised on FLEURS test, 20,769 tones):
+
+| Head | Input | Training audio | Tones |
+|---|---|---|---|
+| convolutional | log-mel only (control) | 15 h | 61.0% |
+| convolutional | all six stacks | 4 h | 88.9% |
+| convolutional | all six stacks | 15 h | 90.1% |
+| convolutional | all six stacks and log-mel | 15 h | 90.2% |
+| linear | stack 1, 2, 3, 4, 5, 6 alone | 15 h | 42.4, 79.0, 86.6, 89.0, 82.1, 88.4% |
+
+- The encoder keeps tone: a linear layer on stack 4 alone already passes the distilled model. Log-mel adds
+  nothing on top of it.
+- Frozen, it does not replace v2: it still flags three times as many native tones.
+- As one 4-bit ONNX file (encoder and head) it is 48 MB. Frozen, the app could reuse the pack it has and
+  download the head only; a fine-tuned encoder would be its own download.
+- Not measured: a fine-tuned encoder, a frozen encoder with a head trained on all 294 h, a phone.
