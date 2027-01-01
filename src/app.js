@@ -17,7 +17,7 @@ import { trackPitch } from './dsp/pitch.js';
 import { scoreEnglish, scoreStress, spokenPhones } from './phoneme/english.js';
 import { scoreJapanese, spokenKana, spokenWords } from './phoneme/japanese.js';
 import { silences, locatePauses, unitStartsOf } from './scoring/phrasing.js';
-import { scoreMandarin, spokenPinyin } from './phoneme/mandarin.js';
+import { fromReading, scoreMandarin, spokenPinyin } from './phoneme/mandarin.js';
 import { partEdges } from './scoring/sentence.js';
 import { leaveFree, renderFree } from './ui/free-screen.js';
 import { leaveTalk, renderTalk } from './ui/talk-screen.js';
@@ -50,7 +50,7 @@ import { nPVI, vowelOnsets } from './scoring/rhythm.js';
 import { addDays, SESSION_SIZE, buildCheck, buildLevelTest, buildFixQueue, buildQueue, buildSoundDrill, buildSoundCover, planPace, goalSession, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
 import { PROBE } from './data/probe.js';
 import { compareChecks, nextRecheck } from './scoring/recheck.js';
-import { applyUiPref, getUiPref, saveUiPref, getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getTodayTakes, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory, getVoicePref, saveVoicePref, backupHash, getSyncMeta, saveSyncMeta, syncAction, guessLang, profileBoard, getStories, saveStory, getStoryDone, saveStoryDone, getVoiceChecks, getVoiceSkipped, getL1, saveL1, getLab, saveLabAnswer, addLabWords, saveLabRound, getReadings, saveReading } from './store.js';
+import { applyUiPref, getUiPref, saveUiPref, getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getTodayTakes, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, rereadMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory, getVoicePref, saveVoicePref, backupHash, getSyncMeta, saveSyncMeta, syncAction, guessLang, profileBoard, getStories, saveStory, getStoryDone, saveStoryDone, getVoiceChecks, getVoiceSkipped, getL1, saveL1, getLab, saveLabAnswer, addLabWords, saveLabRound, getReadings, saveReading } from './store.js';
 import { drawChart } from './ui/chart.js';
 import { sparkline } from './ui/spark.js';
 import { leaveLab, renderLab } from './ui/lab-screen.js';
@@ -96,7 +96,24 @@ function syncMine(lang) {
   let g = lesson.groups.find((x) => x.id === 'mine');
   if (!g) { g = { id: 'mine', title: 'Câu của tôi', concept: [''], items: [] }; lesson.groups.push(g); }
   g.items = getMine(lang).map((e) => ({ id: e.id, kind: 'listen', text: e.text, reading: e.reading || '', vi: e.vi || '', custom: e.custom, mine: true }));
+  if (lang === 'zh') rereadOld();
   return g;
+}
+
+// Sentences kept by earlier versions have 一, 不 and 地 with their dictionary tones, so saying them right was
+// marked wrong. They are read once more, in the background; a failure (offline) waits for the next visit.
+let rereading = false;
+async function rereadOld() {
+  const old = rereading ? [] : getMine('zh').filter((e) => !e.custom?.spoken && /[一不地]/.test(e.text));
+  if (!old.length) return;
+  rereading = true;
+  try {
+    const changes = {};
+    for (const e of old) { const r = await readingOf('zh', e.text); if (r) changes[e.id] = { reading: r.shown, custom: { pinyin: r.target, yi: r.yi, spoken: true } }; }
+    rereadMine('zh', changes);
+    for (const it of LESSONS.zh.groups.find((x) => x.id === 'mine')?.items || []) Object.assign(it, changes[it.id]);
+    if (state.lang === 'zh' && document.querySelector('#mine .mine-list') && !document.getElementById('mine-text').value) renderMine();
+  } catch { /* tried again next time */ } finally { rereading = false; }
 }
 
 // Today's numbers, prices, times and dates: one more virtual group, regenerated each day.
@@ -986,7 +1003,7 @@ function renderMine(note = '') {
     try { r = await readingOf(lang, text); } catch (err) { noteEl.textContent = err.message || 'Chưa phân tích được câu.'; return; }
     if (state.lang !== lang || !document.getElementById('mine')) return;
     if (!r) { noteEl.textContent = 'App không đọc được câu này. Kiểm tra lại ngôn ngữ của câu.'; return; }
-    addMine(lang, { text, vi, reading: r.shown, custom: lang === 'ja' ? { kana: r.target } : lang === 'zh' ? { pinyin: r.target } : { phones: r.target } });
+    addMine(lang, { text, vi, reading: r.shown, custom: lang === 'ja' ? { kana: r.target } : lang === 'zh' ? { pinyin: r.target, yi: r.yi, spoken: true } : { phones: r.target } });
     renderMine(r.skipped.length ? `Đã thêm. Không có phiên âm cho: ${r.skipped.join(', ')} (phần này không được chấm).` : 'Đã thêm.');
   });
   $app.querySelectorAll('[data-pack]').forEach((b) => b.addEventListener('click', async () => {
@@ -1643,9 +1660,9 @@ const MAX_CHIPS = 16; // longer than this (a sentence): show only the sounds tha
 
 // Per-sound chips for something the learner said freely, given its reading (kana, or numbered
 // pinyin syllables) from the conversation partner.
-async function scoreSpoken(lang, x, reading) {
+async function scoreSpoken(lang, x, reading, yi) {
   const engine = await loadEngine(lang);
-  const target = lang === 'zh' ? reading.map((n) => ({ shown: n, numbered: n })) : reading; // ja: kana, en: phonemes
+  const target = lang === 'zh' ? fromReading(reading, yi) : reading; // ja: kana, en: phonemes
   const ctx = { prosody: false };
   const chips = SOUNDS[lang].score(await engine.run(x), engine.vocab, target, ctx) || null;
   saveSoundResults(lang, ctx.results);
@@ -1672,16 +1689,16 @@ async function keepSentence(lang, text, vi = '') {
   if (getMine(lang).some((e) => e.text === text)) return;
   const r = await readingOf(lang, text);
   if (!r) throw new Error('unreadable');
-  addMine(lang, { text, vi, reading: r.shown, custom: lang === 'ja' ? { kana: r.target } : lang === 'zh' ? { pinyin: r.target } : { phones: r.target } });
+  addMine(lang, { text, vi, reading: r.shown, custom: lang === 'ja' ? { kana: r.target } : lang === 'zh' ? { pinyin: r.target, yi: r.yi, spoken: true } : { phones: r.target } });
 }
 
 // Chips for free speech: the reading of what was heard comes from on-device g2p; a reading from
 // the conversation partner is the fallback when g2p finds none.
 async function scoreSaid(lang, x, text, fallback = null) {
-  let target = null;
-  try { target = (await readingOf(lang, text))?.target || null; } catch { /* dictionaries unavailable */ }
+  let target = null, yi;
+  try { const r = await readingOf(lang, text); target = r?.target || null; yi = r?.yi; } catch { /* dictionaries unavailable */ }
   target ||= fallback;
-  return target?.length ? scoreSpoken(lang, x, target) : null;
+  return target?.length ? scoreSpoken(lang, x, target, yi) : null;
 }
 
 async function scoreSounds(item, take, out) {
