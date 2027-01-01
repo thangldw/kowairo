@@ -131,13 +131,23 @@ test('every sound of the passages has advice, and a diagram that exists', async 
   }
 });
 
-test('voice checks are kept per language, one a day', async () => {
+test('readings are kept per language, one a day', async () => {
   const mem = new Map();
   globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
-  const { getVoiceChecks, saveVoiceCheck } = await import('../src/store.js');
-  for (let i = 1; i <= 14; i++) saveVoiceCheck('en', { day: `2027-01-${String(i).padStart(2, '0')}`, score: 60 + i });
-  saveVoiceCheck('en', { day: '2027-01-14', score: 90 });
-  assert.equal(getVoiceChecks('en').length, 12);
-  assert.deepEqual(getVoiceChecks('en').at(-1), { day: '2027-01-14', score: 90 });
-  assert.deepEqual(getVoiceChecks('ja'), []);
+  const { getReadings, saveReading, getVoiceChecks, saveVoiceCheck } = await import('../src/store.js');
+  for (let i = 1; i <= 14; i++) saveReading('en', { day: `2027-01-${String(i).padStart(2, '0')}`, score: 60 + i });
+  saveReading('en', { day: '2027-01-14', score: 90 });
+  assert.equal(getReadings('en').length, 12);
+  assert.deepEqual(getReadings('en').at(-1), { day: '2027-01-14', score: 90 });
+  assert.deepEqual(getReadings('ja'), []);
+  // A reading is not a voice check, and the other way round.
+  assert.deepEqual(getVoiceChecks('en'), []);
+  saveVoiceCheck('en', { day: '2027-01-14', levels: { ear: 2 } });
+  assert.equal(getVoiceChecks('en').length, 1);
+  assert.equal(getReadings('en').length, 12);
+  // A check made while both were kept in one list survives a reading on the same day.
+  mem.set('kowairo.progress.v1', JSON.stringify({ voice: { ja: [{ day: '2027-01-14', levels: { ear: 1 } }] } }));
+  saveReading('ja', { day: '2027-01-14', score: 70 });
+  assert.equal(getVoiceChecks('ja')[0].levels.ear, 1);
+  assert.equal(getReadings('ja').length, 1);
 });

@@ -60,8 +60,12 @@ export function removeProfile(id) {
   return true;
 }
 
+// Used only when the browser refuses to store: progress then lasts until the page is closed.
+const memory = {};
+
 function read() {
   const key = keyOf(readProfiles().current);
+  if (memory[key]) return JSON.parse(memory[key]);
   try {
     return JSON.parse(localStorage.getItem(key) ?? (key === KEY ? localStorage.getItem(OLD_KEY) : null)) || { items: {} };
   } catch {
@@ -70,7 +74,8 @@ function read() {
 }
 
 function write(data) {
-  try { localStorage.setItem(keyOf(readProfiles().current), JSON.stringify(data)); } catch { /* storage unavailable: progress is not kept */ }
+  const key = keyOf(readProfiles().current), text = JSON.stringify(data);
+  try { localStorage.setItem(key, text); delete memory[key]; } catch { memory[key] = text; }
 }
 
 export function getProgress(lang) {
@@ -257,8 +262,11 @@ export function saveShadow(lang, key, score) {
   log[today()] = (log[today()] || 0) + 1;
   let record = false, best = score;
   if (key) {
-    const e = (((data.shadow ||= {})[lang] ||= {})[key] ||= { best: 0, n: 0 });
-    record = e.n > 0 && score > e.best;
+    const e = (((data.shadow ||= {})[lang] ||= {})[key] ||= { best: 0, n: 0, v: 2 });
+    // Scores from before version 2 favoured flat voices and cannot be compared: start again, but
+    // the stars they earned still count towards badges.
+    if (e.v !== 2) Object.assign(e, { old: e.best, best: 0, v: 2 });
+    record = e.best > 0 && score > e.best;
     e.best = Math.max(e.best, score); e.n++; e.day = today();
     best = e.best;
   }
@@ -287,14 +295,14 @@ export function badgeFacts() {
     takes: Object.values(log).reduce((a, b) => a + b, 0),
     activeDays: Object.keys(log).length,
     shadowTakes: shadow.reduce((a, e) => a + e.n, 0),
-    shadowStars: shadow.reduce((a, e) => a + shadowStars(e.best), 0),
+    shadowStars: shadow.reduce((a, e) => a + shadowStars(Math.max(e.best, e.old || 0)), 0),
     dictation: Object.values(data.dictation || {}).reduce((a, d) => a + Object.values(d).filter((v) => v >= 0.8).length, 0),
     stories: Object.values(data.storyDone || {}).reduce((a, d) => a + Object.keys(d).length, 0),
     languages: Object.keys(data.daily || {}).filter((l) => Object.keys(data.daily[l]).length).length,
   };
 }
 
-// Stars for a shadowing score (intonation fit 0..100).
+// Stars for a shadowing score (moveScore in scoring/intonation.js, 0..100).
 export function shadowStars(score) {
   return score >= 88 ? 3 : score >= 75 ? 2 : score >= 60 ? 1 : 0;
 }
@@ -328,13 +336,13 @@ export const saveLabRound = (lang, which, right, total) => editLab(lang, (lab) =
   lab.best[which] = Math.max(lab.best[which] || 0, Math.round((100 * right) / total));
 });
 
-// The 30-second voice check: [{ day, score }] per language, newest last. A second check on the
+// The 30-second reading: [{ day, score }] per language, newest last. A second check on the
 // same day replaces the first, so the list shows change over time.
-const MAX_VOICE_CHECKS = 12;
-export const getVoiceChecks = (lang) => read().voice?.[lang] || [];
-export function saveVoiceCheck(lang, entry) {
-  const data = read(), list = (data.voice?.[lang] || []).filter((e) => e.day !== entry.day);
-  (data.voice ||= {})[lang] = [...list, entry].slice(-MAX_VOICE_CHECKS);
+const MAX_READINGS = 12;
+export const getReadings = (lang) => (read().voice?.[lang] || []).filter((e) => e.score !== undefined);
+export function saveReading(lang, entry) {
+  const data = read(), list = (data.voice?.[lang] || []).filter((e) => e.levels || e.day !== entry.day);
+  (data.voice ||= {})[lang] = [...list, entry].slice(-MAX_READINGS);
   write(data);
 }
 
@@ -385,6 +393,80 @@ export function saveSoundScoring(lang, on) {
   const data = read();
   (data.sounds ||= {})[lang] = on;
   write(data);
+}
+
+// Voice checks per language, oldest first; the first one is the mark later checks are heard against.
+// { probe: version, day, ears, clips, words, sounds, free, levels } (see src/ui/measure-screen.js).
+// Kept under `checks`: `voice` belongs to the 30-second reading, whose entries hold only a score.
+// Checks made before the two were separated are still in `voice`.
+const checksIn = (data, lang) => data.checks?.[lang] || (data.voice?.[lang] || []).filter((e) => e.levels);
+export function getVoiceChecks(lang) {
+  return checksIn(read(), lang);
+}
+
+export function saveVoiceCheck(lang, check) {
+  const data = read();
+  (data.checks ||= {})[lang] = [...checksIn(data, lang), check];
+  if (data.voiceDraft) delete data.voiceDraft[lang];
+  write(data);
+}
+
+// Adds to the latest check (the words are read later, once the phoneme model is on the device).
+export function patchVoiceCheck(lang, patch) {
+  const data = read(), list = checksIn(data, lang);
+  if (list.length) { Object.assign(list.at(-1), patch); (data.checks ||= {})[lang] = list; write(data); }
+}
+
+// A check left half-way can be picked up on the same day only, so one result never mixes two days.
+export function getVoiceDraft(lang, probe) {
+  const d = read().voiceDraft?.[lang];
+  return d && d.day === today() && d.probe === probe ? d : null;
+}
+
+export function saveVoiceDraft(lang, draft) {
+  const data = read();
+  if (draft) (data.voiceDraft ||= {})[lang] = { ...draft, day: today() }; else if (data.voiceDraft) delete data.voiceDraft[lang];
+  write(data);
+}
+
+// The learner chose to start from zero, or closed the invitation: do not lead with the check again.
+export function getVoiceSkipped(lang) {
+  return !!read().voiceSkipped?.[lang];
+}
+
+export function saveVoiceSkipped(lang) {
+  const data = read();
+  (data.voiceSkipped ||= {})[lang] = today();
+  write(data);
+}
+
+// Practice sentences: { file: { n: takes, day, good: day of the first good take or null,
+// range: semitones in the first take, last: day the loop was last finished, interval, due } }.
+export function getSentences(lang) {
+  return read().sentences?.[lang] || {};
+}
+
+const logTake = (data) => { const log = (data.log ||= {}); log[today()] = (log[today()] || 0) + 1; };
+
+// One take of a sentence, or of a phrase in it (good stays false then).
+export function saveSentence(lang, file, good, range = null) {
+  const data = read();
+  logTake(data);
+  const e = (((data.sentences ||= {})[lang] ||= {})[file] ||= { n: 0, good: null });
+  e.n++; e.day = today();
+  if (range !== null) e.range ??= Math.round(range * 10) / 10;
+  if (good) e.good ||= today();
+  write(data);
+  markDayDone();
+}
+
+// The loop on a sentence is finished: when it comes back. Only the first time in a day counts.
+export function finishSentence(lang, file, good) {
+  const data = read(), e = data.sentences?.[lang]?.[file];
+  if (!e || e.last === today()) return e;
+  Object.assign(e, nextSchedule(e, good ? 'match' : 'mismatch', today()), { last: today() });
+  write(data);
+  return e;
 }
 
 // Backup: every key this app owns, as one JSON file. Importing replaces what is on the device.

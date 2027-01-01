@@ -22,7 +22,7 @@ export class Recorder {
     this.active = false;
   }
 
-  async start({ onLevel, onAutoStop, endpoint } = {}) {
+  async start({ onLevel, onChunk, onAutoStop, endpoint } = {}) {
     // Created before the first await so it still counts as started by the user's tap.
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     setAudioSession('play-and-record');
@@ -63,6 +63,7 @@ export class Recorder {
       for (let i = 0; i < chunk.length; i++) sum += chunk[i] * chunk[i];
       const rms = Math.sqrt(sum / chunk.length);
       onLevel?.(rms);
+      onChunk?.(chunk, this.ctx.sampleRate);
       if (this.active && this.endpointer.feed(rms, (chunk.length / this.ctx.sampleRate) * 1000)) onAutoStop?.();
     };
     this.active = true;

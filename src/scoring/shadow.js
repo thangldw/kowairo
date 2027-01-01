@@ -2,7 +2,7 @@
 // same thing. Reports separate, measurable dimensions instead of one "similarity" number.
 
 import { extractContour } from '../dsp/contour.js';
-import { trackPitch } from '../dsp/pitch.js';
+import { trackSentencePitch } from '../dsp/pitch.js';
 import { percentile } from '../dsp/util.js';
 import { fit, PARAMS } from './score.js';
 
@@ -40,7 +40,7 @@ export function slice(x, sr, phrase) {
 
 // Longer phrases get more contour points so that detail is not averaged away.
 export function referenceContour(x, sr) {
-  const track = trackPitch(x, sr);
+  const track = trackSentencePitch(x, sr);
   const probe = extractContour(track);
   if (!probe) return null;
   const n = Math.min(200, Math.max(64, Math.round(probe.durSec / 0.04)));
@@ -48,7 +48,7 @@ export function referenceContour(x, sr) {
 }
 
 export function compareShadow(ref, x, sr) {
-  const take = extractContour(trackPitch(x, sr), ref.st.length);
+  const take = extractContour(trackSentencePitch(x, sr), ref.st.length);
   if (!take) return null;
   const f = fit(take, { st: ref.st, en: ref.en });
   const n = take.st.length;

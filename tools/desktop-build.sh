@@ -21,7 +21,8 @@ if [ ! -f ort/ort.all.min.mjs ]; then unpack onnxruntime-web@1.31.1 _ort && cp _
 get() { # repo, file, revision (default main)
   local out="hf/$1/resolve/main/$2"
   [ -s "$out" ] && return
-  mkdir -p "$(dirname "$out")" && curl -fsSL --retry 3 -o "$out" "$HF/$1/resolve/${3:-main}/$2"
+  # Named only when complete: a broken download must not be taken for the model on the next run.
+  mkdir -p "$(dirname "$out")" && curl -fsSL --retry 3 -C - -o "$out.part" "$HF/$1/resolve/${3:-main}/$2" && mv "$out.part" "$out"
 }
 for f in onnx/model_q4.onnx vocab.json; do get air-air/japanese-hubert-base-phoneme-ctc-v4-ONNX $f; done
 for f in onnx/model_q4f16.onnx vocab.json; do get onnx-community/wav2vec2-lv-60-espeak-cv-ft-ONNX $f; done

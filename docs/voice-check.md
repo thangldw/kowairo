@@ -1,8 +1,8 @@
-# The 30-second voice check
+# The 30-second reading
 
-`#/voice`: the learner reads one short passage in the language they study. The app shows the share of
+`#/reading` (it used to be `#/voice`): the learner reads one short passage in the language they study. The app shows the share of
 sounds it heard as intended, the sounds that most give the accent away, how to make each one, and a
-drill for it. Code: `src/voice-check.js` (pure), `src/ui/voice-screen.js`, `src/data/passages.js`.
+drill for it. Code: `src/voice-check.js` (pure), `src/ui/reading-screen.js`, `src/data/passages.js`.
 
 The idea of a short reading that says something about an accent was prompted by BoldVoice's Accent
 Oracle. Nothing was taken from it: the passages, wording, scoring and screens were written for
@@ -32,6 +32,9 @@ chosen by hand, not fitted to recordings.
   so a native reading does not reach 100% either. No native baseline has been measured for these passages.
 - Not a measure of stress, pitch accent or intonation. English also shows the rhythm advice (nPVI).
 - The passages have not been reviewed by a teacher.
+- Not meant for machine voices. The Japanese model hears nothing for seconds at a time in some of the
+  voices of macOS (three of the five tried were refused), while four native clips joined into one long take were heard
+  in full, whether cut at 6 or 10 seconds.
 
 ## The passages
 

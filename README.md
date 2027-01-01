@@ -13,6 +13,12 @@ builds can be made from source. [RELEASE_NOTES.md](RELEASE_NOTES.md) describes r
 
 ## Features
 
+- A three-minute voice check on first use (four melodies to tell apart, two native sentences to repeat, free
+  speech, and eight words when per-sound scoring is on). It gives a profile of five sides, sentence
+  intonation, rhythm, word prosody, sounds and listening, and picks the first thing to fix.
+- "Hôm nay" offers one exercise chosen from that profile. In sentence practice the words stand on the
+  native speaker's melody (higher = higher pitch, larger = louder), your own line is drawn while you speak,
+  and one thing to change is named after each take.
 - A four-level course (foundation, beginner, intermediate, advanced) per language, with a level-up test
   at the end of each scored level (10 items, 80% to pass, a different draw each day).
 - Word prosody scored by contour classification: Japanese pitch accent, Mandarin tones, English word
@@ -22,7 +28,7 @@ builds can be made from source. [RELEASE_NOTES.md](RELEASE_NOTES.md) describes r
 - Practice labs ("Phòng luyện"), two per language: how letters, kana, pinyin and characters are read, and the rules
   of stress, pitch accent and tone. Ten-question rounds answered by tapping; missed words go to speaking practice. Content and sources are in
   [docs/practice-labs.md](docs/practice-labs.md).
-- **30-second voice check**: read one short passage and see what share of the sounds was heard as
+- **30-second reading**: read one short passage and see what share of the sounds was heard as
   intended, which sounds give the accent away and a drill for each. Method and limits:
   [docs/voice-check.md](docs/voice-check.md).
 - Sentence drills (focus and pausing), phrasing checks for Japanese, free speaking (pace, pauses, pitch
@@ -56,11 +62,12 @@ served from a sub-path as is. `vendor/` is committed as fetched by `tools/vendor
 After adding, removing or editing a file under `src/` or `icons/` (or the shell files), run `npm run sw`.
 It rewrites `ASSETS` and `VERSION` in `sw.js`; `test/data.test.js` fails if `sw.js` is stale.
 
-End-to-end check with Chrome's fake microphone (needs Python Playwright and Google Chrome):
+End-to-end check with recordings played in as the microphone (needs Python Playwright, Google Chrome and ffmpeg):
 
 ```sh
 node tools/make-test-wavs.mjs /tmp/kowairo-wavs
 mkdir -p /tmp/kowairo-shots && python3 tools/e2e.py /tmp/kowairo-wavs /tmp/kowairo-shots [models_root]
+# E2E_PART=0/6 … 5/6 runs one sixth each, so the parts can run side by side
 ```
 
 ## Desktop app
@@ -119,6 +126,20 @@ local copies of the models and the runtime.
 
 ## Known limits
 
+- Voice-check levels are estimates. The cut-offs come from native speakers judged against each other
+  (`tools/intonation-bench.mjs`, FLEURS); no recordings of Vietnamese learners were available. Of native
+  pairs, 13% are still marked down for rhythm in Japanese, 2% in Mandarin and 2% in English.
+- The voice check cannot tell for certain that the right sentence was said. When unsure it asks once more,
+  then takes the second reading.
+- Sentence practice judges one phrase at a time (`tools/phrase-bench.mjs`). A wrong phrase is noticed in
+  93/81/67% of cases (en/zh/ja) and a native's right one refused in 30/16/13%, so the learner can always move
+  on. How long small words are held is not judged: natives differ from each other as much as even timing does.
+- Sentences are tracked with `trackSentencePitch`; the word scorers and the free-speech report still use the
+  older frame-by-frame tracker, which reads some frames an octave low.
+- The before-and-after view compares levels and shows the measured numbers. How much one person's numbers move
+  between two days without any change in their speech has not been measured.
+- 7 of the 72 library clips have no word timing and are left out of sentence practice, as are
+  clips whose reader hardly moves their voice and one whose text does not match a sentence.
 - Word-prosody templates are textbook citation forms, and the word-level thresholds were chosen on
   synthetic voices (`test/helpers/produce.js`), not on ratings by native listeners.
 - Sentence-drill thresholds are unit-tested on synthetic contours only.

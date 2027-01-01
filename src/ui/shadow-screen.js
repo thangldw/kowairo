@@ -4,6 +4,7 @@
 import { trackPitch } from '../dsp/pitch.js';
 import { checkQuality } from '../dsp/quality.js';
 import { resample } from '../dsp/resample.js';
+import { compareSentence, moveScore } from '../scoring/intonation.js';
 import { ANALYSIS_RATE as SR } from '../scoring/analyze.js';
 import { compareShadow, referenceContour, segmentPhrases, slice } from '../scoring/shadow.js';
 import { drawChart } from './chart.js';
@@ -165,6 +166,11 @@ async function finish() {
     s.take = take;
     s.blocked = q.blocking.length ? q.blocking : null;
     s.cmp = s.blocked ? null : compareShadow(phrase().contour, x, SR);
+    // The curves are drawn from the fit; the score needs range, which that fit scales away.
+    if (s.cmp) {
+      const model = slice(s.ref.x, SR, phrase());
+      s.cmp.shape = moveScore(compareSentence(model, [['', 0, model.length / SR, 0]], x) || { range: s.cmp.range, refRange: 1, follow: 0 });
+    }
     if (!s.blocked && !s.cmp) s.blocked = ['no_voice'];
     if (s.cmp) {
       s.today++;
@@ -189,7 +195,7 @@ function measures(c) {
   return `
     <p class="take-stars" aria-label="${stars} trên 3 sao"><span class="stars">${starsText(stars)}</span>
       ${saved && keyOf() ? `<span class="hint">Cao nhất ${saved.best}/100${saved.record ? ', kỷ lục mới' : ''}</span>` : ''}
-      ${stars < 3 ? `<span class="hint">${stars === 0 ? 'Đạt 60 để có sao đầu tiên.' : `Còn ${[60, 75, 88][stars] - c.shape} điểm nữa là thêm một sao.`}</span>` : `<span class="hint">Đủ ba sao. ${s.rate < 1 ? 'Thử lại ở tốc độ thật.' : 'Sang câu tiếp theo.'}</span>`}</p>
+      ${stars < 3 ? `<span class="hint">${stars === 0 ? 'Đạt 60 để có sao đầu tiên: cho giọng lên xuống nhiều hơn.' : `Còn ${[60, 75, 88][stars] - c.shape} điểm nữa là thêm một sao.`}</span>` : `<span class="hint">Đủ ba sao. ${s.rate < 1 ? 'Thử lại ở tốc độ thật.' : 'Sang câu tiếp theo.'}</span>`}</p>
     <dl class="measures">
       <div><dt>Ngữ điệu</dt><dd><span class="fit-bar"><span style="--fit:${c.shape}%"></span></span> ${c.shape}/100</dd></div>
       <div><dt>Tốc độ</dt><dd>${tempo}</dd></div>

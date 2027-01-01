@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kowairo: bản mẫu đợt 1</title>
+<style>
+@font-face{font-family:BVP;font-weight:400;src:url(fonts/bvp-latin-400.woff2);unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:BVP;font-weight:400;src:url(fonts/bvp-vietnamese-400.woff2);unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:BVP;font-weight:500;src:url(fonts/bvp-latin-500.woff2);unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:BVP;font-weight:500;src:url(fonts/bvp-vietnamese-500.woff2);unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:BVP;font-weight:600;src:url(fonts/bvp-latin-600.woff2);unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:BVP;font-weight:600;src:url(fonts/bvp-vietnamese-600.woff2);unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:BVP;font-weight:700;src:url(fonts/bvp-latin-700.woff2);unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:BVP;font-weight:700;src:url(fonts/bvp-vietnamese-700.woff2);unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+
+:root{--bg:#faf8f5;--surface:#fff;--track:#f0ede7;--ink:#1d2233;--muted:#4b5162;--line:#e4e0d8;--strong:#cfc9bd;--model:#3f57d1;--soft:rgba(63,87,209,.14);--on:#fff;--you:#cf2f66;--ok:#2e7d46;--warn:#8a5a00;--field:#3f57d1;--field2:#3246b2;color-scheme:light}
+:root[data-theme=dark]{--bg:#12141c;--surface:#1a1d28;--track:#212536;--ink:#e6e8f0;--muted:#b3b8c8;--line:#2c3142;--strong:#3d4360;--model:#9aa8f2;--soft:rgba(154,168,242,.2);--on:#10153a;--you:#ff7aa8;--ok:#8fd3a5;--warn:#f0c36a;--field:#2b3b9b;--field2:#22307f;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 BVP,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;text-align:left;padding:0}
+:focus-visible{outline:3px solid var(--model);outline-offset:3px;border-radius:8px}.hero :focus-visible{outline-color:#fff}
+h1,h2,p,ul{margin:0;padding:0}ul{list-style:none}h1{font-size:1.75rem;line-height:1.25;font-weight:700;letter-spacing:-.015em;text-wrap:balance}h2{font-size:1.125rem;font-weight:600}
+.muted{color:var(--muted)}.small{font-size:.875rem}
+.btn{min-height:52px;padding:.75rem 1.5rem;border-radius:14px;background:var(--model);color:var(--on);font-weight:600;text-align:center}
+.btn.alt{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--strong)}.btn.white{background:#fff;color:#3246b2}
+.text{min-height:44px;color:var(--model);font-weight:600;padding:0 .25rem}
+#shell{min-height:100dvh;padding-bottom:84px}
+#nav{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+#nav button{min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:.8125rem;font-weight:500;color:var(--muted)}
+#nav [aria-current]{color:var(--model);font-weight:700}#nav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#theme{position:fixed;right:12px;top:12px;z-index:9;min-height:44px;padding:0 .9rem;border-radius:99px;background:var(--surface);box-shadow:0 0 0 1px var(--line);font-size:.8125rem;font-weight:500}
+.wrap{max-width:44rem;margin:auto;padding:0 1.25rem}
+.mel{display:block;width:100%;overflow:visible}
+.mel .n{fill:none;stroke:var(--model);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.mel .nb{fill:none;stroke:var(--soft);stroke-width:14;stroke-linecap:round;stroke-linejoin:round}
+.mel .u{fill:none;stroke:var(--you);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.mel text{fill:var(--ink);font-family:BVP;paint-order:stroke;stroke:var(--bg);stroke-width:6px;stroke-linejoin:round;transition:fill .15s}
+.mel text.bad{fill:var(--you);stroke:none}.mel text.now{fill:var(--model)}.mel .zone{fill:var(--you);opacity:.1}
+.hero .mel .n{stroke:#fff}.hero .mel .nb{stroke:rgba(255,255,255,.18)}.hero .mel text{fill:#fff;stroke:var(--field)}
+/* hôm nay */
+.hero{background:var(--field);color:#fff;border-radius:0 0 36px 36px;padding:1.25rem 0 1.75rem}
+.top{display:flex;align-items:center;min-height:44px;gap:.75rem;padding-right:5.5rem;font-weight:600}
+.hero h1{margin-top:1.75rem}.hero .why{margin-top:.5rem;max-width:32rem;color:#e6e9fb}
+.hero .stage{margin:1rem 0 .5rem}.hero .row{display:flex;flex-wrap:wrap;gap:.75rem}.hero .row .btn{flex:1 1 12rem}.hero .btn.alt{color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}
+.days{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:1.5rem 0;border-bottom:1px solid var(--line)}
+.week{display:flex;gap:6px}.week i{width:12px;height:28px;border-radius:6px;background:var(--track)}.week i.d{background:var(--model)}.week i.t{box-shadow:inset 0 0 0 2px var(--model)}
+.next li{border-bottom:1px solid var(--line)}.next button{width:100%;min-height:76px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:1rem;padding:.75rem 0}.next b{font-weight:600;display:block}
+.sec{padding-top:1.75rem}
+/* giọng */
+.voice{padding-top:1.25rem}.voice .top{color:var(--muted);font-weight:500}.voice h1{margin-top:1.25rem}.voice .lead{margin:.5rem 0 0;max-width:34rem}
+.legend{display:flex;gap:1.25rem;flex-wrap:wrap;font-size:.875rem;color:var(--muted)}.legend button{min-height:44px;display:flex;align-items:center;gap:.5rem;font-weight:600;color:var(--ink)}.legend i{width:22px;height:5px;border-radius:3px;background:var(--model)}.legend .y i{background:var(--you)}
+.axes{margin-top:1.25rem;border-top:1px solid var(--line)}.axes>li{border-bottom:1px solid var(--line)}
+.axes button.ax{width:100%;min-height:64px;display:grid;grid-template-columns:1fr auto 74px;align-items:center;gap:1rem}
+.ax b{font-weight:600}.ax em{font-style:normal;font-size:.875rem;color:var(--muted)}
+.steps{display:flex;align-items:flex-end;gap:5px;height:26px}.steps i{flex:1;border-radius:4px;background:var(--track)}.steps i:nth-child(1){height:10px}.steps i:nth-child(2){height:18px}.steps i:nth-child(3){height:26px}
+.steps i.on{background:var(--model)}.first .steps i.on{background:var(--you)}.first em{color:var(--you);font-weight:600}
+.more{padding:0 0 1rem;color:var(--muted);font-size:.9375rem;max-width:36rem}
+.cta{margin:1.5rem 0 .75rem;display:flex;flex-wrap:wrap;gap:.75rem}.cta .btn{flex:1 1 14rem}
+/* luyện */
+.prac{height:100dvh;min-height:600px;display:flex;flex-direction:column}
+.prac .bar{display:flex;align-items:center;gap:.5rem;padding:.75rem 7rem .25rem .75rem}.prac .bar button{width:44px;height:44px;display:grid;place-items:center}.prac svg.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.prac .stage{flex:1;min-height:250px;display:flex;align-items:center;padding:0 1.25rem;width:100%;max-width:72rem;margin:auto}
+.prac .say{padding:0 1.25rem;min-height:9.5rem;max-width:40rem;margin:0 auto;width:100%;text-align:center}.say h1{font-size:1.375rem}.say p{margin-top:.4rem}.say.good h1{color:var(--ok)}
+.ctl{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1rem;padding:.75rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));max-width:34rem;margin:0 auto;width:100%}
+.ctl button{min-height:52px;font-weight:600;text-align:center;font-size:.9375rem}.ctl .rec{width:92px;height:92px;border-radius:50%;background:var(--you);color:#fff;font-size:.9375rem}
+:root[data-theme=dark] .ctl .rec{color:#2b0716}.rec[data-on=true]{box-shadow:0 0 0 10px color-mix(in srgb,var(--you) 22%,transparent)}.ctl button:disabled{opacity:.4;cursor:default}
+.lib{padding-top:5rem}
+@media(min-width:900px){#shell{padding:0 0 0 220px}#nav{inset:0 auto 0 0;width:220px;grid-template-columns:1fr;grid-auto-rows:56px;align-content:start;gap:4px;padding:92px 16px 0;border-top:0;border-right:1px solid var(--line)}#nav button{flex-direction:row;justify-content:flex-start;gap:14px;padding:0 14px;min-height:56px;font-size:1rem;border-radius:14px}#nav [aria-current]{background:var(--soft)}
+.wrap{max-width:60rem;padding:0 2.5rem}.hero{border-radius:0 0 0 48px;padding-bottom:2.5rem}h1{font-size:2.25rem}.hero .row{max-width:30rem}.voice .top{margin-top:0}.say h1{font-size:1.75rem}.cta{max-width:32rem}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:3rem}.two .days{align-self:start;margin-top:1.75rem}}
+body.p #nav{display:none}body.p #shell{padding:0}
+</style></head><body>
+<button id="theme">Nền tối</button><div id="shell"></div><nav id="nav" aria-label="Điều hướng"></nav><audio id="au" src="cau-mau.mp3" preload="auto"></audio>
+<script>
+// Bản mẫu bỏ đi sau khi duyệt. Đường xanh: cao độ THẬT đo từ cau-mau.mp3 (FLEURS, CC BY 4.0) bằng src/dsp/pitch.js.
+// Ranh giới âm tiết ước lượng bằng mắt. Đường hồng, mức và lời nhận xét là minh hoạ; bản mẫu không dùng micro.
+const N=[[.84,3.8],[.88,3.8],[.92,1.7],[.96,-.2],[1,.2],[1.04,2.2],[1.08,2.9],[1.12,5.5],[1.16,7.4],[1.32,.9],[1.36,1.2],[1.4,.5],[1.44,-.5],[1.48,-1.4],[1.52,-1.8],[1.56,-2],[1.64,2.7],[1.76,6.2],[1.8,6.1],[1.84,5.6],[1.88,.3],[1.92,-.1],[1.96,-.6],[2,-1.6],[2.04,-2.7],[2.08,-3.9],[2.16,-4.5],[2.2,-5.3],[2.24,-6.1],[2.28,-6.5],[2.44,-2],[2.48,-1.9],[2.72,-7.5]];
+// âm tiết: chữ, từ, đến (giây), độ mạnh dB, có dấu cách sau
+const S=[['He',.82,.98,-14,1],['built',.98,1.24,-10,1],['a',1.24,1.41,-15,1],['Wi-',1.41,1.6,-13,0],['Fi',1.6,1.87,-9,1],['door',1.87,2.1,-13,0],['bell,',2.1,2.38,-15,1],['he',2.38,2.54,-19,1],['said.',2.54,2.82,-20,0]];
+const T0=.82,T1=2.82;
+const at=t=>{if(t<=N[0][0])return N[0][1];for(let i=1;i<N.length;i++)if(t<=N[i][0]){const[a,b]=N[i-1],[c,d]=N[i];return b+(d-b)*(t-a)/(c-a)}return N.at(-1)[1]};
+const smooth=(f,t,w)=>{let s=0,n=0;for(let d=-w;d<=w+1e-9;d+=.01){s+=f(Math.min(T1,Math.max(T0,t+d)));n++}return s/n};
+const nat=t=>smooth(at,t,.05),U=[t=>smooth(at,t-.02,.16)*.3-.6+Math.sin(t*17)*.35,t=>nat(t-.02)*.86+Math.sin(t*15)*.45];
+const cv=document.createElement('canvas').getContext('2d');
+function mel(el,o={}){ // vẽ câu: chữ đứng trên đường cao độ
+  const W=el.clientWidth,H=o.h||230,big=Math.min(2.1,Math.max(1,W/420));
+  let fs=S.map(s=>(14+Math.max(0,s[3]+20)*1.25)*big);const wd=(k)=>S.map((s,i)=>{cv.font=`${s[3]>-12?700:s[3]>-17?600:400} ${fs[i]*k}px BVP`;return cv.measureText(s[0]).width+(s[4]?10:3)*big});
+  let k=1,w=wd(1),sum=w.reduce((a,b)=>a+b);if(sum>W-8){k=(W-8)/sum*.98;w=wd(k);sum=w.reduce((a,b)=>a+b)}
+  const g=(W-sum)/S.length;let x=0;const sl=w.map(v=>{const r=[x,x+v+g];x=r[1];return r});
+  const X=t=>{let i=S.findIndex(s=>t<=s[2]);if(i<0)i=S.length-1;const s=S[i],q=Math.min(1,Math.max(0,(t-s[1])/(s[2]-s[1])));return sl[i][0]+q*(sl[i][1]-sl[i][0])};
+  const top=fs[1]*k+22,Y=v=>top+(7-v)/15*(H-top-14);
+  const path=(f,e=T1)=>{let d='';for(let t=T0;t<=e;t+=.01)d+=(d?'L':'M')+X(t).toFixed(1)+' '+Y(f(t)).toFixed(1);return d};
+  const z=o.bad!=null?`<rect class="zone" x="${sl[o.bad][0]-2}" y="0" width="${sl[o.bad][1]-sl[o.bad][0]+4}" height="${H}" rx="12"/>`:'';
+  const words=S.map((s,i)=>{let hi=-9;for(let t=s[1];t<=s[2];t+=.02)hi=Math.max(hi,nat(t));const c=(sl[i][0]+sl[i][1])/2;
+    return `<text data-i="${i}" class="${o.bad===i?'bad':''}" x="${c}" y="${Y(hi)-14}" text-anchor="middle" font-size="${fs[i]*k}" font-weight="${s[3]>-12?700:s[3]>-17?600:400}">${s[0]}</text>`}).join('');
+  el.innerHTML=`<svg class="mel" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="He built a WiFi door bell, he said. Chữ đặt theo độ cao của giọng.">${z}<path class="nb" d="${path(nat)}"/><path class="n" d="${path(nat)}"/><path class="u" d="${o.user!=null&&!o.live?path(U[o.user]):''}"/>${words}<circle r="8" fill="${o.dot||'var(--model)'}" visibility="hidden"/>${o.bird?`<g transform="translate(${X(T1)-34} ${Y(nat(T1))-40})">${BIRD}</g>`:''}</svg>`;
+  const dot=el.querySelector('circle'),tx=[...el.querySelectorAll('text')],u=el.querySelector('.u');
+  return{seek(t){const on=t>=T0&&t<=T1;dot.setAttribute('visibility',on?'visible':'hidden');if(on){dot.setAttribute('cx',X(t));dot.setAttribute('cy',Y(nat(t)))}tx.forEach((e,i)=>e.classList.toggle('now',on&&t>=S[i][1]&&t<S[i][2]))},draw(n,t){u.setAttribute('d',path(U[n],t))}}}
+const BIRD='<svg width="40" height="40" viewBox="0 0 104 104" aria-hidden="true"><path d="M34 22q6-14 18-8q-6 2-6 8" fill="#f6b93b"/><circle cx="52" cy="54" r="34" fill="#f6b93b"/><ellipse cx="52" cy="66" rx="21" ry="18" fill="#fff3d6"/><path d="M19 58q-9 6-5 16q8-2 12-10zM85 58q9 6 5 16q-8-2-12-10z" fill="#e09a1f"/><circle cx="33" cy="54" r="5" fill="#ff9d8a"/><circle cx="71" cy="54" r="5" fill="#ff9d8a"/><circle cx="42" cy="44" r="3.8" fill="#3a2c12"/><circle cx="62" cy="44" r="3.8" fill="#3a2c12"/><path d="M47 51l5 6 5-6z" fill="#e8663c"/><path d="M44 88l-3 9M60 88l3 9" stroke="#e8663c" stroke-width="4"/></svg>';
+const $=s=>document.querySelector(s),sh=$('#shell'),au=$('#au');let raf=0,tm=0,P={st:'ready',n:0},open=-1,cur=null;
+function stop(){cancelAnimationFrame(raf);clearTimeout(tm);au.pause();cur?.seek(-1)}
+function play(m,done){stop();cur=m;au.currentTime=.6;au.play().catch(()=>{});const f=()=>{m.seek(au.currentTime);if(au.currentTime>3||au.ended){stop();done?.()}else raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)}
+const go=h=>{location.hash=h};
+const ICO={today:'<path d="M3 15c3 0 3-9 7-9s3 12 7 12 3-5 4-5"/>',voice:'<path d="M5 10v4M9 6v12M13 3v18M17 7v10M21 10v4"/>',lib:'<path d="M5 4v16M10 4v16M15 5l4 15"/>'};
+const AX=[['Ngữ điệu câu',1,'cần tập','Giọng bạn lên xuống ít hơn người mẫu ở cả hai câu. Người nghe khó nhận ra từ nào là ý chính.'],['Nhịp và ngắt',2,'đang lên','Bạn nói chậm hơn mẫu khoảng một phần tư và ngắt thừa một chỗ.'],['Trọng âm từ',2,'đang lên','Đúng 6 trên 8 từ. Hai từ sai đều nhấn vào âm tiết đầu.'],['Tai nghe',3,'tốt','Nghe đúng cả 4 lượt.'],['Từng âm',0,'chưa đo','Cần tải bộ nhận dạng âm (197 MB, một lần). Tải xong, app chấm lại các bản thu này, bạn không phải đọc lại.']];
+const V={
+today(){sh.innerHTML=`<main><section class="hero"><div class="wrap"><div class="top">Tiếng Anh</div><h1>Hôm nay, tập cho giọng lên xuống</h1><p class="why">Đây là điều cần sửa trước theo bài đo của bạn. Nghe câu này rồi nói theo.</p><div class="stage"></div><div class="row"><button class="btn white" data-go="practice">Tập câu này</button><button class="btn alt" id="hear">Nghe câu mẫu</button></div></div></section>
+<div class="wrap two"><div class="days"><div><h2>4 ngày liên tiếp</h2><p class="muted small">Tập hôm nay để giữ chuỗi</p></div><div class="week" role="img" aria-label="Bảy ngày qua: luyện 4 ngày">${'0001111'.split('').map((d,i)=>`<i class="${i===6?'t':i>1&&i<6?'d':''}"></i>`).join('')}</div></div>
+<section class="sec"><h2>Sau câu này</h2><ul class="next"><li><button><span><b>Buổi ôn hôm nay</b><span class="muted small">10 mục, khoảng 5 phút</span></span></button></li><li><button><span><b>Sửa lỗi nhanh</b><span class="muted small">5 từ bạn hay sai nhất, khoảng 2 phút</span></span></button></li></ul></section></div></main>`;
+const m=mel($('.stage'),{h:innerWidth>900?290:220,bird:1,dot:'#fff'});$('#hear').onclick=()=>play(m)},
+voice(){sh.innerHTML=`<main class="wrap voice"><div class="top">Đo ngày 27 tháng 12</div><h1>Sửa ngữ điệu câu trước</h1><p class="lead muted">Người mẫu đẩy giọng lên ở “built” và “WiFi” rồi thả xuống. Giọng bạn đi gần như ngang.</p><div class="stage" style="margin-top:1rem"></div><div class="legend"><button id="hear"><i></i>Nghe người mẫu</button><button class="y" id="mine"><i></i>Nghe giọng bạn</button></div>
+<div class="cta"><button class="btn" data-go="practice">Tập ngữ điệu câu</button></div>
+<ul class="axes">${AX.map((a,i)=>`<li class="${i?'':'first'}"><button class="ax" aria-expanded="${open===i}" data-ax="${i}"><b>${a[0]}</b><em>${i?a[2]:'cần tập, sửa trước'}</em>${a[1]?`<span class="steps" aria-hidden="true">${[1,2,3].map(n=>`<i class="${n<=a[1]?'on':''}"></i>`).join('')}</span>`:'<span></span>'}</button>${open===i?`<p class="more">${a[3]}</p>${a[1]?'':'<p><button class="text">Tải và chấm từng âm</button></p>'}`:''}</li>`).join('')}</ul>
+<p class="muted small" style="padding:1rem 0 2rem;max-width:38rem">Đây là ước lượng ban đầu từ vài lượt thu. Bản thu chỉ nằm trên máy này và được giữ làm mốc để sau này nghe lại.</p></main>`;
+const m=mel($('.stage'),{h:innerWidth>900?290:220,user:0,bad:4});$('#hear').onclick=()=>play(m);$('#mine').onclick=e=>{e.currentTarget.lastChild.textContent='Bản mẫu chưa có giọng thu'};
+document.querySelectorAll('[data-ax]').forEach(b=>b.onclick=()=>{const y=scrollY,i=+b.dataset.ax;open=open===i?-1:i;V.voice();scrollTo(0,y);$(`[data-ax="${i}"]`).focus()})},
+practice(){const s=P.st,res=s==='result',good=res&&P.n===1;
+const say=s==='rec'?['Đang nghe bạn nói','Nói cả câu một hơi.']:good?['Đã lên đúng chỗ','“Fi” cao hẳn lên và câu hạ xuống ở cuối. Nói thêm một lần cho quen miệng, hoặc sang câu khác.']:res?['Đẩy “Fi” lên cao hơn','Giọng bạn đang đi ngang ở đây. Vút lên ở “Fi” rồi thả xuống hết ở “door bell”.']:['Nghe, rồi nói theo','Chữ đứng cao là lên giọng, chữ to là nói mạnh. Nghĩa: anh ấy nói anh ấy đã làm một chiếc chuông cửa WiFi.'];
+sh.innerHTML=`<main class="prac"><div class="bar"><button data-go="today" aria-label="Về Hôm nay"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span class="muted">Ngữ điệu câu, 1 trên 5</span></div><div class="stage"><div style="width:100%"></div></div><div class="say ${good?'good':''}" aria-live="polite"><h1>${say[0]}</h1><p class="muted">${say[1]}</p>${res&&!good?'<button class="text" id="more">Xem thêm</button><p class="small muted" id="det" hidden>Độ lên xuống bằng khoảng một phần ba người mẫu. Tốc độ ổn, không ngắt thừa.</p>':''}</div>
+<div class="ctl"><button id="hear" ${s==='rec'?'disabled':''}>${res?'Nghe lại mẫu':'Nghe mẫu'}</button><button class="rec" id="rec" data-on="${s==='rec'}">${s==='rec'?'Dừng':res?'Nói lại':'Nói'}</button><button id="nx" ${res?'':'disabled'}>Câu sau</button></div></main>`;
+const m=mel($('.stage>div'),{h:Math.min(430,Math.max(230,innerHeight-($('.say').offsetHeight+$('.ctl').offsetHeight+110))),user:s==='ready'?null:P.n,live:s==='rec',bad:res&&!good?4:null});
+$('#hear').onclick=()=>play(m);$('#more')&&($('#more').onclick=e=>{$('#det').hidden=false;e.target.remove()});
+$('#nx').onclick=()=>{stop();P={st:'ready',n:0};V.practice()};
+const end=()=>{stop();P.st='result';V.practice()};
+$('#rec').onclick=()=>{if(P.st==='rec')return end();stop();P={st:'rec',n:P.st==='result'?1:0};V.practice()};
+if(s==='rec'){const b=performance.now();const f=()=>{const t=T0+(performance.now()-b)/1100;m.draw(P.n,Math.min(T1,t));if(t<T1+.2)raf=requestAnimationFrame(f);else end()};raf=requestAnimationFrame(f)}},
+lib(){sh.innerHTML='<main class="wrap lib"><h1>Thư viện</h1><p class="muted" style="margin-top:.5rem;max-width:32rem">Giáo trình bốn cấp, shadowing, nghe chép, truyện, hội thoại và câu của bạn sẽ nằm ở đây. Màn này chưa thuộc bản mẫu.</p></main>'}};
+function render(){stop();const h=V[location.hash.slice(1)]?location.hash.slice(1):'voice';document.body.classList.toggle('p',h==='practice');
+$('#nav').innerHTML=[['today','Hôm nay'],['voice','Giọng của bạn'],['lib','Thư viện']].map(([k,l])=>`<button data-go="${k}" ${k===h?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>${l}</button>`).join('');V[h]();scrollTo(0,0)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){if(b.dataset.go==='practice')P={st:'ready',n:0};go(b.dataset.go)}});
+const theme=d=>{document.documentElement.dataset.theme=d?'dark':'light';$('#theme').textContent=d?'Nền sáng':'Nền tối'};
+$('#theme').onclick=()=>theme(document.documentElement.dataset.theme!=='dark');
+const q=new URLSearchParams(location.search);theme(q.has('dark')||(!q.has('light')&&matchMedia('(prefers-color-scheme:dark)').matches));if(q.has('st'))P={st:'result',n:+q.get('st')};
+addEventListener('hashchange',render);let lw=innerWidth;addEventListener('resize',()=>{if(innerWidth!==lw){lw=innerWidth;if(P.st==='rec')P.st='ready';render()}});
+Promise.all([400,600,700].map(w=>document.fonts.load(`${w} 20px BVP`,'Giọng'))).finally(render);
+</script></body></html>

@@ -12,7 +12,7 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 7. partly — Phrasing for Japanese lesson sentences: a pause inside a word-with-particle is flagged (validated on JSUT, see README). Emphasis is still unscored, and the learner's own sentences have no word boundaries yet.
 
 ## B. Content
-8. partly — Shadowing library: 24 native clips per language with text and translation (general topics, FLEURS); work-topic clips still open.
+8. partly — Shadowing library: 24 native clips per language with text and translation (general topics, FLEURS), other native readers for many of them; work-topic clips still open.
 9. partly — Goal packs: interview, client meeting, phone, presentation (six sentences each per language, added to own sentences). No keigo or IT-English course yet.
 10. partly — Sounds Vietnamese speakers find hard, each opening a drill (list from teaching literature, not measured). Not a full course.
 11. done — Dictation at natural speed on the library clips, compared by sound.
@@ -31,7 +31,7 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 22. done — Reverse interpreting on the library sentences (Vietnamese prompt, compared by sound).
 
 ## D. Path and motivation
-23. done — Placement: the quick check also samples the sound inventory when per-sound scoring is on. Paid.
+23. done — Voice check on first use with a five-sided profile that picks the daily exercise and asked for again after 30 and 90 days, with the first and latest recordings side by side. The older quick check also samples the sound inventory when per-sound scoring is on. Paid.
 24. done — Goal with a date: pace per day, daily session sized to match. Paid.
 25. done — Weekly progress; first and latest recordings kept for your own sentences.
 26. partly — Daily reminder in the desktop app (while it is running); none on the web.
@@ -54,5 +54,6 @@ Status: done / partly / open. "Paid" marks what people usually pay for in compar
 37. done — Appearance: light, dark or follow the system, and three text sizes (menu, Giao diện).
 38. done — Motivation: shadowing stars and personal bests per library phrase, A/B playback (model then you), badges for streaks, takes, shadowing, dictation and stories, and a small celebration for records, badges and good sessions.
 39. done — Study less, gain more: "Sửa lỗi nhanh" (about 2 minutes on the items you miss most), a daily ring of 20 takes, and Kowa, a mascot that greets you and reacts to your session.
-40. done — Practice labs, two per language: how letters, kana, pinyin and characters are read, and the rules of stress, pitch accent and tone, with listening, ten-question rounds, tests and word search; missed words go to speaking practice.
-41. done — 30-second voice check: read one passage, see the share of sounds heard as intended, the sounds that most give the accent away, how to make each one and a drill for it; the last score is kept for comparison. It does not guess where the speaker is from.
+40. done — Sentence practice as a loop on the native melody: the whole sentence, the phrases that came out weakest, the whole again, then hear before and after; finished sentences return after 2, 6, 18... days. One correction per take. English phrases are cut by hand, Japanese and Chinese by punctuation and pauses. Open: a check on real Vietnamese learners.
+41. done — Practice labs, two per language: how letters, kana, pinyin and characters are read, and the rules of stress, pitch accent and tone, with listening, ten-question rounds, tests and word search; missed words go to speaking practice.
+42. done — 30-second reading (`#/reading`): read one passage, see the share of sounds heard as intended, the sounds that most give the accent away, how to make each one and a drill for it; the last score is kept for comparison. It does not guess where the speaker is from.

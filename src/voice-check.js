@@ -1,6 +1,6 @@
-// The 30-second voice check: read a passage once, see how much of it the phoneme model hears as
+// The 30-second reading: read a passage once, see how much of it the phoneme model hears as
 // intended and which sounds give the accent away. Pure functions; the screen is
-// src/ui/voice-screen.js, the passages are in src/data/passages.js.
+// src/ui/reading-screen.js, the passages are in src/data/passages.js.
 
 import { kanaToPhonemes } from './phoneme/kana.js';
 import { markedToNumbered } from './phoneme/pinyin.js';

@@ -1,4 +1,4 @@
-// The passage read aloud in the 30-second voice check (src/ui/voice-screen.js), one per language,
+// The passage read aloud in the 30-second reading (src/ui/reading-screen.js), one per language,
 // written for the app. Each packs in the sounds that Vietnamese speakers are reported to find hard
 // (data/vi-errors.js), several times each where the text allows, so that one slip does not decide.
 //

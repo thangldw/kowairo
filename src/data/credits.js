@@ -11,6 +11,7 @@ export const LIBRARIES = [
   { name: 'ONNX Runtime Web', licence: 'MIT', url: 'https://github.com/microsoft/onnxruntime' },
   { name: 'tinyasr (WebAssembly build)', licence: 'Apache-2.0', url: 'https://github.com/dkaraush/tinyasr' },
   { name: 'kuromoji.js 0.1.2 with IPADIC', licence: 'Apache-2.0 (code), IPADIC licence (dictionary)', url: 'https://github.com/takuyaa/kuromoji.js' },
+  { name: 'Be Vietnam Pro (font)', licence: 'SIL Open Font License 1.1', url: 'https://github.com/bettergui/BeVietnamPro' },
   { name: 'pinyin-pro 3.29.5', licence: 'MIT', url: 'https://github.com/zh-lx/pinyin-pro' },
   { name: 'English lexicon: CMUdict word list transcribed with eSpeak NG', licence: 'BSD-2-Clause (CMUdict); transcriptions are program output of eSpeak NG (GPL-3.0)', url: 'https://github.com/cmusphinx/cmudict' },
   { name: 'Electron (desktop app)', licence: 'MIT', url: 'https://github.com/electron/electron' },

@@ -38,3 +38,17 @@ export async function loadTakes(owner, id) {
     return { first: out(first), latest: out(latest) };
   } catch { return { first: null, latest: null }; }
 }
+
+// Recordings of a voice check: one per sentence and day, never replaced by a later check.
+const checkKey = (owner, day, id) => `${owner}|check|${day}|${id}`;
+export async function saveCheckTake(owner, day, id, samples16k) {
+  try { await tx('readwrite', (s) => s.put({ key: checkKey(owner, day, id), pcm: toPcm16(samples16k), day })); } catch { /* nothing kept */ }
+}
+export async function loadCheckTake(owner, day, id) {
+  try { const r = await tx('readonly', (s) => s.get(checkKey(owner, day, id))); return r ? fromPcm16(r.pcm) : null; } catch { return null; }
+}
+
+// Every recording of one person, when their profile is removed.
+export async function removeTakes(profileId) {
+  try { await tx('readwrite', (s) => s.delete(IDBKeyRange.bound(`${profileId}|`, `${profileId}|\uffff`))); } catch { /* nothing kept */ }
+}
