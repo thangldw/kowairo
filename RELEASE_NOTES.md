@@ -1,6 +1,15 @@
-Kowairo 1.0.0-rc.6: a free pronunciation trainer for Japanese, Mandarin and English, for Vietnamese speakers.
+Kowairo 1.0.0-rc.7: a free pronunciation trainer for Japanese, Mandarin and English, for Vietnamese speakers.
 
-**New in this version**
+**New in 1.0.0-rc.7: a learning path for Japanese**
+- Japanese opens on Lộ trình: 16 units over four levels, showing where you are and what comes next. Nothing is locked.
+- Each unit has five steps: how it is said, telling it apart by ear, words, sentences, a short test (80% to pass).
+- The voice check proposes the unit to start from and says why; you can pick another. Units whose items you had
+  mostly said right in an earlier version count as done.
+- Each day is one button: items due for review, the next step of your unit, one weak spot.
+- With per-sound scoring on (63 MB, in Giọng của bạn), the app also judges items of the path you had to rate yourself.
+- Mandarin and English still open on Hôm nay.
+
+**New in 1.0.0-rc.6**
 - Measure your voice first: about three minutes of listening and repeating, then a profile of five sides
   of your speech with the one thing to fix first. Skip it with "Tôi mới bắt đầu".
 - Three main places: Hôm nay (one exercise chosen for you), Giọng của bạn (your profile and progress) and
@@ -55,7 +64,8 @@ Security → Open Anyway (next to the message about `Cai-dat.command`), and conf
 
 **Install (Linux).** Unzip and run `./Kowairo`. If it stops at the sandbox, run `./Kowairo --no-sandbox`.
 
-**Good to know.** Scores were checked on native speakers and system voices, not yet on Vietnamese learners: treat
+**Good to know.** The 73 sentences of the Japanese path are written for the app, read by your computer's voice, and not yet
+checked by a native speaker; the proposed starting unit is an estimate. Scores were checked on native speakers and system voices, not yet on Vietnamese learners: treat
 them as hints. About 4% of Mandarin syllables said by natives are still flagged, and a second tone said for a third
 is the slip most often missed.
 
@@ -69,9 +79,17 @@ authors' consent. All models, recordings and licences: THIRD_PARTY_NOTICES.md.
 
 ---
 
-Kowairo 1.0.0-rc.6 — app luyện phát âm tiếng Nhật, tiếng Trung, tiếng Anh cho người Việt, miễn phí.
+Kowairo 1.0.0-rc.7 — app luyện phát âm tiếng Nhật, tiếng Trung, tiếng Anh cho người Việt, miễn phí.
 
-**Có gì mới**
+**Mới ở 1.0.0-rc.7: lộ trình học tiếng Nhật**
+- **Mở tiếng Nhật là thấy lộ trình** 16 bài qua bốn cấp, biết mình đang ở đâu và sắp học gì. Không khoá bài nào.
+- **Mỗi bài năm bước:** hiểu cách đọc, nghe phân biệt, nói từ, nói câu, kiểm tra (đạt từ 80%).
+- **Bài đo giọng đề xuất chỗ bắt đầu** và nói rõ lý do. Bài nào bạn đã nói đúng phần lớn ở bản trước thì tính là xong.
+- **Mỗi ngày một nút:** ôn mục đến hạn, học tiếp, sửa một điểm yếu.
+- Nên bật **Chấm từng âm** (63 MB, trong Giọng của bạn) để app tự chấm được hết phần nói.
+- Tiếng Trung và tiếng Anh vẫn mở ở Hôm nay.
+
+**Mới ở 1.0.0-rc.6**
 - **Đo giọng trước:** khoảng ba phút nghe và nói theo, app chỉ ra điều nên sửa đầu tiên. Sau 30 và 90 ngày đo lại
   và nghe bản thu đầu tiên bên cạnh bản mới.
 - **Ba mục chính:** Hôm nay (một bài chọn sẵn cho bạn), Giọng của bạn (hồ sơ và tiến bộ), Thư viện (mọi bài còn lại).
@@ -84,7 +102,7 @@ Kowairo 1.0.0-rc.6 — app luyện phát âm tiếng Nhật, tiếng Trung, ti�
 - Màn hình không còn đứng khi chấm đoạn dài. App hỏi trước khi tải model chấm âm.
 - Giao diện mới, có chế độ tối; có bản Windows và Linux.
 
-**Nên biết.** Điểm số mới được kiểm tra với người bản ngữ và giọng máy, chưa có người học Việt Nam, nên hãy coi là gợi ý.
+**Nên biết.** 73 câu luyện trong lộ trình do người làm app soạn, chưa có người Nhật đọc lại, và dùng giọng máy. Điểm số mới được kiểm tra với người bản ngữ và giọng máy, chưa có người học Việt Nam, nên hãy coi là gợi ý.
 
 **Cài trên Mac.** Tải file zip đúng loại máy (`mac-arm64` cho chip Apple, `mac-x64` cho Intel), giải nén, bấm đúp
 `Cai-dat.command`. Lần đầu macOS sẽ từ chối mở vì bản này chưa được Apple ký: bấm Xong, vào Cài đặt hệ thống → Quyền

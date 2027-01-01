@@ -478,7 +478,7 @@ function wireReminder() {
   document.getElementById('reminder-off').addEventListener('click', async () => { await desk.setReminder(null); input.value = ''; status.textContent = 'Đã tắt nhắc.'; });
 }
 
-const VERSION = '1.0.0-rc.6';
+const VERSION = '1.0.0-rc.7';
 
 // About: version, privacy in short, and what the app is built on with each licence.
 function renderAbout() {
