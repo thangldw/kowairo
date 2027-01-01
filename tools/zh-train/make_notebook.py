@@ -62,11 +62,12 @@ Loss = 0.3 × CTC trên nhãn pinyin + 0.7 × KL với xác suất của model l
 **Input cần gắn (Add Input → Your Work → Notebooks):** `kowairo-zh-data-a`, `kowairo-zh-data-b` (dữ liệu),
 `kowairo-zh-train` (model thầy, thư mục `kowairo-zh/hf/`; không gắn thì tải bản đã publish trên Hugging Face)
 và chính notebook này (checkpoint của phiên trước, từ phiên thứ hai).
-**Session options:** Accelerator **GPU T4 x2**, Internet **On**. Chạy lại đến khi log có `TRAINING DONE`.
+**Session options:** Accelerator **GPU T4 x2**, Internet **On**. Số epoch tự chọn cho vừa một phiên (`epochs` 0);
+nếu log chưa có `TRAINING DONE` thì chạy thêm một phiên.
 
 **Kết quả** (tab Output, thư mục `kowairo-zh-small`): `model_q4.onnx`, `vocab.json`, `student.pt`, `metrics.json`,
 `eval-fleurs.zip` và `eval-fleurs-test.zip` (so với model lớn bằng `compare.py`).
-""", {'run': 's1', 'corpora': ['thchs30', 'aishell3', 'aishell1'], 'epochs': 30, 'budget_hours': 11.0,
+""", {'run': 's1', 'corpora': ['thchs30', 'aishell3', 'aishell1'], 'epochs': 0, 'budget_hours': 11.0,
       'fleurs_splits': ['dev', 'test']}, gpu=True, script='distill.py')
 
 PUBLISH = f"""import glob, os, subprocess, sys

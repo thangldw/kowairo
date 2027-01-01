@@ -46,10 +46,14 @@ front end uses a 400-sample window and a 320-sample hop, so it gives exactly as 
 wav2vec2's feature encoder. Data, labels, export and the FLEURS evaluation are train.py's, unchanged.
 
 - Loss: `(1 - kd) * CTC + kd * KL(teacher || student)` per frame, `kd` 0.7, temperature 2.
+- The teacher runs once per session, over the corpus at each of the three augmentation speeds and on
+  every GPU; its 16 best logits per frame (about 11 GB for 294 h) stay in temporary space. The student
+  then trains alone, on audio with gain and noise the teacher did not hear.
 - Size: `CFG` keys `d_model`, `layers`, `heads`, `ff`; `{"d_model": 144, "ff": 576}` gives 3.9M parameters
   (about 5 MB).
 - Teacher: `kowairo-zh/hf/` from an attached `kowairo-zh-train`, else the published model.
-- Runs in resumable Kaggle sessions like train.py.
+- Runs in resumable Kaggle sessions like train.py. With `epochs` 0 (the default) it measures its speed
+  after 500 steps and picks the number of epochs that fits in the session, at most 30.
 - Then the notebook `kowairo-zh-small-eval` (CPU; attach the outputs of `kowairo-zh-distill` and
   `kowairo-zh-train`) runs `l2/small.py`: it calibrates thresholds for the small model on FLEURS dev and
   scores both models with the app's own scorer on FLEURS test natives and OMPAL learners. Read
@@ -60,6 +64,6 @@ wav2vec2's feature encoder. Data, labels, export and the FLEURS evaluation are t
   `thangldw/conformer-small-zh-pinyin-tone-ctc` and `base_model` the v2 repo. The student learns from v2,
   whose base was pretrained on WenetSpeech, so its `licence` text should carry the same caveat as v2's.
 
-Checked so far on CPU only, with synthetic audio and a tiny random teacher: training, resume, export,
-the frame count against wav2vec2's, and fp32 ONNX against PyTorch (max difference 2e-6). Not yet run on
-the real data, so its accuracy is unknown.
+Checked on Kaggle T4 x2 with the teacher running at every step (400 steps on THCHS-30): finite loss,
+193 s of audio per second, 14.2 MB ONNX. That run was limited by the teacher (its GPU about 90% busy, the
+student's about 20%), hence the single teacher pass. Accuracy is not known yet.
