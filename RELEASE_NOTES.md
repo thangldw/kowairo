@@ -1,4 +1,4 @@
-Kowairo 1.0.0-rc.5: a free pronunciation trainer for Japanese, Mandarin and English, for Vietnamese speakers.
+Kowairo 1.0.0-rc.6: a free pronunciation trainer for Japanese, Mandarin and English, for Vietnamese speakers.
 
 **New in this version**
 - Measure your voice first: about three minutes of listening and repeating, then a profile of five sides
@@ -17,6 +17,11 @@ Kowairo 1.0.0-rc.5: a free pronunciation trainer for Japanese, Mandarin and Engl
 - Mandarin sentences you add, and free speech, are scored with the tones people say: 一 and 不 change with
   the next syllable and the particle 地 is "de". Sentences added earlier are read again by themselves.
 - The screen no longer freezes while the sounds of a longer recording are scored.
+- Speech to text is TinyASR: 35 to 41 MB per language instead of 240 MB, about a second per sentence, and it writes
+  nothing when nobody speaks.
+- Mandarin per-sound scoring works like the other languages: switch it on and the app downloads its own
+  model (241 MB). Nothing to build by hand; an old `models/zh/` folder can be deleted.
+- The app asks before it downloads a per-sound model.
 - Shadowing stars now reward moving your voice like the speaker. The old score favoured flat voices, so
   personal bests start again; stars already earned still count towards badges.
 - Clearer Vietnamese text in Be Vietnam Pro, and a new first screen.
@@ -50,23 +55,36 @@ Security → Open Anyway (next to the message about `Cai-dat.command`), and conf
 
 **Install (Linux).** Unzip and run `./Kowairo`. If it stops at the sandbox, run `./Kowairo --no-sandbox`.
 
-**Mandarin per-sound scoring.** The model is not included because its licence is not stated. On a Mac run
-`Tao-model-tieng-Trung.command` once; on Windows or Linux see "Install" in README.md. Tones are scored from
-pitch without it.
+**Good to know.** Scores were checked on native speakers and system voices, not yet on Vietnamese learners: treat
+them as hints. About 4% of Mandarin syllables said by natives are still flagged, and a second tone said for a third
+is the slip most often missed.
 
-Everything runs on your computer; recordings are never uploaded. See PRIVACY.md and THIRD_PARTY_NOTICES.md.
+Everything runs on your computer; recordings are never uploaded. With your own Anthropic API key, conversation features
+send text (never audio) to Anthropic. See PRIVACY.md and THIRD_PARTY_NOTICES.md.
 
 ---
 
-Kowairo 1.0.0-rc.5 — app luyện phát âm tiếng Nhật, tiếng Trung, tiếng Anh cho người Việt, miễn phí.
+Kowairo 1.0.0-rc.6 — app luyện phát âm tiếng Nhật, tiếng Trung, tiếng Anh cho người Việt, miễn phí.
 
-Mới: giao diện màu xanh trên nền kem (có chế độ tối), màn Cài đặt riêng, "Sửa lỗi nhanh" (khoảng 2 phút cho các mục bạn hay sai nhất), chim Kowa chào bạn và cổ vũ sau mỗi buổi, vòng tròn mục tiêu
-20 lượt mỗi ngày; sao và kỷ lục cho từng câu shadowing trong thư viện, nút "Nghe mẫu rồi nghe bạn", huy hiệu trên trang chính
-(chuỗi ngày, số lượt nói, shadowing, nghe chép, truyện ngắn) và hiệu ứng chúc mừng khi lập kỷ lục hoặc xong một buổi tốt.
-Cũng mới: có bản Windows và Linux, báo phiên bản mới, chọn nền sáng/tối và cỡ chữ.
+**Có gì mới**
+- **Đo giọng trước:** khoảng ba phút nghe và nói theo, app chỉ ra điều nên sửa đầu tiên. Sau 30 và 90 ngày đo lại
+  và nghe bản thu đầu tiên bên cạnh bản mới.
+- **Ba mục chính:** Hôm nay (một bài chọn sẵn cho bạn), Giọng của bạn (hồ sơ và tiến bộ), Thư viện (mọi bài còn lại).
+- **Luyện câu trên giai điệu của người bản ngữ:** đường giọng của bạn hiện ra ngay khi nói, mỗi lượt chỉ sửa một điều.
+- **Phòng luyện** về cách đọc, trọng âm, cao độ và thanh điệu, không cần micro. **Đọc một đoạn 30 giây** để biết âm nào
+  làm lộ giọng.
+- **Chép lời nhanh và nhẹ hơn:** tải 35 đến 41 MB mỗi tiếng thay vì 240 MB, mỗi câu khoảng một giây.
+- **Chấm từng âm tiếng Trung** giờ chỉ cần bật lên (tải 241 MB), không phải tự tạo model. Chữ 一, 不, 地 được chấm theo
+  cách đọc thật.
+- Màn hình không còn đứng khi chấm đoạn dài. App hỏi trước khi tải model chấm âm.
+- Giao diện mới, có chế độ tối; có bản Windows và Linux.
 
-Cài trên Mac: tải file zip đúng loại máy (arm64 cho Apple Silicon, x64 cho Intel; model được tải một lần khi
-dùng lần đầu, sau đó chạy không cần mạng), giải nén, bấm đúp `Cai-dat.command`. Lần đầu macOS sẽ từ
-chối mở vì bản này chưa được Apple ký: bấm Xong, vào Cài đặt hệ thống → Quyền riêng tư & Bảo mật, bấm Vẫn
-mở và nhập mật khẩu máy. Trên Windows: giải nén, chạy `Kowairo.exe` (nếu Windows cảnh báo, bấm Thông tin
-thêm → Vẫn chạy). Muốn chấm từng âm tiếng Trung, trên Mac chạy `Tao-model-tieng-Trung.command` một lần.
+**Nên biết.** Điểm số mới được kiểm tra với người bản ngữ và giọng máy, chưa có người học Việt Nam, nên hãy coi là gợi ý.
+
+**Cài trên Mac.** Tải file zip đúng loại máy (`mac-arm64` cho chip Apple, `mac-x64` cho Intel), giải nén, bấm đúp
+`Cai-dat.command`. Lần đầu macOS sẽ từ chối mở vì bản này chưa được Apple ký: bấm Xong, vào Cài đặt hệ thống → Quyền
+riêng tư & Bảo mật, bấm Vẫn mở và nhập mật khẩu máy.
+
+**Cài trên Windows.** Giải nén, chạy `Kowairo.exe`; nếu Windows cảnh báo, bấm Thông tin thêm → Vẫn chạy.
+
+Model được tải một lần khi dùng lần đầu, sau đó chạy không cần mạng.
