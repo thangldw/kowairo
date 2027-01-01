@@ -387,6 +387,19 @@ with sync_playwright() as p:
         if not ok: failures.append(('path test', errs))
         b.close()
 
+    # Someone with progress from before the path opens Japanese: placed after what they know, and the button works.
+    if my_turn():
+        b, page, errs = launch('ja-accent1')
+        page.goto(BASE + '#/en')
+        page.evaluate("""async () => { const { LESSONS } = await import('/src/data/index.js'), s = await import('/src/store.js');
+          for (const it of LESSONS.ja.groups.find((g) => g.id === 'b1').items) s.saveAttempt('ja', it.id, 'match', 90); }""")
+        page.goto('about:blank'); page.goto(BASE + '#/ja'); place = page.inner_text('#place h1'); page.click('#place-go')
+        page.wait_for_selector('.path-hero'); title = page.inner_text('.path-hero h1'); marks = page.locator('.road circle.did').count()
+        ok = place == 'Bạn bắt đầu ở Cơ bản, bài 2' and title.startswith('Trường âm') and marks == 1 and not errs
+        print(f"{'PASS' if ok else 'FAIL'} path with earlier progress: {place}; then {title}, {marks} unit done {errs}")
+        if not ok: failures.append(('path upgrade', errs))
+        b.close()
+
     # Self-rated sound drill: record, then rate.
     if my_turn():
         b, page, errs = launch('en-stress1')
