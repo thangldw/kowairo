@@ -3,7 +3,7 @@
 // on the second load. ASSETS and VERSION are written by `npm run sw` (tools/sync-sw.mjs):
 // VERSION is a hash of the precached files, so do not edit either by hand.
 
-const VERSION = 'kowairo-6d1e4322bc';
+const VERSION = 'kowairo-a41e072e0c';
 const ASSETS = [
   './',
   'index.html',
@@ -15,7 +15,7 @@ const ASSETS = [
   'icons/icon-maskable-512.png',
   'src/ai/claude.js',
   'src/app.js',
-  'src/asr/whisper.js',
+  'src/asr/tinyasr.js',
   'src/audio/endpointer.js',
   'src/audio/native.js',
   'src/audio/player.js',
@@ -122,7 +122,6 @@ const ASSETS = [
   'src/ui/talk-screen.js',
   'src/ui/today-screen.js',
   'src/ui/voice-screen.js',
-  'src/vendor/opencc-t2cn.js',
   'src/voice-check.js',
 ];
 

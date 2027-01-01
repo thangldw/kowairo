@@ -6,7 +6,7 @@
 
 import { resample } from '../dsp/resample.js';
 import { ask, getApiKey, parseJson, saveApiKey } from '../ai/claude.js';
-import { transcribe, loadAsr, ASR_MB } from '../asr/whisper.js';
+import { transcribe, loadAsr, ASR_MB } from '../asr/tinyasr.js';
 import { ICON, micErrorText } from './common.js';
 import { SCRIPTS } from '../data/scripts.js';
 import { esc } from './notation.js';
@@ -223,7 +223,7 @@ function paint() {
   if (!getApiKey() && !s.script) {
     $root.innerHTML = `<div class="practice" id="talk">${head}<main class="lesson">
       <p>Phần hội thoại dùng Claude làm người nói chuyện, qua API key của chính bạn (tạo ở console.anthropic.com). Mỗi lượt tốn một ít phí API. Key chỉ lưu trên máy này và không nằm trong file sao lưu.</p>
-      <p>Lời bạn nói được chép thành chữ ngay trên máy (tải ${ASR_MB} MB lần đầu); chỉ phần chữ được gửi tới Claude, bản ghi âm không rời khỏi máy.</p>
+      <p>Lời bạn nói được chép thành chữ ngay trên máy (tải ${ASR_MB[deps.lang]} MB lần đầu); chỉ phần chữ được gửi tới Claude, bản ghi âm không rời khỏi máy.</p>
       <form id="key-form" class="key-form"><input type="password" id="key" autocomplete="off" placeholder="sk-ant-..." aria-label="API key"><button type="submit" class="start">Lưu key</button></form>
       <h2 class="lib-title">Hoặc luyện theo kịch bản, không cần key</h2>
       <p class="lesson-kind">App hỏi theo kịch bản soạn sẵn, bạn trả lời bằng giọng nói. Lời bạn nói được chép và chấm từng âm ngay trên máy; không có phần sửa câu.</p>
@@ -232,7 +232,7 @@ function paint() {
     document.getElementById('key-form').addEventListener('submit', (e) => { e.preventDefault(); saveApiKey(document.getElementById('key').value); paint(); });
     $root.querySelectorAll('[data-script]').forEach((b) => b.addEventListener('click', () => {
       s.scene = SCENES.find((x) => x.id === b.dataset.script); s.script = SCRIPTS[s.scene.id][lang];
-      loadAsr().catch(() => {});
+      loadAsr(deps.lang).catch(() => {});
       aiTurn();
     }));
     return;
@@ -249,7 +249,7 @@ function paint() {
       </form>
       <p class="hint"><button type="button" class="linkish" id="key-clear">Xoá API key khỏi máy</button></p>
     </main></div>`;
-    const begin = (scene) => { s.scene = scene; loadAsr().catch(() => {}); aiTurn(); }; // the recogniser loads while Claude opens
+    const begin = (scene) => { s.scene = scene; loadAsr(deps.lang).catch(() => {}); aiTurn(); }; // the recogniser loads while Claude opens
     $root.querySelectorAll('[data-scene]').forEach((b) => b.addEventListener('click', () => begin(SCENES.find((x) => x.id === b.dataset.scene))));
     $root.querySelectorAll('[data-own]').forEach((b) => b.addEventListener('click', () => begin(ownScene(ownScenes()[+b.dataset.own]))));
     document.getElementById('scene-form').addEventListener('submit', (e) => {

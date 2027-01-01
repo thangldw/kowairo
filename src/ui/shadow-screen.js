@@ -10,7 +10,7 @@ import { compareShadow, referenceContour, segmentPhrases, slice } from '../scori
 import { drawChart } from './chart.js';
 import { ICON, QUALITY_TEXT, micErrorText } from './common.js';
 import { esc } from './notation.js';
-import { ASR_MB, transcribe } from '../asr/whisper.js';
+import { ASR_MB, transcribe } from '../asr/tinyasr.js';
 import { getShadow, saveShadow, shadowStars } from '../store.js';
 import { announceBadges } from './badges-ui.js';
 import { celebrate, toast } from './celebrate.js';
@@ -265,7 +265,7 @@ function paint() {
       <main>
         <p class="ref-name">${esc(s.ref.name)}${s.today ? ` <span class="today-count">· ${s.today} lượt hôm nay</span>` : ''}</p>
         ${!s.ref.text ? (p.heard === undefined
-          ? `<p class="hint"><button type="button" class="linkish" id="ref-asr">Chép lời câu này</button> (nhận dạng trên máy, lần đầu tải ${ASR_MB} MB)</p>`
+          ? `<p class="hint"><button type="button" class="linkish" id="ref-asr">Chép lời câu này</button> (nhận dạng trên máy, lần đầu tải ${ASR_MB[deps.lang]} MB)</p>`
           : `<p class="ref-text" lang="${deps.lang === 'zh' ? 'zh-CN' : deps.lang}">${p.heard === null ? 'Đang chép lời…' : esc(p.heard || '(không nghe ra)')}</p>`) : ''}
         ${s.ref.text ? `<p class="ref-text" lang="${deps.lang === 'zh' ? 'zh-CN' : deps.lang}">${esc(s.ref.text)}</p><details class="ref-vi"><summary>Dịch</summary><p>${esc(s.ref.vi)}</p></details>` : ''}
         <div class="chips" role="group" aria-label="Chọn câu">${chips}</div>

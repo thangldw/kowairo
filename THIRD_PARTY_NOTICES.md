@@ -9,21 +9,20 @@ Kowairo uses the models, libraries and data below. The same list is shown in the
 |---|---|---|
 | Japanese phoneme recogniser | [air-air/japanese-hubert-base-phoneme-ctc-v4-ONNX](https://huggingface.co/air-air/japanese-hubert-base-phoneme-ctc-v4-ONNX), from prj-beatrice/japanese-hubert-base-phoneme-ctc-v4, based on rinna/japanese-hubert-base | Apache-2.0 |
 | English phoneme recogniser | [onnx-community/wav2vec2-lv-60-espeak-cv-ft-ONNX](https://huggingface.co/onnx-community/wav2vec2-lv-60-espeak-cv-ft-ONNX), from facebook/wav2vec2-lv-60-espeak-cv-ft | Apache-2.0 |
-| Speech recognition | Whisper small ([openai/whisper-small](https://huggingface.co/openai/whisper-small)), ONNX conversion by onnx-community | Apache-2.0 |
-| Mandarin phoneme recogniser | converted from [snu-nia-12/wav2vec2-large-xlsr-53_nia12_phone-pinyin_chinese](https://huggingface.co/snu-nia-12/wav2vec2-large-xlsr-53_nia12_phone-pinyin_chinese) | **No licence stated. Not distributed.** Each user can build it from the original with `tools/zh-model/make_zh_model.py` (Mac: `Tao-model-tieng-Trung.command`). |
+| Speech recognition | TinyASR by Telegram ([TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR)), one pack per language, trained mainly on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) (CC BY 3.0); voice detection by [Silero VAD](https://github.com/snakers4/silero-vad) (MIT) | Apache-2.0 |
+| Mandarin phoneme recogniser | [thangldw/wav2vec2-large-chinese-pinyin-tone-phoneme-ctc](https://huggingface.co/thangldw/wav2vec2-large-chinese-pinyin-tone-phoneme-ctc), trained for Kowairo (`tools/zh-train/`) from [TencentGameMate/chinese-wav2vec2-large](https://huggingface.co/TencentGameMate/chinese-wav2vec2-large) (MIT) | Apache-2.0 |
 
 ## Libraries
 
-The web app serves these from `vendor/`, except Transformers.js, (fetched from npm by `tools/vendor-fetch.sh`; each folder keeps
+The web app serves these from `vendor/` (fetched by `tools/vendor-fetch.sh`; each folder keeps
 the package's licence file where the package ships one). The desktop app carries its own copies.
 
 | Library | Licence |
 |---|---|
 | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1 | MIT, Copyright (c) Microsoft Corporation |
-| [Transformers.js](https://github.com/huggingface/transformers.js) 4.3.2 | Apache-2.0 |
+| [tinyasr](https://github.com/dkaraush/tinyasr) WebAssembly build, commit 388ffb2 | Apache-2.0 |
 | [kuromoji.js](https://github.com/takuyaa/kuromoji.js) 0.1.2 | Apache-2.0; its dictionary is IPADIC under the IPADIC licence (notice reproduced in the kuromoji package) |
 | [pinyin-pro](https://github.com/zh-lx/pinyin-pro) 3.29.5 | MIT |
-| [opencc-js](https://github.com/nk2028/opencc-js) 1.4.2, t2cn only (`src/vendor/opencc-t2cn.js`) | MIT, Copyright (c) 2020-2021 The nk2028 Project |
 | [Be Vietnam Pro](https://github.com/bettergui/BeVietnamPro) font (`src/fonts/`) | SIL Open Font License 1.1 (`src/fonts/OFL.txt`) |
 | [Electron](https://github.com/electron/electron) (desktop app) | MIT |
 

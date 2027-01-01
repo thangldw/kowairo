@@ -1,4 +1,5 @@
 import base64
+import glob
 import json
 import os
 """End-to-end check: serves the app, feeds synthetic takes through Chrome's fake microphone,
@@ -527,8 +528,8 @@ with sync_playwright() as p:
             msrv = http.server.ThreadingHTTPServer(('127.0.0.1', PORT + 1), functools.partial(Cors, directory=MODELS))
             threading.Thread(target=msrv.serve_forever, daemon=True).start()
             M = f'http://localhost:{PORT + 1}/'
-            Q = f'?ort={M}ort/&hf={M}hf/&zh={M}zhm/&tjs={M}tjs/&g2p={M}g2p/'
-            ZH = os.path.exists(f'{MODELS}/zhm/model_q4.onnx')   # made on the learner's machine, never downloaded
+            Q = f'?ort={M}ort/&hf={M}hf/&g2p={M}g2p/'
+            ZH = glob.glob(f'{MODELS}/hf/thangldw/*/resolve/*/model_q4.onnx')   # a models root from before the published Mandarin model has none
             # A native speaker's clip of one app word per language: asked for that word, then for another.
             for lang, wav, mb, right, other in (('ja', 'ja-ashita0', '63', 'i3/7', 'f1/9'), ('en', 'en-word', '197', 'i1/1', 'i1/0'), ('zh', 'zh-word', '241', 'i1/4', 'i1/0')):
                 if lang == 'zh' and not ZH: print('SKIP sounds zh: no Mandarin model'); continue

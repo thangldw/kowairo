@@ -1,10 +1,10 @@
 # Builds the Mandarin phoneme model on your own machine: downloads the original checkpoint from its
 # authors' Hugging Face repository, renames the weights for transformers (nothing is retrained),
-# exports to ONNX and quantises to 4 bits. Kowairo does not distribute this model because its
-# licence is not stated; this script lets each user fetch it from the source themselves.
+# exports to ONNX and quantises to 4 bits. This is the model the app used up to 1.0.0-rc.5, kept only
+# as the baseline of the tools/zh-train/ comparisons. Its licence is not stated: do not distribute it.
 #
 # usage: python3 make_zh_model.py <output dir>
-# needs about 6 GB of free memory, and: torch transformers onnx onnxruntime onnxconverter-common (see Tao-model-tieng-Trung.command)
+# needs about 6 GB of free memory, and: torch transformers onnx onnxruntime onnxconverter-common
 import json, os, re, shutil, sys, tempfile, types, urllib.request
 
 REPO = 'snu-nia-12/wav2vec2-large-xlsr-53_nia12_phone-pinyin_chinese'
