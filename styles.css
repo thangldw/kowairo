@@ -1005,7 +1005,7 @@ button, a, summary, label { touch-action: manipulation; }
 .snd-ok { border-color: var(--ok); }
 .snd-wrong { border-color: var(--you); } .snd-wrong small { color: var(--you); font-weight: 600; }
 .snd-unclear, .snd-short, .snd-long { border-color: var(--amber, #b7791f); } .snd-short small, .snd-long small { color: var(--amber, #b7791f); font-weight: 600; }
-.sounds-card progress { width: 100%; }
+.sounds-card progress, #ask-bar { width: 100%; }
 .sounds-card p { margin: 0; max-width: 60ch; }
 
 /* sentence drills */

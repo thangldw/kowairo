@@ -330,11 +330,22 @@ test('release: versions match and every shipped native recording has a credit', 
   for (const f of ['THIRD_PARTY_NOTICES.md', 'PRIVACY.md']) assert.ok(read(f).length > 500);
 });
 
+test('a phoneme model is never downloaded by scoring, only by a caller that reports progress', async () => {
+  const { loadEngine } = await import('../src/phoneme/engine.js');
+  const keep = { caches: globalThis.caches, fetch: globalThis.fetch }, asked = [];
+  globalThis.caches = { open: async () => ({ match: async () => undefined }) };
+  globalThis.fetch = async (url) => { asked.push(String(url)); throw new Error('offline'); };
+  try { for (const lang of ['ja', 'en', 'zh']) await assert.rejects(loadEngine(lang), /chưa có model/); } finally { Object.assign(globalThis, keep); }
+  assert.deepEqual(asked, []);
+});
+
 test('models are pinned to commits, and the desktop shell pins Whisper the same way', async () => {
   const { MODELS } = await import('../src/phoneme/engine.js');
   const { readFileSync } = await import('node:fs');
-  for (const lang of ['ja', 'en']) assert.match(MODELS[lang].rev, /^[0-9a-f]{40}$/, lang);
-  assert.ok(MODELS.zh.local && (MODELS.zh.repo === null || /^[0-9a-f]{40}$/.test(MODELS.zh.rev)));
+  for (const lang of ['ja', 'en', 'zh']) assert.match(MODELS[lang].rev, /^[0-9a-f]{40}$/, lang);
+  // The Mandarin thresholds belong to the published weights: the app must use the ones calibrated on them.
+  const { CALIB } = await import('../src/phoneme/calib.js');
+  assert.deepEqual(CALIB.zh, JSON.parse(readFileSync(new URL('../tools/zh-train/calib-v2.json', import.meta.url), 'utf8')));
   const rev = /ASR_REV = '([0-9a-f]{40})'/.exec(readFileSync(new URL('../src/asr/whisper.js', import.meta.url), 'utf8'))[1];
   assert.ok(readFileSync(new URL('../desktop/main.js', import.meta.url), 'utf8').includes(`'onnx-community/whisper-small': '${rev}'`));
 });

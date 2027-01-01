@@ -204,7 +204,7 @@ function route() {
   else if (state.screen === 'voice') {
     const lang = state.lang;
     renderVoice($app, { recorder, player, lang, htmlLang: htmlLang(lang), ttsLang: DRIVERS[lang].ttsLang, backHref: `#/${lang}`, passage: PASSAGES[lang], l1: getL1(),
-      supported: supports(lang), ready: () => getSoundScoring(lang), megabytes: MODELS[lang].megabytes, ownModel: lang === 'zh' && !MODELS.zh.repo, bundled: BUNDLED,
+      supported: supports(lang), ready: () => soundsOn(lang), megabytes: MODELS[lang].megabytes, bundled: BUNDLED,
       enable: (onProgress) => enableSounds(lang, onProgress), history: () => getVoiceChecks(lang), score: (x, onPiece) => scoreVoice(lang, x, onPiece),
       // Weak sounds that some course items contain have a drill; the address names the sound.
       drillHref: (key) => (LESSONS[lang].groups.some((g) => g.items.some((it) => soundKeysOf(lang, it).includes(key))) ? `#/${lang}/snd~${encodeURIComponent(key)}/0` : null) });
@@ -223,11 +223,11 @@ function route() {
   else if (state.screen === 'dictation') renderDictation($app, { player, lang: state.lang, backHref: `#/${state.lang}`, readingOf,
     getBest: () => getDictation(state.lang), saveBest: (file, score) => saveDictation(state.lang, file, score) });
   else if (state.screen === 'talk') renderTalk($app, { recorder, player, lang: state.lang, ttsLang: DRIVERS[state.lang].ttsLang, backHref: `#/${state.lang}`,
-    scoreSounds: supports(state.lang) && getSoundScoring(state.lang) ? (x, text, reading) => scoreSaid(state.lang, x, text, reading) : null,
+    scoreSounds: soundsOn(state.lang) ? (x, text, reading) => scoreSaid(state.lang, x, text, reading) : null,
     keep: (text, vi) => keepSentence(state.lang, text, vi) });
   else if (state.screen === 'free') renderFree($app, { recorder, player, lang: state.lang, ttsLang: DRIVERS[state.lang].ttsLang, backHref: `#/${state.lang}`,
-    scoreSounds: supports(state.lang) && getSoundScoring(state.lang) ? (x, text) => scoreSaid(state.lang, x, text) : null,
-    rhythm: state.lang === 'en' && supports('en') && getSoundScoring('en') ? async (x) => {
+    scoreSounds: soundsOn(state.lang) ? (x, text) => scoreSaid(state.lang, x, text) : null,
+    rhythm: state.lang === 'en' && soundsOn('en') ? async (x) => {
       const engine = await loadEngine('en'), o = await engine.run(x);
       return nPVI(vowelOnsets(o.logp, o.frames, o.vocabSize, engine.vocab));
     } : null });
@@ -309,28 +309,36 @@ function profileHtml(lang) {
     </section>`;
 }
 
+// Languages whose phoneme model is on this device. Scoring can be switched on without it (the app
+// moved to another model, the browser cleared its cache, a backup came from another device): then
+// the learner is asked before anything is downloaded.
+const onDevice = new Set(), downloading = new Set();
+const checkModels = () => Promise.all(Object.keys(MODELS).map(async (lang) => { if (await isDownloaded(lang)) onDevice.add(lang); }));
+const soundsOn = (lang) => supports(lang) && getSoundScoring(lang) && onDevice.has(lang);
+const modelMissing = (lang) => supports(lang) && getSoundScoring(lang) && !onDevice.has(lang);
+
 // Opt-in per-sound scoring: one model download per language, then it runs on the device.
 function soundsCardHtml(lang) {
   if (!supports(lang)) return '';
-  const on = getSoundScoring(lang), mb = MODELS[lang].megabytes;
+  const on = soundsOn(lang), mb = MODELS[lang].megabytes;
   return `
     <section class="profile sounds-card" id="sounds-card" data-on="${on}">
       <div class="profile-head"><h2>Chấm từng âm</h2>
         <button type="button" class="start alt small" id="sounds-toggle">${on ? 'Tắt' : (BUNDLED ? 'Bật' : `Bật (tải ${mb} MB)`)}</button></div>
       <p id="sounds-status">${on
         ? `Đang bật. Sau mỗi lần thu, app chỉ ra ${lang === 'ja' ? 'âm nào nghe thành âm khác và nhịp nào bị thiếu hoặc kéo dài' : lang === 'zh' ? 'âm đầu, vần và thanh nào nghe thành cái khác' : 'âm nào nghe thành âm khác'}. Các âm bạn hay sai được ghi lại và ưu tiên trong buổi luyện hằng ngày.`
-        : lang === 'zh' && !MODELS.zh.repo
-          ? `Cần model tiếng Trung (${mb} MB) tự tạo trên máy bằng Tao-model-tieng-Trung.command (bản Mac). Model chạy ngay trên máy; bản thu không rời khỏi máy.`
-          : BUNDLED
+        : BUNDLED
           ? `Model nhận dạng âm đã có sẵn trong app (${mb} MB), chạy ngay trên máy; bản thu không rời khỏi máy. Lần bật đầu mất vài giây để nạp.`
-          : `App tải một model nhận dạng âm (${mb} MB, một lần, nên dùng Wi-Fi) rồi chạy ngay trên máy; bản thu không rời khỏi máy.`}</p>
+          : `${modelMissing(lang) ? 'Đang tạm dừng vì máy này chưa có model. ' : ''}App tải một model nhận dạng âm (${mb} MB, một lần, nên dùng Wi-Fi) rồi chạy ngay trên máy; bản thu không rời khỏi máy.`}</p>
       <progress id="sounds-bar" value="0" max="1" hidden></progress>
     </section>`;
 }
 
 // Downloads the phoneme model of a language and turns per-sound scoring on.
 async function enableSounds(lang, onProgress) {
-  await loadEngine(lang, onProgress);
+  downloading.add(lang);
+  try { await loadEngine(lang, onProgress); } finally { downloading.delete(lang); }
+  onDevice.add(lang);
   saveSoundScoring(lang, true);
 }
 
@@ -339,9 +347,10 @@ function wireSoundsCard() {
   if (!btn) return;
   btn.addEventListener('click', async () => {
     const status = document.getElementById('sounds-status'), bar = document.getElementById('sounds-bar');
-    if (getSoundScoring(lang)) {
+    if (soundsOn(lang)) {
       saveSoundScoring(lang, false);
       await removeModel(lang);
+      onDevice.delete(lang);
       return renderHome();
     }
     btn.disabled = true; bar.hidden = false;
@@ -1139,6 +1148,7 @@ function renderPractice() {
   };
   paintChart();
   paintResult();
+  if (modelMissing(lang)) paintSounds();
 }
 
 // Decodes a native recording and returns its contour in the chart's own form.
@@ -1668,7 +1678,7 @@ async function scoreSaid(lang, x, text, fallback = null) {
 async function scoreSounds(item, take, out) {
   const lang = state.lang, target = SOUNDS[lang]?.target(item);
   state.sounds = null;
-  if (!target || !supports(lang) || !getSoundScoring(lang)) return;
+  if (!target || !soundsOn(lang)) return;
   const mine = (state.sounds = { status: 'loading' });
   try {
     const engine = await loadEngine(lang);
@@ -1712,10 +1722,39 @@ async function paintFirstTake() {
   document.getElementById('latest-play').onclick = () => player.playSamples(latest.samples, 16000);
 }
 
+// Scoring is switched on but its model is not on this device: ask, and download only on a yes.
+function paintModelAsk(el) {
+  const lang = state.lang, mb = MODELS[lang].megabytes;
+  if (downloading.has(lang)) { el.innerHTML = '<p class="hint" id="ask-status">Đang tải model chấm từng âm. Bạn cứ luyện tiếp, app tự chấm khi tải xong.</p>'; return; }
+  el.innerHTML = `
+    <h3>Tải model chấm từng âm ${{ ja: 'tiếng Nhật', zh: 'tiếng Trung', en: 'tiếng Anh' }[lang]}?</h3>
+    <p class="hint" id="ask-status">Máy này chưa có model nên app chưa chấm từng âm. Model nặng ${mb} MB, tải một lần (nên dùng Wi-Fi) rồi chạy ngay trên máy. Không tải thì bạn vẫn luyện như thường.</p>
+    <progress id="ask-bar" value="0" max="1" hidden></progress>
+    <p><button type="button" class="start small" id="ask-yes">Tải ${mb} MB</button> <button type="button" class="start alt small" id="ask-no">Để sau</button></p>`;
+  const yes = document.getElementById('ask-yes'), no = document.getElementById('ask-no'), bar = document.getElementById('ask-bar'), status = document.getElementById('ask-status');
+  const answered = (text) => { if (el.isConnected && el.contains(status)) { el.dataset.status = ''; el.innerHTML = `<p class="hint">${text}</p>`; } };
+  no.addEventListener('click', () => {
+    saveSoundScoring(lang, false);
+    answered('Đã để sau, app không tải gì. Khi nào muốn, bạn bật lại ở thẻ Chấm từng âm trên trang chính.');
+  });
+  yes.addEventListener('click', async () => {
+    yes.disabled = no.disabled = true; bar.hidden = false; status.textContent = 'Đang tải model…';
+    try {
+      await enableSounds(lang, (got, total) => { bar.value = total ? got / total : 0; status.textContent = `Đang tải model: ${Math.round(got / 1e6)}${total ? ` / ${Math.round(total / 1e6)}` : ''} MB`; });
+      answered('Đã tải xong. App chấm từng âm từ lượt thu tiếp theo.');
+    } catch (e) {
+      yes.disabled = no.disabled = false; bar.hidden = true;
+      status.textContent = `Không tải được model (${e.message}). Kiểm tra mạng rồi thử lại.`;
+    }
+  });
+}
+
 function paintSounds() {
   const el = document.getElementById('sounds'), s = state.sounds;
   if (!el) return;
-  el.dataset.status = s?.status || '';
+  const missing = !s && modelMissing(state.lang) && !!SOUNDS[state.lang].target(currentItem());
+  el.dataset.status = missing ? 'ask' : s?.status || '';
+  if (missing) { if (!document.getElementById('ask-status')) paintModelAsk(el); return; }
   if (!s) { el.innerHTML = ''; return; }
   if (s.status === 'loading') { el.innerHTML = '<p class="hint">Đang chấm từng âm…</p>'; return; }
   if (s.status === 'error') { el.innerHTML = `<p class="hint">Chưa chấm được từng âm (${esc(s.message)}).</p>`; return; }
@@ -1924,4 +1963,4 @@ if ('speechSynthesis' in window) {
 }
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js');
 
-loadNative().finally(route);
+Promise.allSettled([loadNative(), checkModels()]).then(route);

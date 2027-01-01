@@ -149,10 +149,9 @@ function setupHtml() {
   if (!deps.supported) return '<p class="caution">Trình duyệt này chưa chạy được model chấm âm. Hãy thử trình duyệt mới hơn hoặc bản cài trên máy tính.</p>';
   return `<section class="profile" id="voice-setup">
     <h2>Bật chấm từng âm trước đã</h2>
-    <p id="voice-status">${deps.ownModel ? `Tiếng Trung cần model ${deps.megabytes} MB tự tạo trên máy bằng Tao-model-tieng-Trung.command (bản Mac).`
-      : deps.bundled ? 'Model đã có sẵn trong app, lần bật đầu mất vài giây để nạp.' : `App tải một model nhận dạng âm (${deps.megabytes} MB, một lần, nên dùng Wi-Fi).`} Model chạy ngay trên máy; bản thu không rời khỏi máy.</p>
+    <p id="voice-status">${deps.bundled ? 'Model đã có sẵn trong app, lần bật đầu mất vài giây để nạp.' : `App tải một model nhận dạng âm (${deps.megabytes} MB, một lần, nên dùng Wi-Fi).`} Model chạy ngay trên máy; bản thu không rời khỏi máy.</p>
     <progress id="voice-bar" value="0" max="1" hidden></progress>
-    <p><button type="button" class="start" id="voice-enable">${deps.bundled || deps.ownModel ? 'Bật' : `Bật (tải ${deps.megabytes} MB)`}</button></p></section>`;
+    <p><button type="button" class="start" id="voice-enable">${deps.bundled ? 'Bật' : `Bật (tải ${deps.megabytes} MB)`}</button></p></section>`;
 }
 
 async function enable() {
