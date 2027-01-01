@@ -2,12 +2,12 @@
 
 Version: `package.json`, `desktop/package.json` and `VERSION` in `src/app.js` must match (unit test).
 
-## Blockers before any public release
+## Decided (2027-01-01): JSUT
 
-1. **JSUT for the Japanese accent scorer.** JSUT allows research and personal use; commercial use needs
-   the author's consent. A free release is not clearly "personal use" either. Ask the author
-   (Shinnosuke Takamichi) before release, or refit `src/scoring/ja-accent.js` on data with an open
-   licence (none with per-mora H/L labels is known to this project).
+Kowairo is released as a free, personal, non-commercial project, which JSUT's terms allow. Its authors and how
+it is used are credited in `THIRD_PARTY_NOTICES.md`, `NOTICE` and the About screen. Before anything
+commercial (a price, adverts, a company's product): get the authors' consent, or refit
+`src/scoring/ja-accent.js` and the pause threshold on data with an open licence.
 
 ## Decided (2026-12-05)
 

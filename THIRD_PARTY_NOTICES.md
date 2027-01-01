@@ -37,7 +37,14 @@ the package's licence file where the package ships one). The desktop app carries
   (CC BY 4.0, CC BY-SA 3.0, CC BY-SA 4.0 or public domain) and source page of each file are in
   `audio/native.json` and on the About screen. The files were converted to mp3; files under CC BY-SA
   stay under that licence.
-- The Japanese pitch-accent scorer's parameters (`src/scoring/ja-accent.js`) were fitted on JSUT
-  recordings (Sonobe, Takamichi, Saruwatari, 2017) with the per-mora labels of
-  DynamicSuperb/JapanesePitchAccentRecognition_JSUT-basic5000Phrase. No JSUT audio is included. JSUT
-  allows research and personal use; commercial use needs the author's consent.
+- [JSUT corpus](https://sites.google.com/site/shinnosuketakamichi/publication/jsut) by Ryosuke Sonobe, Shinnosuke
+  Takamichi and Hiroshi Saruwatari (University of Tokyo).
+  - Paper: R. Sonobe, S. Takamichi and H. Saruwatari, "JSUT corpus: free large-scale Japanese speech corpus
+    for end-to-end speech synthesis," arXiv preprint, [1711.00354](https://arxiv.org/abs/1711.00354), 2017.
+  - How Kowairo uses it: the pitch-step parameters of the Japanese accent scorer (`STEP_MODEL` in
+    `src/scoring/ja-accent.js`) were fitted on 188 phrases, with the per-mora labels of
+    DynamicSuperb/JapanesePitchAccentRecognition_JSUT-basic5000Phrase, and the pause threshold in
+    `src/scoring/phrasing.js` was measured on JSUT sentences. No JSUT audio or text is included.
+  - Terms: the audio may be used for academic and non-commercial research and for personal use. Kowairo is a free,
+    personal, non-commercial project. **Commercial use needs the authors' consent**: anyone who wants to
+    use Kowairo commercially should ask them, or replace these values.

@@ -62,6 +62,11 @@ is the slip most often missed.
 Everything runs on your computer; recordings are never uploaded. With your own Anthropic API key, conversation features
 send text (never audio) to Anthropic. See PRIVACY.md and THIRD_PARTY_NOTICES.md.
 
+**Credits.** Kowairo is a free, personal, non-commercial project. Its Japanese pitch-accent scoring was fitted on the JSUT
+corpus by Ryosuke Sonobe, Shinnosuke Takamichi and Hiroshi Saruwatari (University of Tokyo,
+[arXiv:1711.00354](https://arxiv.org/abs/1711.00354)); no JSUT audio is included, and commercial use needs the
+authors' consent. All models, recordings and licences: THIRD_PARTY_NOTICES.md.
+
 ---
 
 Kowairo 1.0.0-rc.6 — app luyện phát âm tiếng Nhật, tiếng Trung, tiếng Anh cho người Việt, miễn phí.
@@ -88,3 +93,7 @@ riêng tư & Bảo mật, bấm Vẫn mở và nhập mật khẩu máy.
 **Cài trên Windows.** Giải nén, chạy `Kowairo.exe`; nếu Windows cảnh báo, bấm Thông tin thêm → Vẫn chạy.
 
 Model được tải một lần khi dùng lần đầu, sau đó chạy không cần mạng.
+
+**Ghi công.** Kowairo là dự án cá nhân, miễn phí, phi thương mại. Phần chấm cao độ tiếng Nhật được tinh chỉnh bằng bộ
+JSUT của Ryosuke Sonobe, Shinnosuke Takamichi và Hiroshi Saruwatari (Đại học Tokyo). App không chứa bản ghi âm nào của
+JSUT; muốn dùng thương mại phải xin phép các tác giả.
