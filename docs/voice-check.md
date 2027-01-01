@@ -32,6 +32,9 @@ chosen by hand, not fitted to recordings.
   so a native reading does not reach 100% either. No native baseline has been measured for these passages.
 - Not a measure of stress, pitch accent or intonation. English also shows the rhythm advice (nPVI).
 - The passages have not been reviewed by a teacher.
+- Not meant for machine voices. The Japanese model hears nothing for seconds at a time in some of the
+  voices of macOS (three of the five tried were refused), while four native clips joined into one long take were heard
+  in full, whether cut at 6 or 10 seconds.
 
 ## The passages
 

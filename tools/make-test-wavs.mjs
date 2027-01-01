@@ -55,7 +55,8 @@ if (process.platform === 'darwin') {
     execFileSync('say', ['-v', voice, '-o', join(out, `${name}.aiff`), text]);
     execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', join(out, `${name}.aiff`), '-ar', '48000', '-ac', '1', '-af', 'adelay=300,apad=pad_dur=2', join(out, `${name}.wav`)]);
   };
-  const passage = (lang) => PASSAGES[lang].map((s) => s.words.map(([t, , after = '']) => t + after).join(lang === 'en' ? ' ' : '')).join(' ');
-  for (const [name, voice, text] of [['ja-ashita0', 'Kyoko', '明日'], ['ja-ame-hll', 'Kyoko', '雨が'], ['en-word', 'Samantha', 'important'], ['zh-word', 'Tingting', '工作'],
-    ['read-ja', 'Kyoko', passage('ja')], ['read-en', 'Samantha', passage('en')], ['read-zh', 'Tingting', passage('zh')]]) speak(name, voice, text);
+  // Japanese by its kana: the voice may read a kanji another way than the passage asks.
+  const passage = (lang) => PASSAGES[lang].map((s) => s.words.map(([t, said, after = '']) => (lang === 'ja' ? said : t) + after).join(lang === 'en' ? ' ' : '')).join(' ');
+  for (const [name, voice, text] of [['ja-ashita0', 'Kyoko', 'あした'], ['ja-ame-hll', 'Kyoko', '雨が'], ['en-word', 'Samantha', 'important'], ['zh-word', 'Tingting', '工作'],
+    ['read-ja', 'Sandy (Japanese (Japan))', passage('ja')], ['read-en', 'Samantha', passage('en')], ['read-zh', 'Tingting', passage('zh')]]) speak(name, voice, text);
 }
