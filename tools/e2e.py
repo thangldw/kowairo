@@ -103,14 +103,22 @@ with sync_playwright() as p:
         page.wait_for_selector('#today')
         remembered = page.inner_text('#menu summary').strip()
         page.click('#menu summary')
-        page.screenshot(path=f'{SHOTS}/menu.png')
+        # The open menu is whole at every width: on screen, and not under the side bar.
+        whole = []
+        for w, h in ((320, 640), (390, 844), (820, 1100), (1100, 788)):
+            page.set_viewport_size({'width': w, 'height': h})
+            page.wait_for_timeout(600)   # a new width redraws the screen, which closes the menu
+            page.evaluate("document.querySelector('#menu').open = true")
+            page.screenshot(path=f'{SHOTS}/menu-{w}.png')
+            whole.append(page.evaluate("""() => { const m = document.querySelector('.menu-items'), r = m.getBoundingClientRect();
+              return [r.left + 4, r.right - 4].every((x) => [r.top + 20, r.bottom - 20].every((y) => m.contains(document.elementFromPoint(x, y)))); }"""))
         page.click('.menu-items a[href="#/en"]')
         page.wait_for_function("document.querySelector('#menu summary')?.textContent.trim() === 'English'")
         page.goto('about:blank'); page.goto(BASE + '#/today/0'); page.goto(BASE)
         page.wait_for_selector('#today')
         switched = page.inner_text('#menu summary').strip()
-        ok = choices == 3 and first == '中文' and tabs == 0 and remembered == '中文' and switched == 'English' and not errs
-        print(f"{'PASS' if ok else 'FAIL'} language choice: {choices} options on first launch; picked {first}; after reload {remembered}; after menu switch and reload {switched} {errs}")
+        ok = choices == 3 and first == '中文' and tabs == 0 and remembered == '中文' and switched == 'English' and all(whole) and not errs
+        print(f"{'PASS' if ok else 'FAIL'} language choice: {choices} options on first launch; picked {first}; after reload {remembered}; after menu switch and reload {switched}; menu whole {whole} {errs}")
         if not ok: failures.append(('lang', errs))
         b.close()
 
