@@ -316,7 +316,7 @@ def edit(a, b):
     return d[len(b)]
 
 # ---------------------------------------------------------------- export and evaluation
-def export(model):
+def export(model, accuracy_level=4):
     import torch, onnx
     class Logits(torch.nn.Module):
         def __init__(self, m): super().__init__(); self.m = m
@@ -329,7 +329,7 @@ def export(model):
     except TypeError: torch.onnx.export(Logits(model), (torch.randn(1, 32000),), fp32, **kw)  # torch < 2.5
     try:
         from onnxruntime.quantization.matmul_nbits_quantizer import MatMulNBitsQuantizer
-        q = MatMulNBitsQuantizer(onnx.load(fp32), block_size=32, is_symmetric=True, accuracy_level=4); q.process()
+        q = MatMulNBitsQuantizer(onnx.load(fp32), block_size=32, is_symmetric=True, accuracy_level=accuracy_level); q.process()
         onnx.save(q.model.model, f"{CFG['out']}/model_q4.onnx")
     except Exception as e:  # keep the full-precision model rather than nothing
         log('4-bit quantisation failed:', repr(e), '- keeping the fp32 model as model_q4.onnx')
@@ -337,10 +337,11 @@ def export(model):
     for f in glob.glob(f"{CFG['tmp']}/model.onnx*"): os.remove(f)
     log('exported', f"{CFG['out']}/model_q4.onnx", round(os.path.getsize(f"{CFG['out']}/model_q4.onnx") / 1e6), 'MB')
 
-def evaluate_fleurs(split='dev'):
+def evaluate_fleurs(split='dev', run=None):
     """FLEURS Mandarin dev, run exactly as the app runs the model (0.2 s padding, normalised input,
     4-bit ONNX on CPU). Log-probabilities are kept (float16) for the comparison with the old model;
-    the tone accuracy printed here uses the method of tools/phoneme-calibrate-zh.py."""
+    the tone accuracy printed here uses the method of tools/phoneme-calibrate-zh.py.
+    run: (1, samples) -> logits, to check a model in training instead; nothing is kept then."""
     import csv, subprocess, onnxruntime as ort, soundfile as sf
     d = f"{CFG['tmp']}/fleurs"; os.makedirs(d, exist_ok=True)
     root = 'https://huggingface.co/datasets/google/fleurs/resolve/main/data/cmn_hans_cn'
@@ -349,7 +350,10 @@ def evaluate_fleurs(split='dev'):
         urllib.request.urlretrieve(f'{root}/audio/{split}.tar.gz', f'{d}/{split}.tar.gz')
         with tarfile.open(f'{d}/{split}.tar.gz') as tf: tf.extractall(f'{d}/{split}')
     rows = {r[1]: r[2] for r in csv.reader(open(f'{d}/{split}.tsv'), delimiter='\t')}
-    s = ort.InferenceSession(f"{CFG['out']}/model_q4.onnx", providers=['CPUExecutionProvider'])
+    if run is None:
+        s = ort.InferenceSession(f"{CFG['out']}/model_q4.onnx", providers=['CPUExecutionProvider'])
+        infer = lambda x: s.run(None, {'input_values': x})[0]
+    else: infer = run
     ev = f"{CFG['out']}/eval"; os.makedirs(ev, exist_ok=True)
     wavs = sorted(glob.glob(f'{d}/{split}/**/*.wav', recursive=True))[: CFG['eval_limit'] or None]
     right = n = 0
@@ -358,15 +362,18 @@ def evaluate_fleurs(split='dev'):
         if name not in rows: continue
         x, sr = sf.read(w, dtype='float32'); x = resample(x if x.ndim == 1 else x.mean(1), sr)
         x = np.concatenate([np.zeros(3200, np.float32), x, np.zeros(3200, np.float32)]); x = (x - x.mean()) / (x.std() + 1e-7)
-        lg = s.run(None, {'input_values': x[None].astype(np.float32)})[0][0]
+        lg = infer(x[None].astype(np.float32))[0]
         lg = lg - lg.max(-1, keepdims=True); lg = lg - np.log(np.exp(lg).sum(-1, keepdims=True))
         np.save(f'{ev}/{name[:-4]}.npy', lg.astype(np.float16)); json.dump({'text': rows[name]}, open(f'{ev}/{name[:-4]}.json', 'w'), ensure_ascii=False)
         r, k = tone_check(lg, rows[name])
         right += r; n += k
+    pct = round(100 * right / max(1, n), 2)
+    if run is not None:
+        shutil.rmtree(ev); log(f'FLEURS {split}, in training: tones right {right}/{n} ({pct:.1f}%)'); return pct
     name = 'eval-fleurs' if split == 'dev' else f'eval-fleurs-{split}'
     shutil.make_archive(f"{CFG['out']}/{name}", 'zip', ev); shutil.rmtree(ev)
     log(f'FLEURS {split}: {len(wavs)} clips, tones right {right}/{n} ({100 * right / max(1, n):.1f}%) -> {name}.zip')
-    return round(100 * right / max(1, n), 2)
+    return pct
 
 def tone_check(lg, text):
     """(right, total) tones in one clip: align initials and finals (any tone), then pick the tone
