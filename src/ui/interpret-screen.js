@@ -3,7 +3,7 @@
 // right ways to say a thing, so the result is a prompt to compare with one good version, not a grade.
 
 import { resample } from '../dsp/resample.js';
-import { transcribe, ASR_MB } from '../asr/whisper.js';
+import { transcribe, ASR_MB } from '../asr/tinyasr.js';
 import { compare, tokensOf } from './dictation-screen.js';
 import { ICON, micErrorText } from './common.js';
 import { esc } from './notation.js';
@@ -70,7 +70,7 @@ function paint() {
   const unit = lang === 'ja' ? 'âm' : lang === 'zh' ? 'âm tiết' : 'từ';
   $root.innerHTML = `<div class="practice" id="interpret">${head}
     <main class="lesson">
-      <p class="lesson-kind">Đọc câu tiếng Việt rồi nói ý đó bằng ${lang === 'ja' ? 'tiếng Nhật' : lang === 'zh' ? 'tiếng Trung' : 'tiếng Anh'}. App chép lời bạn (trên máy, lần đầu tải ${ASR_MB} MB) và so với câu của người bản ngữ.</p>
+      <p class="lesson-kind">Đọc câu tiếng Việt rồi nói ý đó bằng ${lang === 'ja' ? 'tiếng Nhật' : lang === 'zh' ? 'tiếng Trung' : 'tiếng Anh'}. App chép lời bạn (trên máy, lần đầu tải ${ASR_MB[lang]} MB) và so với câu của người bản ngữ.</p>
       <p class="interp-vi">${esc(clip.vi)}</p>
       ${busy ? '<p class="hint">Đang chép lời…</p>' : ''}
       ${s.error ? `<p class="caution">${esc(s.error)}</p>` : ''}

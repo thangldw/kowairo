@@ -6,7 +6,7 @@ import { logSoftmaxRows } from './align.js';
 
 const q = new URLSearchParams(globalThis.location?.search || '');
 const ORT_BASE = q.get('ort') || new URL('../../vendor/onnxruntime-web@1.31.1/', import.meta.url).href;
-const HF = q.get('hf') || 'https://huggingface.co/';
+export const HF = q.get('hf') || 'https://huggingface.co/';
 const CACHE = 'kowairo-phoneme-model';
 // Desktop app: models ship inside it and Cache Storage does not exist for its custom scheme.
 export const LOCAL = !/^https?:$/.test(globalThis.location?.protocol || 'https:');
@@ -40,7 +40,7 @@ export async function removeModel(lang) {
 
 // Downloads straight into the browser cache while reporting progress, then reads the cached copy,
 // so the page never holds two copies of a large model while it loads.
-async function fetchCached(url, onProgress) {
+export async function fetchCached(url, onProgress) {
   if (LOCAL) { // the desktop app serves (and on a first use downloads and keeps) the file itself
     const r = await fetch(url);
     if (!r.ok) throw new Error(`HTTP ${r.status}`);

@@ -4,16 +4,15 @@ export const MODELS = [
   { name: 'Japanese phoneme model', what: 'air-air/japanese-hubert-base-phoneme-ctc-v4-ONNX (from prj-beatrice/japanese-hubert-base-phoneme-ctc-v4, based on rinna/japanese-hubert-base)', licence: 'Apache-2.0', url: 'https://huggingface.co/air-air/japanese-hubert-base-phoneme-ctc-v4-ONNX' },
   { name: 'English phoneme model', what: 'onnx-community/wav2vec2-lv-60-espeak-cv-ft-ONNX (from facebook/wav2vec2-lv-60-espeak-cv-ft)', licence: 'Apache-2.0', url: 'https://huggingface.co/facebook/wav2vec2-lv-60-espeak-cv-ft' },
   { name: 'Mandarin phoneme model', what: 'thangldw/wav2vec2-large-chinese-pinyin-tone-phoneme-ctc, trained for Kowairo (from TencentGameMate/chinese-wav2vec2-large, MIT)', licence: 'Apache-2.0', url: 'https://huggingface.co/thangldw/wav2vec2-large-chinese-pinyin-tone-phoneme-ctc' },
-  { name: 'Speech recognition', what: 'Whisper small (openai/whisper-small, ONNX by onnx-community)', licence: 'Apache-2.0', url: 'https://huggingface.co/openai/whisper-small' },
+  { name: 'Speech recognition', what: 'TinyASR by Telegram (TelegramMessenger/TinyASR), with Silero VAD (MIT)', licence: 'Apache-2.0', url: 'https://huggingface.co/TelegramMessenger/TinyASR' },
 ];
 
 export const LIBRARIES = [
   { name: 'ONNX Runtime Web', licence: 'MIT', url: 'https://github.com/microsoft/onnxruntime' },
-  { name: 'Transformers.js 4.3.2', licence: 'Apache-2.0', url: 'https://github.com/huggingface/transformers.js' },
+  { name: 'tinyasr (WebAssembly build)', licence: 'Apache-2.0', url: 'https://github.com/dkaraush/tinyasr' },
   { name: 'kuromoji.js 0.1.2 with IPADIC', licence: 'Apache-2.0 (code), IPADIC licence (dictionary)', url: 'https://github.com/takuyaa/kuromoji.js' },
   { name: 'Be Vietnam Pro (font)', licence: 'SIL Open Font License 1.1', url: 'https://github.com/bettergui/BeVietnamPro' },
   { name: 'pinyin-pro 3.29.5', licence: 'MIT', url: 'https://github.com/zh-lx/pinyin-pro' },
-  { name: 'opencc-js 1.4.2 (t2cn)', licence: 'MIT', url: 'https://github.com/nk2028/opencc-js' },
   { name: 'English lexicon: CMUdict word list transcribed with eSpeak NG', licence: 'BSD-2-Clause (CMUdict); transcriptions are program output of eSpeak NG (GPL-3.0)', url: 'https://github.com/cmusphinx/cmudict' },
   { name: 'Electron (desktop app)', licence: 'MIT', url: 'https://github.com/electron/electron' },
 ];
