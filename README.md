@@ -74,8 +74,7 @@ mkdir -p /tmp/kowairo-shots && python3 tools/e2e.py /tmp/kowairo-wavs /tmp/kowai
 `desktop/` wraps the web app in Electron. `desktop/build.sh` builds macOS (arm64, x64), Windows (x64) and
 Linux (x64) packages:
 
-- no flag: `-full` builds with every model inside, including a locally built Mandarin model;
-- `--public`: the Japanese, English and speech-recognition models inside, the Mandarin model left out;
+- no flag or `--public`: `-full` builds with every model inside;
 - `--no-models`: `-light` builds whose models download on first use.
 
 Releases are built and published by hand; [RELEASE.md](RELEASE.md) has the checklist and the open
@@ -113,13 +112,12 @@ does not change scores or scheduling.
   (`tools/ja-phrasing-bench.mjs`). Emphasis is not scored.
 - Free-speaking norms come from native read speech (`tools/voice-norms.mjs`); the pace figure counts
   loudness peaks and is only comparable to norms produced the same way.
-- No JSUT audio is included. JSUT and the Mandarin phoneme model have licence limits; see
+- No JSUT audio is included. JSUT has licence limits; see
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [RELEASE.md](RELEASE.md).
 
-The Mandarin phoneme model is not hosted anywhere. Build it from the original with
-`desktop/Tao-model-tieng-Trung.command` (which runs `tools/zh-model/make_zh_model.py`) and put
-`model_q4.onnx` and `vocab.json` in `models/zh/` next to `index.html`. Without it, tones are still scored
-from pitch.
+The Mandarin phoneme model is Kowairo's own ([on Hugging Face](https://huggingface.co/thangldw/wav2vec2-large-chinese-pinyin-tone-phoneme-ctc);
+training: `tools/zh-train/`). Versions up to 1.0.0-rc.5 used another model that each user built into
+`models/zh/`; that folder is no longer read and can be deleted.
 
 `proto/phoneme.html` is a standalone page, not linked from the app, for trying the phoneme recognisers in
 the browser. Serve the project root and open `/proto/phoneme.html`; `?hf=<base>&ort=<base>` point it at

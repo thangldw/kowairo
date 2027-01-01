@@ -10,7 +10,7 @@ Kowairo uses the models, libraries and data below. The same list is shown in the
 | Japanese phoneme recogniser | [air-air/japanese-hubert-base-phoneme-ctc-v4-ONNX](https://huggingface.co/air-air/japanese-hubert-base-phoneme-ctc-v4-ONNX), from prj-beatrice/japanese-hubert-base-phoneme-ctc-v4, based on rinna/japanese-hubert-base | Apache-2.0 |
 | English phoneme recogniser | [onnx-community/wav2vec2-lv-60-espeak-cv-ft-ONNX](https://huggingface.co/onnx-community/wav2vec2-lv-60-espeak-cv-ft-ONNX), from facebook/wav2vec2-lv-60-espeak-cv-ft | Apache-2.0 |
 | Speech recognition | Whisper small ([openai/whisper-small](https://huggingface.co/openai/whisper-small)), ONNX conversion by onnx-community | Apache-2.0 |
-| Mandarin phoneme recogniser | converted from [snu-nia-12/wav2vec2-large-xlsr-53_nia12_phone-pinyin_chinese](https://huggingface.co/snu-nia-12/wav2vec2-large-xlsr-53_nia12_phone-pinyin_chinese) | **No licence stated. Not distributed.** Each user can build it from the original with `tools/zh-model/make_zh_model.py` (Mac: `Tao-model-tieng-Trung.command`). |
+| Mandarin phoneme recogniser | [thangldw/wav2vec2-large-chinese-pinyin-tone-phoneme-ctc](https://huggingface.co/thangldw/wav2vec2-large-chinese-pinyin-tone-phoneme-ctc), trained for Kowairo (`tools/zh-train/`) from [TencentGameMate/chinese-wav2vec2-large](https://huggingface.co/TencentGameMate/chinese-wav2vec2-large) (MIT) | Apache-2.0 |
 
 ## Libraries
 

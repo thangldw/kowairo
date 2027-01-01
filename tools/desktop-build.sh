@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Reproducible public Mac build: fetches every dependency from npm and Hugging Face (all under open
-# licences; the Mandarin model is not fetched), lays out a build folder next to this repository and
+# licences), lays out a build folder next to this repository and
 # runs desktop/build.sh twice. Output: ../kowairo-mac/dist/Kowairo-<version>-mac-{arm64,x64}-{full,light}.zip
 # Signing: set the APPLE_* variables described in desktop/build.sh (macOS only). LIGHT_ONLY=1 skips the -full builds.
 set -euo pipefail
@@ -23,14 +23,15 @@ if [ ! -f tjs/transformers.min.js ]; then
   # the onnxruntime-web build transformers.js 4.3.2 was made with
   unpack onnxruntime-web@1.31.0-dev.20260914-8d85527a0 _tort && cp _tort/dist/ort-wasm-simd-threaded.* tjs/ && rm -rf _tort
 fi
-get() { # repo, file
+get() { # repo, file, revision (default main)
   local out="hf/$1/resolve/main/$2"
   [ -s "$out" ] && return
   # Named only when complete: a broken download must not be taken for the model on the next run.
-  mkdir -p "$(dirname "$out")" && curl -fsSL --retry 3 -C - -o "$out.part" "$HF/$1/resolve/main/$2" && mv "$out.part" "$out"
+  mkdir -p "$(dirname "$out")" && curl -fsSL --retry 3 -C - -o "$out.part" "$HF/$1/resolve/${3:-main}/$2" && mv "$out.part" "$out"
 }
 for f in onnx/model_q4.onnx vocab.json; do get air-air/japanese-hubert-base-phoneme-ctc-v4-ONNX $f; done
 for f in onnx/model_q4f16.onnx vocab.json; do get onnx-community/wav2vec2-lv-60-espeak-cv-ft-ONNX $f; done
+for f in model_q4.onnx vocab.json; do get thangldw/wav2vec2-large-chinese-pinyin-tone-phoneme-ctc $f 5b57f982955aa960f1b91c5aac1068d8bb3abd49; done
 for f in config.json generation_config.json preprocessor_config.json tokenizer.json tokenizer_config.json added_tokens.json \
   special_tokens_map.json normalizer.json vocab.json merges.txt onnx/encoder_model_quantized.onnx onnx/decoder_model_merged_quantized.onnx; do
   get onnx-community/whisper-small $f
