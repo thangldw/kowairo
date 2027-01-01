@@ -74,9 +74,12 @@ async function fetchCached(url, onProgress) {
 const engines = new Map(); // lang -> Promise<engine>
 
 // Resolves to { vocab, run(samples16k) -> { logp, frames, vocabSize } }. Safe to call repeatedly.
+// Pass `onProgress` only after the learner pressed a button that names the size: without it a model
+// that is not on the device is refused, never downloaded.
 export function loadEngine(lang, onProgress) {
   if (!engines.has(lang)) {
     engines.set(lang, (async () => {
+      if (!onProgress && !(await isDownloaded(lang))) throw new Error('máy này chưa có model');
       const m = MODELS[lang];
       const ort = await import(/* @vite-ignore */ `${ORT_BASE}ort.wasm.min.mjs`);
       ort.env.wasm.wasmPaths = ORT_BASE;

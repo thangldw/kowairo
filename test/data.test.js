@@ -330,6 +330,15 @@ test('release: versions match and every shipped native recording has a credit', 
   for (const f of ['THIRD_PARTY_NOTICES.md', 'PRIVACY.md']) assert.ok(read(f).length > 500);
 });
 
+test('a phoneme model is never downloaded by scoring, only by a caller that reports progress', async () => {
+  const { loadEngine } = await import('../src/phoneme/engine.js');
+  const keep = { caches: globalThis.caches, fetch: globalThis.fetch }, asked = [];
+  globalThis.caches = { open: async () => ({ match: async () => undefined }) };
+  globalThis.fetch = async (url) => { asked.push(String(url)); throw new Error('offline'); };
+  try { for (const lang of ['ja', 'en', 'zh']) await assert.rejects(loadEngine(lang), /chưa có model/); } finally { Object.assign(globalThis, keep); }
+  assert.deepEqual(asked, []);
+});
+
 test('models are pinned to commits, and the desktop shell pins Whisper the same way', async () => {
   const { MODELS } = await import('../src/phoneme/engine.js');
   const { readFileSync } = await import('node:fs');
