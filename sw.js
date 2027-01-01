@@ -3,7 +3,7 @@
 // on the second load. ASSETS and VERSION are written by `npm run sw` (tools/sync-sw.mjs):
 // VERSION is a hash of the precached files, so do not edit either by hand.
 
-const VERSION = 'kowairo-a41e072e0c';
+const VERSION = 'kowairo-eebf55bee6';
 const ASSETS = [
   './',
   'index.html',
@@ -71,6 +71,7 @@ const ASSETS = [
   'src/phoneme/align.js',
   'src/phoneme/calib.js',
   'src/phoneme/en-phones.js',
+  'src/phoneme/engine-worker.js',
   'src/phoneme/engine.js',
   'src/phoneme/english.js',
   'src/phoneme/japanese.js',
@@ -78,6 +79,7 @@ const ASSETS = [
   'src/phoneme/mandarin.js',
   'src/phoneme/pinyin.js',
   'src/phoneme/prosody.js',
+  'src/phoneme/run.js',
   'src/scoring/analyze.js',
   'src/scoring/intonation.js',
   'src/scoring/ja-accent.js',

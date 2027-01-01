@@ -2,7 +2,7 @@
 // cache, and runs it on the device with onnxruntime-web. Nothing is loaded until the learner
 // turns the feature on; the recording never leaves the device.
 
-import { logSoftmaxRows } from './align.js';
+import { openModel } from './run.js';
 
 const q = new URLSearchParams(globalThis.location?.search || '');
 const ORT_BASE = q.get('ort') || new URL('../../vendor/onnxruntime-web@1.31.1/', import.meta.url).href;
@@ -34,6 +34,7 @@ export async function isDownloaded(lang) {
 }
 
 export async function removeModel(lang) {
+  engines.get(lang)?.then((e) => e.close(), () => {}); // frees its memory
   engines.delete(lang);
   try { const c = await caches.open(CACHE); await c.delete(urlOf(lang, MODELS[lang].file)); await c.delete(urlOf(lang, 'vocab.json')); } catch { /* nothing cached */ }
 }
@@ -71,6 +72,39 @@ export async function fetchCached(url, onProgress) {
   return (await fetch(url)).arrayBuffer();
 }
 
+// Opens the model in a worker. The model's bytes move there, so the page never holds a second copy.
+// Resolves to { run, close }, or null where module workers do not start. An error of the model
+// itself (not enough memory, a broken file) is thrown: the page would meet it too.
+async function startWorker(open, onDead) {
+  let worker;
+  try { worker = new Worker(new URL('./engine-worker.js', import.meta.url), { type: 'module' }); } catch { return null; }
+  const waiting = new Map(); // id -> { resolve, reject }
+  let n = 0, opened = false;
+  const close = (message = 'đã đóng model') => {
+    worker.terminate();
+    for (const w of waiting.values()) w.reject(new Error(message));
+    waiting.clear();
+  };
+  const ask = (msg, move) => new Promise((resolve, reject) => { waiting.set(++n, { resolve, reject }); worker.postMessage({ id: n, ...msg }, move); });
+  worker.onmessage = ({ data }) => {
+    const w = waiting.get(data.id);
+    waiting.delete(data.id);
+    if (data.error) w?.reject(new Error(data.error)); else w?.resolve(data.result);
+  };
+  return new Promise((resolve, reject) => {
+    worker.onerror = (e) => {
+      e.preventDefault?.();
+      if (!opened) { worker.terminate(); return resolve(null); } // the script did not load
+      onDead(); // crashed: the next take starts a new one
+      close('model dừng đột ngột, hãy thu lại');
+    };
+    ask({ open }, [open.model]).then(
+      () => { opened = true; resolve({ run: (samples) => ask({ samples }, []), close }); },
+      (e) => { close(); reject(e); },
+    );
+  });
+}
+
 const engines = new Map(); // lang -> Promise<engine>
 
 // Resolves to { vocab, run(samples16k) -> { logp, frames, vocabSize } }. Safe to call repeatedly.
@@ -81,29 +115,14 @@ export function loadEngine(lang, onProgress) {
     engines.set(lang, (async () => {
       if (!onProgress && !(await isDownloaded(lang))) throw new Error('máy này chưa có model');
       const m = MODELS[lang];
-      const ort = await import(/* @vite-ignore */ `${ORT_BASE}ort.wasm.min.mjs`);
-      ort.env.wasm.wasmPaths = ORT_BASE;
       // Cached like the model, so scoring keeps working offline.
       const vocabJson = JSON.parse(new TextDecoder().decode(await fetchCached(urlOf(lang, 'vocab.json'))));
       const vocab = Object.entries(vocabJson).sort((a, b) => a[1] - b[1]).map(([t]) => t);
-      const session = await ort.InferenceSession.create(await fetchCached(urlOf(lang, m.file), onProgress), { executionProviders: ['wasm'] });
-      return {
-        vocab,
-        async run(samples) {
-          const pad = Math.round(PAD_SEC * 16000);
-          let x = new Float32Array(samples.length + 2 * pad);
-          x.set(samples, pad);
-          if (m.normalize) {
-            let mean = 0, sq = 0;
-            for (const v of x) mean += v / x.length;
-            for (const v of x) sq += (v - mean) ** 2 / x.length;
-            x = Float32Array.from(x, (v) => (v - mean) / (Math.sqrt(sq) + 1e-7));
-          }
-          const out = (await session.run({ [session.inputNames[0]]: new ort.Tensor('float32', x, [1, x.length]) }))[session.outputNames[0]];
-          const [, frames, vocabSize] = out.dims;
-          return { logp: logSoftmaxRows(out.data, frames, vocabSize), frames, vocabSize };
-        },
-      };
+      const model = await fetchCached(urlOf(lang, m.file), onProgress);
+      const worker = await startWorker({ ortBase: ORT_BASE, model, normalize: m.normalize, padSec: PAD_SEC }, () => engines.delete(lang));
+      if (worker) return { vocab, run: worker.run, close: worker.close };
+      // No worker here (an old browser): the page itself does the work, and stands still meanwhile.
+      return { vocab, run: await openModel({ ortBase: ORT_BASE, model: await fetchCached(urlOf(lang, m.file)), normalize: m.normalize, padSec: PAD_SEC }), close() {} };
     })().catch((e) => { engines.delete(lang); throw e; }));
   }
   return engines.get(lang);

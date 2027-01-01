@@ -231,6 +231,13 @@ export function addMine(lang, entry) {
   return id;
 }
 
+// A new reading for sentences already kept: { id: { reading, custom } }.
+export function rereadMine(lang, changes) {
+  const data = read();
+  for (const e of data.mine?.[lang] || []) if (changes[e.id]) Object.assign(e, changes[e.id]);
+  write(data);
+}
+
 export function removeMine(lang, id) {
   const data = read();
   if (!data.mine?.[lang]) return;

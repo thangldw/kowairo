@@ -624,14 +624,16 @@ with sync_playwright() as p:
             print(f"{'PASS' if ok else 'FAIL'} English free speaking rhythm: {rhythm} {errs}")
             if not ok: failures.append(('free-rhythm', errs))
             # On-device transcription of the same take.
+            page.evaluate("() => { window.__stall = 0; let t = performance.now(); setInterval(() => { const n = performance.now(); window.__stall = Math.max(window.__stall, n - t); t = n; }, 50); }")
             page.click('#free-asr'); page.wait_for_selector('#free-transcript h3', timeout=600000)
             heard = page.inner_text('#free-transcript p[lang]')
             page.screenshot(path=f'{SHOTS}/free-transcript.png', full_page=True)
             page.wait_for_selector('#free-sounds', timeout=300000)
             scored = page.inner_text('#free-sounds')
             page.screenshot(path=f'{SHOTS}/free-transcript.png', full_page=True)
-            ok = len(heard) > 20 and sum(c.isascii() and c.isalpha() for c in heard) > 15 and scored and not errs
-            print(f"{'PASS' if ok else 'FAIL'} free speaking transcript: {heard[:120]!r}; sounds: {scored[:80]!r} {errs}")
+            stall = page.evaluate('Math.round(__stall)')   # the page must answer taps while the model works
+            ok = stall < 2500 and len(heard) > 20 and sum(c.isascii() and c.isalpha() for c in heard) > 15 and scored and not errs
+            print(f"{'PASS' if ok else 'FAIL'} free speaking transcript: {heard[:120]!r}; sounds: {scored[:80]!r}; longest stall {stall} ms {errs}")
             if not ok: failures.append(('free-asr', errs))
             b.close()
             # Conversation: Claude is stubbed (no network, no cost). A native あめを is transcribed on the
@@ -704,6 +706,17 @@ with sync_playwright() as p:
                   and stored['en'][0]['custom']['phones'][:3] == ['n', 'aɪ', 's'] and status == 'done' and chips >= 1 and len(kept) == 2 and '2026-11-01' in first_note and not errs)
             print(f"{'PASS' if ok else 'FAIL'} own sentences: ja {mine['ja']!r}, zh {mine['zh']!r}, en phones {stored['en'][0]['custom']['phones']}, practice status {status} chips {chips}, takes kept {kept} {errs}")
             if not ok: failures.append(('mine', errs))
+            b.close()
+            # A Mandarin sentence kept by an older version is read again, with the tones as spoken.
+            b, page, errs = launch('ja-ame-hll')
+            page.goto(BASE + Q + '#/zh'); page.wait_for_selector('#today')
+            page.evaluate("""() => { const d = JSON.parse(localStorage.getItem('kowairo.progress.v1') || '{}'); d.mine = { zh: [{ id: 'M:old', text: '不断地说', vi: 'thử', reading: 'bù duàn dì shuō', custom: { pinyin: ['bu4', 'duan4', 'di4', 'shuo1'] } }] }; localStorage.setItem('kowairo.progress.v1', JSON.stringify(d)); }""")
+            page.goto(BASE + Q + '#/zh/mine'); page.reload()
+            page.wait_for_function("document.querySelector('.card-read')?.textContent.startsWith('bú')", timeout=60000)
+            again = page.inner_text('.card-read'); kept = page.evaluate("JSON.parse(localStorage.getItem('kowairo.progress.v1')).mine.zh[0].custom.pinyin.join(' ')")
+            ok = again == 'bú duàn de shuō' and kept == 'bu2 duan4 de5 shuo1' and not errs
+            print(f"{'PASS' if ok else 'FAIL'} old Mandarin sentence read again: {again!r}, {kept!r} {errs}")
+            if not ok: failures.append(('mine-old', errs))
             b.close()
             # Dictation: typed text is compared with the clip by sound (kana reading for Japanese).
             b, page, errs = launch('ja-accent1')

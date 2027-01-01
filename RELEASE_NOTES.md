@@ -14,6 +14,9 @@ Kowairo 1.0.0-rc.5: a free pronunciation trainer for Japanese, Mandarin and Engl
   rules of stress, pitch accent and tone, in ten-question rounds without a microphone.
 - "Đọc một đoạn 30 giây": read one passage and see which sounds give the accent away.
 - Other native readers for many practice sentences ("Giọng khác"), each with their own melody.
+- Mandarin sentences you add, and free speech, are scored with the tones people say: 一 and 不 change with
+  the next syllable and the particle 地 is "de". Sentences added earlier are read again by themselves.
+- The screen no longer freezes while the sounds of a longer recording are scored.
 - Shadowing stars now reward moving your voice like the speaker. The old score favoured flat voices, so
   personal bests start again; stars already earned still count towards badges.
 - Clearer Vietnamese text in Be Vietnam Pro, and a new first screen.

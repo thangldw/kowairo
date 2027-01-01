@@ -5,11 +5,14 @@ import { CALIB } from './calib.js';
 import { l1Of, zhFix, zhNote } from '../data/l1.js';
 import { acceptedTones, markedToNumbered, parsePinyin, splitPinyin } from './pinyin.js';
 
+// A reading from src/g2p as a target. `yi`: where 一 may also keep its first tone.
+export const fromReading = (numbered, yi = []) => numbered.map((n, k) => ({ shown: n, numbered: n, ...(yi.includes(k) && { also: 1 }) }));
+
 // What the learner is asked to say: [{ shown, numbered }] per syllable, or null if unknown.
 // Items carry spoken tones (`tones`, 0 = neutral) next to marked pinyin (`py`); sentences without
 // them are split from their reading.
 export function spokenPinyin(item) {
-  if (item.custom?.pinyin) return item.custom.pinyin.map((n) => ({ shown: n, numbered: n }));
+  if (item.custom?.pinyin) return fromReading(item.custom.pinyin, item.custom.yi);
   const marked = item.py || (item.reading ? splitPinyin(item.reading) : null);
   if (!marked?.length) return null;
   const out = marked.map((shown, k) => {
@@ -38,7 +41,7 @@ export function scoreMandarin(logp, frames, vocabSize, vocab, target, opts = {})
     if (!s.error && s.final !== 'er' && s.final.endsWith('r') && [1, 2, 3, 4, 5].some((t) => idOf.has(`${s.final.slice(0, -1)}${t}`))) s.final = s.final.slice(0, -1);
     const tones = s.error ? [] : [1, 2, 3, 4, 5].filter((t) => idOf.has(`${s.final}${t}`));
     if (!tones.length || (s.initial && !idOf.has(s.initial))) return null;
-    const row = { s, tones, accepted: acceptedTones(syl, k), shown: target[k].shown };
+    const row = { s, tones, accepted: [...acceptedTones(syl, k), ...(target[k].also ? [target[k].also] : [])], shown: target[k].shown };
     if (s.initial) { row.ini = sets.length; sets.push([idOf.get(s.initial)]); }
     row.fin = sets.length; sets.push(tones.map((t) => idOf.get(`${s.final}${t}`)));
     rows.push(row);

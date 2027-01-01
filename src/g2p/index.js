@@ -66,8 +66,28 @@ export function phonesFromText(text, lexicon) {
 // pinyin-pro output ("ni3", "de0", "lv4") -> the app's numbered syllables (neutral tone is 5).
 export const numberedFromPinyin = (arr) => arr.filter((s) => /^[a-z]+[0-4]$/.test(s)).map((s) => s.replace(/0$/, '5'));
 
+// 地 after an adverb (慢慢地走, 更好地欣赏) is the particle "de"; pinyin-pro always reads it "dì". It is the
+// particle when the word splitter leaves it alone behind a word of two or more characters with more
+// to follow, or keeps it at the end of a doubled or 不 adverb. Left as "dì": 土地, 当地, 一块地, 扫地.
+// Returns the positions among the Chinese characters of the text. None without Intl.Segmenter.
+const HAN = /\p{Script=Han}/u;
+export function particleDi(text) {
+  const out = [];
+  if (!text.includes('地') || !globalThis.Intl?.Segmenter) return out;
+  const words = [...new Intl.Segmenter('zh', { granularity: 'word' }).segment(text)].map((w) => w.segment);
+  let at = 0;
+  words.forEach((w, i) => {
+    const han = [...w].filter((c) => HAN.test(c)).length, before = words[i - 1] || '', follows = HAN.test((words[i + 1] || '')[0] || '');
+    const alone = w === '地' && [...before].length >= 2 && HAN.test(before) && !/[块片个处亩寸]$/u.test(before);
+    if (follows && (alone || /^(?:(.)\1|不.)地$/u.test(w))) out.push(at + han - 1);
+    at += han;
+  });
+  return out;
+}
+
 // Returns { target, shown, skipped } or null when nothing readable was found.
 //   target: kana string (ja) | numbered pinyin syllables (zh) | phoneme symbols (en)
+//   yi (zh): positions of 一 with a changed tone, where its own first tone is accepted too
 //   shown: the reading to display; skipped: words left out of scoring.
 export async function readingOf(lang, text) {
   if (lang === 'ja') {
@@ -76,9 +96,16 @@ export async function readingOf(lang, text) {
   }
   if (lang === 'zh') {
     const pinyin = await loadPinyin();
-    const target = numberedFromPinyin(pinyin(text, { toneType: 'num', type: 'array', nonZh: 'removed', v: true, toneSandhi: false }));
-    const marked = pinyin(text, { type: 'array', nonZh: 'removed', toneSandhi: false });
-    return target.length ? { target, shown: marked.join(' '), skipped: [] } : null;
+    // Tones as spoken: 一 and 不 change with the syllable after them (yì bān, bú duàn). Two third
+    // tones in a row stay as written; the scoring accepts both (acceptedTones).
+    const read = (opts) => pinyin(text, { type: 'array', nonZh: 'removed', toneSandhi: true, ...opts });
+    const numbered = read({ toneType: 'num', v: true }), marked = read({});
+    for (const i of particleDi(text)) if (numbered[i] === 'di4') { numbered[i] = 'de0'; marked[i] = 'de'; }
+    const target = numberedFromPinyin(numbered);
+    // Native speakers reading with care often keep 一 on its first tone, so that is right as well.
+    const chars = [...text].filter((c) => HAN.test(c));
+    const yi = chars.length === target.length ? chars.flatMap((c, i) => (c === '一' && /^yi[24]$/.test(target[i]) ? [i] : [])) : [];
+    return target.length ? { target, shown: marked.join(' '), skipped: [], yi } : null;
   }
   const { phones, skipped } = phonesFromText(text, await loadLexicon());
   return phones.length ? { target: phones, shown: '', skipped } : null;
