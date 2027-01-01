@@ -53,6 +53,9 @@ do), Giọng của bạn (the voice profile, then progress cards) and Thư việ
 (`.say-screen`) drop the bar: the melody fills the space, one message sits under it, and the record button is in
 the middle of the bottom row. Touch targets are at least 44px tall.
 
+Japanese has Lộ trình in place of Hôm nay: the blue field lists the parts of the day with one button, and below it the
+units hang on a line that swings like a melody turned on its side. Filled with a tick is done, ringed is the current unit.
+
 ## The melody
 
 The one loud element (`src/ui/melody.js`). Each word stands as high as the native voice says it and is as large as

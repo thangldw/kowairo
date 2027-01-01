@@ -6,6 +6,9 @@ import { leaveMeasure, renderMeasure, repaintMeasure } from './ui/measure-screen
 import { navHtml, topHtml } from './ui/nav.js';
 import { leaveSentence, renderSentence, repaintSentence, sentenceKey } from './ui/sentence-screen.js';
 import { planToday, renderToday } from './ui/today-screen.js';
+import { leavePathEar, renderPath, renderPathEar, renderPick, renderPlace, stepsHtml, stepTitle } from './ui/path-screen.js';
+import { chipsVerdict, earQuestions, nextStep, place, reviewQueue, sayQueue, STEPS, stepsOf, testPassed, testQueue, unitAfter, weakQueue, SAY_SIZE } from './path.js';
+import { EAR_PAIRS } from './data/path-ja.js';
 import { renderVoice } from './ui/voice-screen.js';
 import { celebrate } from './ui/celebrate.js';
 import { Recorder, looksLikeBluetooth } from './audio/recorder.js';
@@ -50,7 +53,7 @@ import { nPVI, vowelOnsets } from './scoring/rhythm.js';
 import { addDays, SESSION_SIZE, buildCheck, buildLevelTest, buildFixQueue, buildQueue, buildSoundDrill, buildSoundCover, planPace, goalSession, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
 import { PROBE } from './data/probe.js';
 import { compareChecks, nextRecheck } from './scoring/recheck.js';
-import { applyUiPref, getUiPref, saveUiPref, getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getTodayTakes, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, rereadMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory, getVoicePref, saveVoicePref, backupHash, getSyncMeta, saveSyncMeta, syncAction, guessLang, profileBoard, getStories, saveStory, getStoryDone, saveStoryDone, getVoiceChecks, getVoiceSkipped, getL1, saveL1, getLab, saveLabAnswer, addLabWords, saveLabRound, getReadings, saveReading } from './store.js';
+import { applyUiPref, getUiPref, saveUiPref, getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getTodayTakes, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, rereadMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory, getVoicePref, saveVoicePref, backupHash, getSyncMeta, saveSyncMeta, syncAction, guessLang, profileBoard, getStories, saveStory, getStoryDone, saveStoryDone, getVoiceChecks, getVoiceSkipped, getL1, saveL1, getLab, saveLabAnswer, addLabWords, saveLabRound, getReadings, saveReading, getPath, startPath, patchPathUnit, tickPath } from './store.js';
 import { drawChart } from './ui/chart.js';
 import { sparkline } from './ui/spark.js';
 import { leaveLab, renderLab } from './ui/lab-screen.js';
@@ -154,7 +157,10 @@ function parseHash() {
   if (LESSONS[state.lang]) { syncMine(state.lang); syncNumbers(state.lang); syncLab(state.lang); }
   const testLevel = groupId?.startsWith('test-') ? LESSONS[state.lang].levels.find((l) => `test-${l.id}` === groupId) : null;
   const soundKey = groupId?.startsWith('snd~') ? decodeURIComponent(groupId.slice(4)) : null;
-  if (groupId === 'today' || groupId === 'check' || groupId === 'fix' || testLevel || soundKey) {
+  const path = hasPath(state.lang) ? pathRoute(groupId) : null;
+  if (path?.step === 'ear') { Object.assign(state, { screen: 'path-ear', group: path.unit }); return; }
+  if (hasPath(state.lang) && (groupId === 'place' || groupId === 'pick')) { Object.assign(state, { screen: groupId, group: null, sub: idx || '' }); return; }
+  if (path || groupId === 'today' || groupId === 'check' || groupId === 'fix' || testLevel || soundKey) {
     if (!plan || plan.mode !== groupId || plan.lang !== state.lang || plan.day !== today()) {
       const d = DRIVERS[state.lang], lesson = LESSONS[state.lang];
       const keysOf = (item) => d.skillResults(item, d.expectedId(item), d.expectedId(item)).map((r) => r.key);
@@ -165,7 +171,7 @@ function parseHash() {
       const prefer = weak || weakKeys.length || getLab(lang).say.length
         ? (item) => item.lab || (weak && !item.kind && keysOf(item).includes(weak)) || (weakKeys.length > 0 && soundKeysOf(lang, item).some((k) => weakKeys.includes(k)))
         : null;
-      const queue = testLevel ? buildLevelTest(testLevel, today())
+      const queue = path ? pathQueue(path) : testLevel ? buildLevelTest(testLevel, today())
         // With per-sound scoring on, the check also samples the sound inventory (words that between them cover the most sounds).
         : groupId === 'check' ? [...buildCheck(lesson, keysOf), ...(getSoundScoring(lang) ? buildSoundCover(lesson, (item) => soundKeysOf(lang, item)) : [])]
         : groupId === 'fix' ? buildFixQueue(lesson, getProgress(lang))
@@ -174,7 +180,7 @@ function parseHash() {
           const goal = getGoal(lang), g = goal ? goalSession(planPace(lesson, getProgress(lang), goal, today()).perDay) : null;
           return buildQueue(lesson, getProgress(lang), today(), g?.size, prefer, g?.maxSelfRated);
         })();
-      plan = { mode: groupId, lang, day: today(), queue, results: {}, retried: new Set(), skills: {}, weak, level: testLevel, sound: soundKey };
+      plan = { mode: groupId, lang, day: today(), queue, results: {}, retried: new Set(), skills: {}, weak, level: testLevel, sound: soundKey, path };
     }
     if (idx === 'done' || !plan.queue.length) { state.screen = 'done'; state.group = null; return; }
     const pos = Math.min(plan.queue.length - 1, Math.max(0, Number(idx) || 0));
@@ -186,6 +192,7 @@ function parseHash() {
   }
   if (['voice', 'library', 'measure', 'sentence', 'ear'].includes(groupId)) { state.screen = groupId; state.group = null; state.sub = idx || ''; return; }
   state.group = LESSONS[state.lang].groups.find((g) => g.id === groupId) || null;
+  if (state.group?.unit && !idx) state.group = LESSONS[state.lang].groups.find((g) => g.id === state.group.unit); // the path's sentences live on their unit's page
   state.screen = !state.group ? 'home' : idx === undefined || idx === '' || !state.group.items.length ? 'lesson' : 'practice';
   state.idx = state.group ? Math.min(state.group.items.length - 1, Math.max(0, Number(idx) || 0)) : 0;
 }
@@ -205,8 +212,9 @@ function route() {
   leaveSentence();
   leaveLab();
   leaveReading();
+  leavePathEar();
   parseHash();
-  Object.assign(state, { phase: 'idle', outcome: null, take: null, error: null, rated: null, ear: null, sounds: null });
+  Object.assign(state, { phase: 'idle', outcome: null, take: null, error: null, rated: null, auto: false, ear: null, sounds: null });
   if (state.screen === 'shadow') renderShadow($app, { recorder, player, lang: state.lang, backHref: `#/${state.lang}/library` });
   else if (state.screen === 'handsfree') {
     // Today's items (reviews due, then new ones), twice the usual session, plus the learner's own sentences.
@@ -264,6 +272,9 @@ function route() {
     } : null });
   else if (state.screen === 'practice') renderPractice();
   else if (state.screen === 'done') renderDone();
+  else if (state.screen === 'path-ear') startPathEar();
+  else if (state.screen === 'place') showPlace();
+  else if (state.screen === 'pick') renderPick($app, pathFacts());
   else if (state.screen === 'welcome') renderWelcome();
   else if (state.screen === 'lesson') renderLesson();
   else if (state.screen === 'voice') renderVoiceTab();
@@ -717,7 +728,160 @@ function labsHtml(lang) {
           ${row('#/reading', 'Đọc một đoạn 30 giây', last ? `Lần gần nhất (${dayLabel(last.day)}): app nghe đúng ${last.score}% số âm.` : 'Đọc to một đoạn ngắn, app chỉ ra những âm làm lộ giọng của bạn. Cần micro.')}</div></section>`;
 }
 
+// ---------- the learning path (Japanese) ----------
+
+const hasPath = (lang) => lang === 'ja';
+const pathLevels = (lang) => LESSONS[lang].levels.map((l) => ({ ...l, title: levelTitle(l.id) }));
+const pathUnits = (lang) => LESSONS[lang].levels.flatMap((l) => l.units);
+const sentsOf = (lang, unitId) => LESSONS[lang].groups.find((g) => g.id === `${unitId}-s`);
+const unitSteps = (lang, unit) => stepsOf(unit, sentsOf(lang, unit.id).items, getPath(lang), getProgress(lang));
+
+// b2~say, b2~sent, b2~test, b2~ear: a unit's step. p~review, p~weak: the rest of the day.
+function pathRoute(id) {
+  const [unitId, step] = (id || '').split('~');
+  if (unitId === 'p' && (step === 'review' || step === 'weak')) return { step };
+  const unit = step && step !== 'read' && STEPS.includes(step) && pathUnits(state.lang).find((u) => u.id === unitId);
+  return unit ? { step, unit } : null;
+}
+
+function pathQueue({ step, unit }) {
+  const lang = state.lang, { groups } = LESSONS[lang], progress = getProgress(lang);
+  if (step === 'review') return reviewQueue(groups, progress, today());
+  if (step === 'weak') return weakPart(lang).queue;
+  if (step === 'test') return testQueue(unit, sentsOf(lang, unit.id), `${today()}${unit.id}${getPath(lang)?.units[unit.id]?.test?.tries || 0}`);
+  return sayQueue(step === 'sent' ? sentsOf(lang, unit.id) : unit, progress);
+}
+
+// The weak spot of the day: the sound most often heard wrong, else the items missed most.
+function weakPart(lang) {
+  const { groups } = LESSONS[lang], progress = getProgress(lang), day = today();
+  const sound = getSoundScoring(lang) ? weakSounds(getSoundTally(lang), { min: 2, max: 1 })[0] : null;
+  const bySound = sound ? weakQueue(groups, progress, day, (it) => soundKeysOf(lang, it).includes(sound.key)) : [];
+  if (bySound.length) return { label: `Sửa điểm yếu: âm ${soundLabel(lang, sound.key)}`, queue: bySound };
+  return { label: 'Sửa điểm yếu: mục hay sai', queue: weakQueue(groups, progress, day, (it, p) => it.kind !== 'listen' && (!p.passed || p.best < 70)) };
+}
+
+const stepHref = (lang, unit, key) => (key === 'read' ? `#/${lang}/${unit.id}` : `#/${lang}/${unit.id}~${key}/0`);
+
+// Today's parts: reviews due, the next step of the current unit, one weak spot. A part done today stays, ticked.
+function pathParts(lang) {
+  const path = getPath(lang), t = path.today || {}, unit = pathUnits(lang).find((u) => u.id === path.at), parts = [];
+  const due = reviewQueue(LESSONS[lang].groups, getProgress(lang), today()).length, weak = weakPart(lang);
+  if (due || t.review) parts.push({ id: 'review', label: 'Ôn mục đến hạn', n: due, count: `${due} mục`, done: !due || !!t.review, href: `#/${lang}/p~review/0` });
+  if (t.step) parts.push({ id: 'step', label: t.step, done: true, href: unit ? `#/${lang}/${unit.id}` : `#/${lang}` });
+  else if (unit) {
+    const steps = unitSteps(lang, unit), key = nextStep(steps) || 'test', s = steps.find((x) => x.key === key), n = { read: 0, ear: 8, test: 10 }[key] ?? Math.min(SAY_SIZE, s.of - s.n);
+    parts.push({ id: 'step', label: `Học bài này: ${stepTitle(unit, key).toLowerCase()}`, n: key === 'read' ? 5 : n, count: key === 'read' ? '2 phút' : key === 'ear' ? '8 câu hỏi' : `${n} mục`, done: false, href: stepHref(lang, unit, key) });
+  }
+  if (weak.queue.length || t.weak) parts.push({ id: 'weak', label: t.weak || weak.label, n: weak.queue.length, count: `${weak.queue.length} mục`, done: !!t.weak, href: `#/${lang}/p~weak/0` });
+  return parts;
+}
+
+function pathFacts() {
+  const lang = state.lang, path = getPath(lang), units = pathUnits(lang), passes = getLevelPasses(lang);
+  const unit = units.find((u) => u.id === path?.at), steps = unit ? unitSteps(lang, unit) : [], did = steps.filter((s) => s.done).length;
+  return { lang, units, levels: pathLevels(lang), at: path?.at || null, isDone: (id) => !!path?.units[id]?.done, passed: (id) => !!passes[id],
+    begun: (id) => { const s = unitSteps(lang, units.find((u) => u.id === id)); return s.some((x) => x.done || x.n); },
+    nowNote: did ? `Đang học, xong ${did} trên 5 bước` : 'Bài đang học', stepHref: unit ? stepHref(lang, unit, nextStep(steps) || 'test') : null };
+}
+
+function renderPathHome() {
+  const facts = todayFacts(), { lang } = facts, parts = pathParts(lang), left = parts.filter((p) => !p.done).reduce((n, p) => n + p.n, 0);
+  renderPath($app, { ...facts, ...pathFacts(), parts, minutes: Math.max(2, Math.round(left * 0.4)), more: [
+    ...(facts.recheck?.due ? [[`#/${lang}/measure`, 'Đo lại giọng', `Đã ${facts.recheck.days} ngày từ lần đo đầu, nghe xem đã khác chưa`]] : !facts.check ? [[`#/${lang}/measure`, 'Đo giọng của bạn', 'Khoảng ba phút, để biết nên sửa gì trước']] : []),
+    [`#/${lang}/sentence/`, 'Tập một câu của người bản xứ', 'Câu tin tức, khó hơn câu trong bài'],
+    ...(facts.fixes >= 2 ? [[`#/${lang}/fix/0`, 'Sửa lỗi nhanh', `${facts.fixes} mục bạn hay sai nhất`]] : []),
+    [`#/${lang}/today/0`, 'Luyện trộn cả giáo trình', 'Mười mục lấy từ nhiều bài'],
+    [`#/${lang}/pick`, 'Đổi bài đang học', 'Nhảy tới bài khác hoặc quay lại bài cũ'],
+  ] });
+}
+
+// Right after the voice check, or on the first visit of someone who already has progress.
+function showPlace() {
+  const lang = state.lang, units = pathUnits(lang), picked = units.find((u) => u.id === state.sub), checks = getVoiceChecks(lang);
+  const guess = place({ units, progress: getProgress(lang), check: checks.at(-1) || null, skipped: getVoiceSkipped(lang) });
+  const at = picked?.id || guess.at;
+  if (!at) { startPath(lang, null, guess.done); location.replace(`#/${lang}`); return; }
+  renderPlace($app, { ...pathFacts(), at, why: picked ? [] : guess.why, measured: !picked && checks.length > 0,
+    start: () => { startPath(lang, at, getPath(lang) ? [] : guess.done); location.hash = `#/${lang}`; } });
+}
+
+function startPathEar() {
+  const lang = state.lang, unit = state.group, d = DRIVERS[lang], pairs = EAR_PAIRS[unit.id], after = unitSteps(lang, unit).find((s) => !s.done && s.key !== 'ear' && s.key !== 'read')?.key || 'say';
+  renderPathEar($app, { lang, unit, player, driver: d, questions: earQuestions(unit, pairs, d), canSpeak: !!player.voiceFor(d.ttsLang),
+    hz: () => Math.min(300, Math.max(90, getVoiceHz() || 150)), nextHref: stepHref(lang, unit, after), nextLabel: `Tiếp: ${stepTitle(unit, after).toLowerCase()}`, again: startPathEar,
+    finish: (right, total) => { patchPathUnit(lang, unit.id, { read: today(), ear: today() }); if (total) { markDayDone(); tickStep(lang, unit, 'ear'); } } });
+}
+
+const tickStep = (lang, unit, key) => { if (getPath(lang)?.at === unit.id && !getPath(lang).today?.step) tickPath(lang, 'step', `Học bài này: ${stepTitle(unit, key).toLowerCase()}`); };
+
+// The end of a step, a review or the weak-spot drill: how it went and the one thing that comes next.
+function renderPathDone() {
+  const lang = state.lang, { step, unit } = plan.path, results = Object.values(plan.results), right = results.filter((v) => v === 'match').length;
+  const back = unit ? `#/${lang}/${unit.id}` : `#/${lang}`;
+  if (!results.length) { plan = null; location.replace(back); return; }
+  const total = step === 'test' ? plan.queue.length : results.length, { groups } = LESSONS[lang], missed = [];
+  for (const e of plan.queue) { const it = groups.find((g) => g.id === e.unitId).items[e.idx]; if (plan.results[it.id] && plan.results[it.id] !== 'match' && !missed.includes(it)) missed.push(it); }
+  markDayDone();
+  let head, body, acts;
+  if (step === 'test') {
+    const passed = testPassed(right, total), was = getPath(lang)?.units[unit.id], wasAt = getPath(lang)?.at === unit.id;
+    patchPathUnit(lang, unit.id, { test: { right, total, day: today(), tries: (was?.test?.tries || 0) + 1 }, ...(passed ? { done: today() } : {}) });
+    tickStep(lang, unit, 'test');
+    const units = pathUnits(lang), nextId = unitAfter(units, { units: { ...getPath(lang).units, [unit.id]: { done: true } } }, unit.id), next = units.find((u) => u.id === nextId), level = LESSONS[lang].levels.find((l) => l.units.includes(unit));
+    if (passed && wasAt) startPath(lang, nextId);
+    head = passed ? 'Xong bài này' : 'Chưa qua bài kiểm tra';
+    body = `<p>Đúng ${right} trên ${total} mục. ${passed ? (next ? `Bài tiếp theo: ${esc(next.title)}.` : 'Bạn đã đi hết lộ trình.') : `Cần đúng ${Math.ceil(total * 0.8)} mục. Tập lại các mục chưa đúng rồi thử lần nữa, hoặc cứ đi tiếp và quay lại sau.`}</p>`;
+    acts = passed ? [next ? [`#/${lang}/${next.id}`, 'Sang bài sau'] : [`#/${lang}/measure`, 'Đo lại giọng'], ...(level.units.at(-1) === unit ? [[`#/${lang}/test-${level.id}/0`, `Kiểm tra lên cấp ${levelTitle(level.id)}`]] : []), [`#/${lang}`, 'Về lộ trình']]
+      : [[`#/${lang}/${unit.id}~say/0`, `Tập lại: ${stepTitle(unit, 'say').toLowerCase()}`], [`#/${lang}/${unit.id}~test/0`, 'Kiểm tra lại'], ...(next && next !== unit ? [[`#/${lang}/place/${next.id}`, 'Cứ sang bài sau']] : [])];
+    if (passed) celebrate();
+  } else {
+    if (step === 'review' || step === 'weak') tickPath(lang, step, step === 'weak' ? weakPart(lang).label : true); else tickStep(lang, unit, step);
+    const s = unit && unitSteps(lang, unit).find((x) => x.key === step), follow = unit && (s.done ? nextStep(unitSteps(lang, unit)) || 'test' : step), part = getPath(lang) && pathParts(lang).find((p) => !p.done && p.id !== 'step');
+    head = step === 'review' ? 'Ôn xong' : step === 'weak' ? 'Xong phần sửa điểm yếu' : s.done ? `Xong phần ${stepTitle(unit, step).toLowerCase()}` : `Đã qua ${s.n} trên ${s.of} mục`;
+    body = `<p>Đúng ngay lần đầu ${right} trên ${total} mục.</p>`;
+    const step1 = getPath(lang) && pathParts(lang).find((p) => !p.done), on = unit && [stepHref(lang, unit, follow), `Học tiếp: ${stepTitle(unit, follow).toLowerCase()}`];
+    acts = [...(on ? [on, ...(part ? [[part.href, part.label]] : [])] : step1 ? [[step1.href, step1.label]] : []), [`#/${lang}`, 'Về lộ trình']];
+  }
+  const list = missed.length ? `<p>Chưa đúng: <span lang="${htmlLang(lang)}">${missed.map((it) => esc(shortLabel(lang, it))).join(', ')}</span>.${step === 'test' ? '' : ' App sẽ đưa lại vào phần ôn.'}</p>` : '';
+  const title = modeTitle();
+  plan = null;
+  $app.innerHTML = `
+    <div class="practice">
+      <header class="bar"><a class="bar-back" href="${back}" aria-label="Quay lại">${ICON.prev}</a><span class="bar-title">${esc(title)}</span><span></span></header>
+      <main class="lesson" id="done" data-step="${step}">${kowaSvg(right / total >= 0.8 ? 'happy' : 'calm')}<h1>${head}</h1>
+        <div class="memory-bar big" role="img" aria-label="${right} đúng trên ${total}"><span class="m-solid" style="width:${(100 * right) / total}%"></span></div>
+        ${body}${list}
+        ${acts.map(([href, label], i) => `<a class="start${i ? ' alt' : ''}" href="${href}">${esc(label)}</a>`).join('')}
+      </main>
+    </div>`;
+  announceBadges();
+}
+
+// A unit's page: its steps, then every item for free practice.
+function renderUnit() {
+  const { lang, group } = state, progress = getProgress(lang), level = pathLevels(lang).find((l) => l.units.includes(group)), steps = unitSteps(lang, group), path = getPath(lang);
+  const pairs = EAR_PAIRS[group.id], sets = Object.values(group.items.reduce((m, it) => { if (it.set && it.kind === 'listen') (m[it.set] ||= []).push(it.text); return m; }, {}));
+  $app.innerHTML = `
+    <main class="shell" id="unit"><div class="wrap"><a class="path-back" href="#/${lang}">Về lộ trình</a>
+      <h1>${esc(group.title)}</h1><p class="hint">${esc(level.title)}, bài ${level.units.indexOf(group) + 1}. ${esc(group.desc)}</p>
+      ${path && path.at !== group.id ? `<p class="unit-at"><button type="button" class="btn alt" id="learn-here">${path.units[group.id]?.done ? 'Học lại bài này' : 'Chuyển sang học bài này'}</button></p>` : ''}
+      ${supports(lang) && !soundsOn(lang) ? `<p class="unit-sounds"><a href="#/${lang}/voice">Bật chấm từng âm</a> để app tự chấm phần nói. Chưa bật thì có mục bạn phải tự nghe và tự đánh giá.</p>` : ''}
+      ${stepsHtml({ lang, unit: group, steps, next: nextStep(steps), sents: sentsOf(lang, group.id).items, earExamples: (pairs || sets).slice(0, 3).map((p) => p.slice(0, 2).join('、')) })}
+      <details class="unit-items" ${path ? '' : 'open'}><summary>Xem cả ${group.items.length} mục trong bài</summary><div class="cards lesson-items">${group.items.map((it, i) => itemCard(lang, group, it, i, progress)).join('')}</div></details>
+    </div></main>${navHtml('today', lang)}`;
+  const read = document.getElementById('read-done'), here = document.getElementById('learn-here');
+  if (read) read.onclick = () => { patchPathUnit(lang, group.id, { read: today() }); location.hash = `#/${lang}/${group.id}~ear/0`; };
+  if (here) here.onclick = () => { startPath(lang, group.id); location.hash = `#/${lang}`; };
+}
+
 function renderHome() {
+  const lang = state.lang;
+  if (hasPath(lang)) {
+    // Someone new measures their voice first; anyone else gets a place on the path, then the path.
+    if (getPath(lang)) { renderPathHome(); announceBadges(); homeSync(); return; }
+    if (getVoiceChecks(lang).length || getVoiceSkipped(lang) || Object.keys(getProgress(lang)).length) { state.sub = ''; showPlace(); homeSync(); return; }
+  }
   renderToday($app, todayFacts());
   announceBadges();
   homeSync();
@@ -739,7 +903,7 @@ function startMeasure(mode) {
   if (mode === 'words' && !model) { location.replace(`#/${lang}/voice`); return; }
   // Listening drill: words the course has reached, a different draw each time.
   const pool = items.filter((i) => !i.kind && DRIVERS[lang].candidateIds(i).length >= 3 && DRIVERS[lang].candidateIds(i).length <= 30).slice(0, 60);
-  renderMeasure($app, { lang, recorder, player, mode, driver: DRIVERS[lang], item: (id) => byId.get(id), owner: takeOwner(), firstUnit: LESSONS[lang].groups[0].id,
+  renderMeasure($app, { lang, recorder, player, mode, driver: DRIVERS[lang], item: (id) => byId.get(id), owner: takeOwner(), beginnerHref: hasPath(lang) ? `#/${lang}/place` : `#/${lang}/${LESSONS[lang].groups[0].id}`, doneHref: hasPath(lang) && !getPath(lang) ? `#/${lang}/place` : `#/${lang}/voice`,
     earItems: pool.map((i) => [Math.random(), i.id]).sort((a, b) => a[0] - b[0]).slice(0, 8).map(([, id]) => id), judgeWord: model ? (item, x) => judgeWord(lang, item, x) : null });
 }
 
@@ -1022,6 +1186,7 @@ function renderLesson() {
   if (group.id === 'mine') return renderMine();
   if (group.id === 'numbers') return renderNumbers();
   if (group.id === 'lab') return renderWordList(syncLab(lang), 'Những từ bạn chọn sai trong các phòng luyện, hoặc đã bấm "Nói thử". Đọc thành tiếng để nhớ lâu; app cũng đưa chúng vào buổi hôm nay.');
+  if (hasPath(lang)) return renderUnit();
   const level = LESSONS[lang].levels.find((l) => l.units.includes(group));
   const progress = getProgress(lang);
   const firstOpen = Math.max(0, group.items.findIndex((it) => !progress[it.id]?.passed));
@@ -1099,7 +1264,7 @@ function renderPractice() {
   $app.innerHTML = `
     <div class="practice" data-lang="${lang}">
       <header class="bar">
-        <a class="bar-back" href="${sess ? `#/${lang}` : `#/${lang}/${group.id}`}" aria-label="${sess ? 'Về trang chính' : 'Về bài học'}">${ICON.prev}</a>
+        <a class="bar-back" href="${sess ? `#/${lang}${plan.path?.unit ? `/${plan.path.unit.id}` : ''}` : `#/${lang}/${group.id}`}" aria-label="${sess ? 'Về trang chính' : 'Về bài học'}">${ICON.prev}</a>
         <span class="bar-title">${sess ? `${modeTitle()}: ${esc(group.title)}` : esc(group.title)}</span>
         <span class="bar-pos">
           <a class="bar-step" href="${at(pos - 1)}" aria-label="Mục trước" ${pos === 0 ? 'aria-disabled="true" tabindex="-1"' : ''}>${ICON.prev}</a>
@@ -1488,10 +1653,10 @@ function paintResult() {
   if (kind === 'listen') {
     el.dataset.verdict = state.rated || 'self';
     el.innerHTML = `
-      <h2>${state.rated === 'match' ? 'Đã ghi nhận: giống mẫu' : state.rated === 'mismatch' ? 'Đã ghi nhận: cần luyện thêm' : 'Nghe lại và tự đánh giá'}</h2>
-      <p>App chưa chấm được âm này. Bấm Nghe lại, so với Đọc mẫu, rồi chọn.</p>
+      <h2>${state.auto ? (state.rated === 'match' ? `${CHECK}Đúng rồi` : 'Chưa đúng') : state.rated === 'match' ? 'Đã ghi nhận: giống mẫu' : state.rated === 'mismatch' ? 'Đã ghi nhận: cần luyện thêm' : 'Nghe lại và tự đánh giá'}</h2>
+      <p>${!state.auto ? 'App chưa chấm được âm này. Bấm Nghe lại, so với Đọc mẫu, rồi chọn.' : plan?.path?.step === 'test' ? 'App chấm theo từng âm, xem bên dưới.' : 'App chấm theo từng âm, xem bên dưới. Nếu bạn nghe thấy khác, hãy chọn lại.'}</p>
       ${pitchNote(out)}
-      <p class="rate">
+      <p class="rate" ${state.auto && plan?.path?.step === 'test' ? 'hidden' : ''}>
         <button type="button" data-rate="match" ${state.rated === 'match' ? 'aria-pressed="true"' : ''}>Giống mẫu</button>
         <button type="button" data-rate="mismatch" ${state.rated === 'mismatch' ? 'aria-pressed="true"' : ''}>Chưa giống</button>
       </p>
@@ -1499,7 +1664,9 @@ function paintResult() {
       ${noisy}${micNote}${detailHtml(out, item)}`;
     el.querySelectorAll('[data-rate]').forEach((b) => {
       b.onclick = () => {
-        state.rated = b.dataset.rate;
+        clearTimeout(autoTimer);
+        if (state.auto && plan) delete plan.results[item.id]; // the learner overrules the app
+        state.rated = b.dataset.rate; state.auto = false;
         saveAttempt(state.lang, item.id, state.rated, 0);
         paintResult();
         sessionStep(item, state.rated);
@@ -1580,6 +1747,11 @@ async function finishRecording() {
   // Own sentences: the first take is kept and the latest replaces the one before, to hear the change.
   if (item.mine && !out.quality?.blocking?.length) saveTake(takeOwner(), item.id, resample(take.samples, take.sampleRate, 16000), today()).then(paintFirstTake);
   if (out.contour) saveVoiceHz(out.contour.medianHz);
+  // On the path, per-sound scoring also decides the items that are otherwise self-rated.
+  if (plan?.path && state.session && item.kind === 'listen' && !out.quality?.blocking?.length && state.sounds?.status === 'done') {
+    state.rated = chipsVerdict(state.sounds.chips); state.auto = true;
+    saveAttempt(lang, item.id, state.rated, 0);
+  }
   if (out.result) saveAttempt(lang, item.id, out.result.verdict, out.result.score);
   if (out.result && !out.result.kind && out.result.verdict !== 'uncertain') {
     // An undecided take says nothing reliable about the skill, so only firm verdicts are tallied.
@@ -1590,7 +1762,8 @@ async function finishRecording() {
   paintChart();
   paintResult();
   paintSounds();
-  if (out.result?.verdict === 'match') player.chime();
+  if (out.result?.verdict === 'match' || (state.auto && state.rated === 'match')) player.chime();
+  if (state.auto) sessionStep(item, state.rated);
   if (out.result) sessionStep(item, out.result.verdict);
 }
 
@@ -1814,7 +1987,7 @@ function sessionStep(item, verdict) {
   if (verdict === 'match') {
     const href = document.getElementById('next').getAttribute('href');
     autoTimer = setTimeout(() => { location.hash = href; }, 1500);
-  } else if ((plan.mode === 'today' || plan.mode === 'fix') && !plan.retried.has(item.id)) {
+  } else if ((plan.mode === 'today' || plan.mode === 'fix' || (plan.path && plan.path.step !== 'test')) && !plan.retried.has(item.id)) {
     plan.retried.add(item.id);
     plan.queue.push({ ...plan.queue[state.session.pos], retry: true });
     const next = document.getElementById('next');
@@ -1824,7 +1997,7 @@ function sessionStep(item, verdict) {
 }
 
 const levelTitle = (id) => LEVELS.find((l) => l.id === id).title;
-const modeTitle = () => (plan.level ? `Kiểm tra lên cấp ${levelTitle(plan.level.id)}` : plan.mode === 'check' ? 'Kiểm tra nhanh' : plan.mode === 'fix' ? 'Sửa lỗi nhanh' : 'Buổi hôm nay');
+const modeTitle = () => (plan.path ? (plan.path.unit ? stepTitle(plan.path.unit, plan.path.step) : plan.path.step === 'review' ? 'Ôn mục đến hạn' : 'Sửa điểm yếu') : plan.level ? `Kiểm tra lên cấp ${levelTitle(plan.level.id)}` : plan.mode === 'check' ? 'Kiểm tra nhanh' : plan.mode === 'fix' ? 'Sửa lỗi nhanh' : 'Buổi hôm nay');
 
 function renderTestDone() {
   const lang = state.lang, level = plan.level, title = levelTitle(level.id);
@@ -1894,6 +2067,7 @@ function renderCheckDone() {
 }
 
 function renderDone() {
+  if (plan.path) return renderPathDone();
   if (plan.level) return renderTestDone();
   if (plan.mode === 'check') return renderCheckDone();
   const lang = state.lang;

@@ -19,7 +19,7 @@ import { endSentence, startSentence } from './sentence-take.js';
 const LANG_TAG = { ja: 'ja', zh: 'zh-CN', en: 'en' }, MIN_FREE_SEC = 6;
 let d = null, s = null, view = null;
 
-// deps: { lang, recorder, player, driver, item(id), owner, judgeWord|null, mode: 'full'|'words'|'ear', earItems }
+// deps: { lang, recorder, player, driver, item(id), owner, beginnerHref, doneHref, judgeWord|null, mode: 'full'|'words'|'ear', earItems }
 export function renderMeasure($app, deps) {
   d = deps;
   const p = PROBE[d.lang], draft = d.mode === 'full' ? getVoiceDraft(d.lang, PROBE.version) : null;
@@ -58,7 +58,7 @@ function finish(beginner = false) {
     patchVoiceCheck(d.lang, { words: r.words, sounds: r.sounds, levels: buildLevels({ ...last, words: r.words, sounds: r.sounds }, d.lang) });
   } else if (any) { saveVoiceCheck(d.lang, { probe: PROBE.version, day: today(), ...r, levels: buildLevels(r, d.lang) }); markDayDone(); }
   if (beginner) { saveVoiceSkipped(d.lang); saveVoiceDraft(d.lang, null); }
-  location.hash = beginner ? `#/${d.lang}/${d.firstUnit}` : any ? `#/${d.lang}/voice` : `#/${d.lang}`;
+  location.hash = beginner ? d.beginnerHref : any ? d.doneHref : `#/${d.lang}`;
 }
 
 // ---------- listening ----------
@@ -75,7 +75,7 @@ function hum() {
   d.player.hum(tpl.raw, tpl.totalDur * d.driver.unitSec, Math.min(300, Math.max(90, getVoiceHz() || 150)));
   if (!s.q.heard) { s.q.heard = true; paint(); }
 }
-function curve(tpl) {
+export function curve(tpl) {
   const n = tpl.st.length, y = (v) => 30 - Math.max(-5.5, Math.min(5.5, v)) * 4.2;
   return `<svg class="ear-curve" viewBox="0 0 120 60" aria-hidden="true">${tpl.edges.slice(1).map(([e]) => `<line x1="${6 + e * 108}" y1="4" x2="${6 + e * 108}" y2="56"/>`).join('')}<polyline points="${Array.from(tpl.st, (v, i) => `${(6 + (108 * i) / (n - 1)).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}"/></svg>`;
 }
