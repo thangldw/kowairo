@@ -46,3 +46,16 @@ phrasesOf('en/07.mp3').forEach(([a, b], i) => {
   execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-ss', String(units[a][1] - 0.05), '-to', String(units[b - 1][2] + 0.05), '-i', join(ROOT, 'audio/shadow/en/07.mp3'),
     '-af', 'adelay=300,apad=pad_dur=2', '-ar', String(SR), '-ac', '1', join(out, `voice-en07-${i}.wav`)]);
 });
+
+// Takes for the blocks that need the models: the voices that come with macOS say the words and the
+// reading passages. They show that the path works, not how well people are scored.
+if (process.platform === 'darwin') {
+  const { PASSAGES } = await import('../src/data/passages.js');
+  const speak = (name, voice, text) => {
+    execFileSync('say', ['-v', voice, '-o', join(out, `${name}.aiff`), text]);
+    execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', join(out, `${name}.aiff`), '-ar', '48000', '-ac', '1', '-af', 'adelay=300,apad=pad_dur=2', join(out, `${name}.wav`)]);
+  };
+  const passage = (lang) => PASSAGES[lang].map((s) => s.words.map(([t, , after = '']) => t + after).join(lang === 'en' ? ' ' : '')).join(' ');
+  for (const [name, voice, text] of [['ja-ashita0', 'Kyoko', '明日'], ['ja-ame-hll', 'Kyoko', '雨が'], ['en-word', 'Samantha', 'important'], ['zh-word', 'Tingting', '工作'],
+    ['read-ja', 'Kyoko', passage('ja')], ['read-en', 'Samantha', passage('en')], ['read-zh', 'Tingting', passage('zh')]]) speak(name, voice, text);
+}

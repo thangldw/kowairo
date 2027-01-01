@@ -18,7 +18,7 @@ const isWebRoot = (dir) => typeof dir === 'string' && ['index.html', 'sw.js', 's
 const roots = () => { const s = readShell().source; return [...(isWebRoot(s) ? [s] : []), WEB, EXTRA]; };
 const find = (rel) => roots().map((root) => path.normalize(path.join(root, rel)).startsWith(root + path.sep) && path.normalize(path.join(root, rel))).find((f) => f && fs.existsSync(f) && fs.statSync(f).isFile());
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
-  '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.onnx': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
+  '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.onnx': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'kowairo', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
 

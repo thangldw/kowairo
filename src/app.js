@@ -26,7 +26,7 @@ import { leaveInterpret, renderInterpret } from './ui/interpret-screen.js';
 import { PACKS } from './data/packs.js';
 import { MODELS as CREDIT_MODELS, LIBRARIES, DATA } from './data/credits.js';
 import { nativeCredits } from './audio/native.js';
-import { VI_ERRORS } from './data/vi-errors.js';
+import { L1_ERRORS, L1_PANEL, L1S, zhSoundLabel } from './data/l1.js';
 import { leaveStory, renderStory } from './ui/story-screen.js';
 import { leaveHandsfree, renderHandsfree } from './ui/handsfree-screen.js';
 import { mouthSvg, playMouth } from './ui/mouth.js';
@@ -50,9 +50,16 @@ import { nPVI, vowelOnsets } from './scoring/rhythm.js';
 import { addDays, SESSION_SIZE, buildCheck, buildLevelTest, buildFixQueue, buildQueue, buildSoundDrill, buildSoundCover, planPace, goalSession, weeklyTotals, LEVEL_PASS, levelResult, weakestSkill } from './session.js';
 import { PROBE } from './data/probe.js';
 import { compareChecks, nextRecheck } from './scoring/recheck.js';
-import { applyUiPref, getUiPref, saveUiPref, getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getTodayTakes, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory, getVoicePref, saveVoicePref, backupHash, getSyncMeta, saveSyncMeta, syncAction, guessLang, profileBoard, getStories, saveStory, getStoryDone, saveStoryDone, getVoiceChecks, getVoiceSkipped } from './store.js';
+import { applyUiPref, getUiPref, saveUiPref, getLang, getLevelPasses, getLog, getSoundScoring, saveSoundScoring, getProgress, getSkills, getStreak, getTodayTakes, getVoiceHz, markDayDone, saveAttempt, saveLang, saveLevelPass, saveSkills, saveVoiceHz, today, exportBackup, importBackup, getSoundTally, saveSoundResults, getDaily, getMine, addMine, removeMine, getGoal, saveGoal, getProfiles, addProfile, switchProfile, renameProfile, removeProfile, getDictation, saveDictation, getIndexHistory, getVoicePref, saveVoicePref, backupHash, getSyncMeta, saveSyncMeta, syncAction, guessLang, profileBoard, getStories, saveStory, getStoryDone, saveStoryDone, getVoiceChecks, getVoiceSkipped, getL1, saveL1, getLab, saveLabAnswer, addLabWords, saveLabRound, getReadings, saveReading } from './store.js';
 import { drawChart } from './ui/chart.js';
-import { ICON, QUALITY_TEXT, micErrorText } from './ui/common.js';
+import { sparkline } from './ui/spark.js';
+import { leaveLab, renderLab } from './ui/lab-screen.js';
+import { leaveReading, renderReading } from './ui/reading-screen.js';
+import { judgeVoice, passageTarget, runLong } from './voice-check.js';
+import { PASSAGES } from './data/passages.js';
+import { LABS } from './data/lab/index.js';
+import { isSteady, practiceItem } from './lab.js';
+import { dayLabel, ICON, QUALITY_TEXT, micErrorText } from './ui/common.js';
 import { compactHtml, esc, headText, shortLabel, ttsText, wordHtml } from './ui/notation.js';
 import { leaveShadow, renderShadow, repaintShadow } from './ui/shadow-screen.js';
 
@@ -101,17 +108,33 @@ function syncNumbers(lang) {
   return g;
 }
 
+// Words missed in the practice labs: one more virtual group, so they are spoken, scored and reviewed.
+function syncLab(lang) {
+  const lesson = LESSONS[lang];
+  let g = lesson.groups.find((x) => x.id === 'lab');
+  if (!g) { g = { id: 'lab', title: 'Từ cần nói lại', concept: [''], items: [] }; lesson.groups.push(g); }
+  g.items = getLab(lang).say.map((key) => practiceItem(lang, LABS[lang], key)).filter(Boolean);
+  return g;
+}
+
 function parseHash() {
-  const [lang, groupId, idx] = location.hash.replace(/^#\/?/, '').split('/');
+  // The 30-second reading was published at #/voice.
+  const [lang, groupId, idx] = location.hash.replace(/^#\/?/, '').replace(/^voice$/, 'reading').split('/');
+  if (lang === 'lab') {
+    Object.assign(state, { screen: 'lab', group: null, session: null, lang: getLang() || state.lang, lab: { which: groupId, sub: idx } });
+    if (!getLang()) state.screen = 'welcome';
+    else if (!LABS[state.lang]?.[groupId]) state.screen = 'home';
+    return;
+  }
   if (lang === 'welcome') { state.screen = 'welcome'; state.group = null; state.session = null; return; }
-  if (lang === 'shadow' || lang === 'free' || lang === 'talk' || lang === 'dictation' || lang === 'interpret' || lang === 'handsfree' || lang === 'story' || lang === 'about' || lang === 'settings') { state.screen = lang; state.group = null; state.lang = getLang() || state.lang; return; }
+  if (lang === 'shadow' || lang === 'free' || lang === 'talk' || lang === 'dictation' || lang === 'interpret' || lang === 'handsfree' || lang === 'story' || lang === 'reading' || lang === 'about' || lang === 'settings') { state.screen = lang; state.group = null; state.lang = getLang() || state.lang; return; }
   // A language in the URL is an explicit choice and is remembered; otherwise use the stored one.
   if (LANGS.includes(lang)) saveLang(lang);
   const chosen = getLang();
   state.session = null;
   if (!chosen) { state.screen = 'welcome'; state.group = null; return; }
   state.lang = chosen;
-  if (LESSONS[state.lang]) { syncMine(state.lang); syncNumbers(state.lang); }
+  if (LESSONS[state.lang]) { syncMine(state.lang); syncNumbers(state.lang); syncLab(state.lang); }
   const testLevel = groupId?.startsWith('test-') ? LESSONS[state.lang].levels.find((l) => `test-${l.id}` === groupId) : null;
   const soundKey = groupId?.startsWith('snd~') ? decodeURIComponent(groupId.slice(4)) : null;
   if (groupId === 'today' || groupId === 'check' || groupId === 'fix' || testLevel || soundKey) {
@@ -121,8 +144,9 @@ function parseHash() {
       const weak = weakestSkill(getSkills(state.lang));
       // Items that train a weak sound are pulled forward too, when per-sound scoring has found some.
       const lang = state.lang, weakKeys = getSoundScoring(lang) ? weakSounds(getSoundTally(lang)).map((w) => w.key) : [];
-      const prefer = weak || weakKeys.length
-        ? (item) => (weak && !item.kind && keysOf(item).includes(weak)) || (weakKeys.length > 0 && soundKeysOf(lang, item).some((k) => weakKeys.includes(k)))
+      // So are the words missed in the practice labs.
+      const prefer = weak || weakKeys.length || getLab(lang).say.length
+        ? (item) => item.lab || (weak && !item.kind && keysOf(item).includes(weak)) || (weakKeys.length > 0 && soundKeysOf(lang, item).some((k) => weakKeys.includes(k)))
         : null;
       const queue = testLevel ? buildLevelTest(testLevel, today())
         // With per-sound scoring on, the check also samples the sound inventory (words that between them cover the most sounds).
@@ -145,7 +169,7 @@ function parseHash() {
   }
   if (['voice', 'library', 'measure', 'sentence', 'ear'].includes(groupId)) { state.screen = groupId; state.group = null; state.sub = idx || ''; return; }
   state.group = LESSONS[state.lang].groups.find((g) => g.id === groupId) || null;
-  state.screen = !state.group ? 'home' : idx === undefined || idx === '' ? 'lesson' : 'practice';
+  state.screen = !state.group ? 'home' : idx === undefined || idx === '' || !state.group.items.length ? 'lesson' : 'practice';
   state.idx = state.group ? Math.min(state.group.items.length - 1, Math.max(0, Number(idx) || 0)) : 0;
 }
 
@@ -162,6 +186,8 @@ function route() {
   leaveHandsfree();
   leaveMeasure();
   leaveSentence();
+  leaveLab();
+  leaveReading();
   parseHash();
   Object.assign(state, { phase: 'idle', outcome: null, take: null, error: null, rated: null, ear: null, sounds: null });
   if (state.screen === 'shadow') renderShadow($app, { recorder, player, lang: state.lang, backHref: `#/${state.lang}/library` });
@@ -173,6 +199,29 @@ function route() {
     const items = [...new Set([...lesson.groups.find((g) => g.id === 'mine').items, ...queue])];
     renderHandsfree($app, { player, lang, backHref: `#/${lang}/library`, items, textOf: (it) => ttsText(lang, it),
       say: (it) => { const n = nativeFor(lang, it.id); return n ? player.playUrl(nativeUrl(n)) : player.speakAsync(ttsText(lang, it), d.ttsLang); } });
+  }
+  else if (state.screen === 'lab') {
+    const lang = state.lang, d = DRIVERS[lang];
+    renderLab($app, { player, lang, htmlLang: htmlLang(lang), ttsLang: d.ttsLang, backHref: `#/${lang}/library`, lab: LABS[lang], ...state.lab,
+      hz: () => Math.min(300, Math.max(90, getVoiceHz() || 150)), stats: () => getLab(lang).stats,
+      saveAnswer: (key, ok) => saveLabAnswer(lang, key, ok),
+      // Returns the address where the first of these words is spoken. A planned session that already
+      // points into the list is dropped, since the list has just changed under it.
+      toSpeak: (keys) => {
+        addLabWords(lang, keys);
+        const at = syncLab(lang).items.findIndex((it) => it.id === practiceItem(lang, LABS[lang], keys[0])?.id);
+        if (plan?.queue.some((e) => e.unitId === 'lab')) plan = null;
+        return at < 0 ? null : practiceHref(lang, 'lab', at);
+      },
+      finish: (which, right, total) => { saveLabRound(lang, which, right, total); markDayDone(); } });
+  }
+  else if (state.screen === 'reading') {
+    const lang = state.lang;
+    renderReading($app, { recorder, player, lang, htmlLang: htmlLang(lang), ttsLang: DRIVERS[lang].ttsLang, backHref: `#/${lang}/library`, passage: PASSAGES[lang], l1: getL1(),
+      supported: supports(lang), ready: () => getSoundScoring(lang), megabytes: MODELS[lang].megabytes, ownModel: lang === 'zh' && !MODELS.zh.repo, bundled: BUNDLED,
+      enable: (onProgress) => enableSounds(lang, onProgress), history: () => getReadings(lang), score: (x, onPiece) => scoreReading(lang, x, onPiece),
+      // Weak sounds that some course items contain have a drill; the address names the sound.
+      drillHref: (key) => (LESSONS[lang].groups.some((g) => g.items.some((it) => soundKeysOf(lang, it).includes(key))) ? `#/${lang}/snd~${encodeURIComponent(key)}/0` : null) });
   }
   else if (state.screen === 'about') renderAbout();
   else if (state.screen === 'settings') renderSettings();
@@ -294,6 +343,12 @@ function soundsCardHtml(lang) {
     </section>`;
 }
 
+// Downloads the phoneme model of a language and turns per-sound scoring on.
+async function enableSounds(lang, onProgress) {
+  await loadEngine(lang, onProgress);
+  saveSoundScoring(lang, true);
+}
+
 function wireSoundsCard() {
   const btn = document.getElementById('sounds-toggle'), lang = state.lang;
   if (!btn) return;
@@ -307,8 +362,7 @@ function wireSoundsCard() {
     btn.disabled = true; bar.hidden = false;
     status.textContent = 'Đang tải model…';
     try {
-      await loadEngine(lang, (got, total) => { bar.value = total ? got / total : 0; status.textContent = `Đang tải model: ${Math.round(got / 1e6)}${total ? ` / ${Math.round(total / 1e6)}` : ''} MB`; });
-      saveSoundScoring(lang, true);
+      await enableSounds(lang, (got, total) => { bar.value = total ? got / total : 0; status.textContent = `Đang tải model: ${Math.round(got / 1e6)}${total ? ` / ${Math.round(total / 1e6)}` : ''} MB`; });
       if (state.screen === 'voice' && state.lang === lang) renderVoiceTab();
     } catch (e) {
       btn.disabled = false; bar.hidden = true;
@@ -490,6 +544,8 @@ function wireLook() {
   if (!theme) return;
   const save = () => { saveUiPref({ theme: theme.value, text: text.value }); paintChart(); };
   theme.addEventListener('change', save); text.addEventListener('change', save);
+  // Mandarin feedback (notes, tips, hard sounds) is given in this language; the rest stays Vietnamese.
+  document.getElementById('ui-l1')?.addEventListener('change', (e) => saveL1(e.target.value));
 }
 
 function wireVoice() {
@@ -582,14 +638,17 @@ function weakSoundsHtml(lang) {
     <p class="hint">Buổi luyện hằng ngày cũng ưu tiên các từ chứa những âm này.</p></section>`;
 }
 
-// Sounds Vietnamese speakers are known to find hard, each opening a drill on words that contain it.
+// Sounds that speakers of the learner's first language are known to find hard, each opening a drill
+// on words that contain it. Written in that first language.
 function viErrorsHtml(lang) {
-  if (!supports(lang) || !getSoundScoring(lang)) return '';
-  return `<details class="weak-sounds vi-errors"><summary>Âm người Việt hay sai</summary>
-    <ul>${VI_ERRORS[lang].map((e) => `<li><span class="ws-label" lang="${htmlLang(lang)}">${esc(soundLabel(lang, e.key))}</span>
+  const l1 = getL1(), list = L1_ERRORS[l1]?.[lang], ui = L1_PANEL[l1];
+  if (!list || !supports(lang) || !getSoundScoring(lang)) return '';
+  const label = (key) => (lang === 'zh' ? zhSoundLabel(l1, key) : soundLabel(lang, key));
+  return `<details class="weak-sounds vi-errors" lang="${l1}"><summary>${esc(ui.title)}</summary>
+    <ul>${list.map((e) => `<li><span class="ws-label" lang="${htmlLang(lang)}">${esc(label(e.key))}</span>
       <span class="ws-rate">${esc(e.why)}</span>
-      <a class="start alt small" href="#/${lang}/snd~${encodeURIComponent(e.key)}/0">Luyện</a></li>`).join('')}</ul>
-    <p class="hint">Danh sách theo tài liệu giảng dạy, không phải đo từ giọng bạn. Khi mục "Âm bạn hay sai" đã có dữ liệu thì ưu tiên mục đó.</p></details>`;
+      <a class="start alt small" href="#/${lang}/snd~${encodeURIComponent(e.key)}/0">${esc(ui.drill)}</a></li>`).join('')}</ul>
+    <p class="hint">${esc(ui.note)}</p></details>`;
 }
 
 // Takes a day that fill the ring on the daily card: about two short sessions.
@@ -614,6 +673,22 @@ function todayFacts() {
     practised: Object.keys(getProgress(lang)).length > 0, week: Array.from({ length: 7 }, (_, i) => !!log[addDays(today(), i - 6)] || (i === 6 && getStreak().doneToday)),
     weakSound: weak ? { label: soundLabel(lang, weak.key), href: `#/${lang}/snd~${encodeURIComponent(weak.key)}/0` } : null,
     wordTemplate: buildTemplate(d.units(sample, d.expectedId(sample)), N_POINTS, d.smoothing) };
+}
+
+// The practice labs (tapping only, no microphone) and the 30-second reading, as rows of the library.
+function labsHtml(lang) {
+  const labs = LABS[lang], { stats, say } = getLab(lang), last = getReadings(lang).at(-1);
+  const row = (href, title, desc, count = '') => `
+          <a class="group" href="${href}"><span class="group-text"><span class="group-title">${esc(title)}</span><span class="group-desc">${esc(desc)}</span></span>${count ? `<span class="group-count">${count}</span>` : ''}</a>`;
+  const lab = (which) => {
+    const { title, lead, groups } = labs[which], steady = groups.filter((g) => isSteady(stats[`${which}/${g.id}`])).length;
+    return row(`#/lab/${which}`, title, lead, `${steady}/${groups.length} nhóm vững`);
+  };
+  return `<section class="level" id="labs"><h2>Phòng luyện</h2>
+        <p class="level-goal">${esc(labs.sound.title)} và ${esc(labs.beat.title.toLowerCase())}: mỗi lượt 10 câu, chỉ nghe và chạm, không cần micro.</p>
+        <div class="groups">${lab('sound')}${lab('beat')}
+          ${say.length ? row(`#/${lang}/lab`, 'Từ cần nói lại', 'Những từ bạn chọn sai trong phòng luyện, giờ đọc thành tiếng.', `${say.length} từ`) : ''}
+          ${row('#/reading', 'Đọc một đoạn 30 giây', last ? `Lần gần nhất (${dayLabel(last.day)}): app nghe đúng ${last.score}% số âm.` : 'Đọc to một đoạn ngắn, app chỉ ra những âm làm lộ giọng của bạn. Cần micro.')}</div></section>`;
 }
 
 function renderHome() {
@@ -678,6 +753,7 @@ function renderLibrary() {
   $app.innerHTML = `
     <main class="shell" id="library"><div class="wrap">${top()}
       <h1>Thư viện</h1>
+      ${labsHtml(state.lang)}
       <section class="level">
         <h2>Nghe nói tự do</h2>
         <div class="groups">
@@ -758,6 +834,7 @@ function renderSettings() {
       <details class="note look">
         <summary>Giao diện</summary>
         <p class="backup-row"><label>Màu nền <select id="ui-theme">${[['system', 'Theo máy'], ['light', 'Sáng'], ['dark', 'Tối']].map(([v, l]) => `<option value="${v}" ${getUiPref().theme === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label>Tiếng mẹ đẻ / 母語 / First language <select id="ui-l1">${Object.entries(L1S).map(([v, l]) => `<option value="${v}" lang="${v}" ${getL1() === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <label>Cỡ chữ <select id="ui-text">${[['normal', 'Vừa'], ['large', 'Lớn'], ['xlarge', 'Rất lớn']].map(([v, l]) => `<option value="${v}" ${getUiPref().text === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></p>
       </details>
       ${'speechSynthesis' in window ? `<details class="note voice-pref">
@@ -823,25 +900,13 @@ function renderWelcome() {
           </a>`).join('')}
       </nav>
       <p class="hint">Giọng nói được phân tích ngay trên máy và không gửi đi đâu. Không cần tài khoản.</p>
+      <p class="backup-row"><label>Tiếng mẹ đẻ / 母語 / First language <select id="ui-l1">${Object.entries(L1S).map(([v, l]) => `<option value="${v}" lang="${v}" ${getL1() === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></p>
+      <p class="hint">Nhận xét phát âm tiếng Trung theo tiếng mẹ đẻ. 中国語の発音コメントは母語で表示。Mandarin feedback is shown in your first language.</p>
     </main>`;
+  document.getElementById('ui-l1').addEventListener('change', (e) => saveL1(e.target.value));
 }
 
 // ---------- lesson intro ----------
-
-// Small drawing of the pitch movement an item asks for.
-function sparkline(lang, item) {
-  if (item.kind === 'listen' || item.kind === 'focus' || item.kind === 'chunk') return '';
-  if (item.kind === 'terminal') {
-    const up = item.expect === 'rise' || item.expect === 'raised';
-    return `<svg class="spark" viewBox="0 0 100 36" aria-hidden="true"><path d="M6 20 H62 L94 ${up ? 6 : 32}" /></svg>`;
-  }
-  const d = DRIVERS[lang];
-  const tpl = buildTemplate(d.units(item, d.expectedId(item)), 40, d.smoothing);
-  const y = (st) => (18 - Math.max(-5.5, Math.min(5.5, st)) * 2.7).toFixed(1);
-  const pts = Array.from(tpl.st, (st, i) => `${(4 + (i * 92) / 39).toFixed(1)},${y(st)}`).join(' ');
-  const ticks = tpl.edges.slice(1).map(([e]) => `<line x1="${(4 + e * 92).toFixed(1)}" y1="3" x2="${(4 + e * 92).toFixed(1)}" y2="33" />`).join('');
-  return `<svg class="spark" viewBox="0 0 100 36" aria-hidden="true">${ticks}<polyline points="${pts}" /></svg>`;
-}
 
 function itemCard(lang, group, item, idx, progress) {
   const mem = memoryState(progress[item.id]);
@@ -856,17 +921,23 @@ function itemCard(lang, group, item, idx, progress) {
 }
 
 function renderNumbers() {
-  const lang = state.lang, group = syncNumbers(lang), progress = getProgress(lang);
+  renderWordList(syncNumbers(state.lang), 'Mười hai mục mới mỗi ngày: nhìn con số, đọc thành tiếng, rồi nghe mẫu và xem app chấm từng âm. Đây là phần dễ vấp nhất khi làm việc, vì cách đọc có nhiều ngoại lệ.');
+}
+
+// A virtual group as a plain list of cards, one per item.
+function renderWordList(group, about) {
+  const lang = state.lang, progress = getProgress(lang);
   $app.innerHTML = `
     <div class="practice">
       <header class="bar"><a class="bar-back" href="#/${lang}/library" aria-label="Về Thư viện">${ICON.prev}</a><span class="bar-title">${esc(group.title)}</span><span></span></header>
       <main class="lesson">
         <h1>${esc(group.title)}</h1>
-        <p class="lesson-kind">Mười hai mục mới mỗi ngày: nhìn con số, đọc thành tiếng, rồi nghe mẫu và xem app chấm từng âm. Đây là phần dễ vấp nhất khi làm việc, vì cách đọc có nhiều ngoại lệ.</p>
+        <p class="lesson-kind">${about}</p>
+        ${group.items.length ? '' : '<p class="hint">Chưa có mục nào.</p>'}
         <ul class="mine-list">${group.items.map((it, i) => `
-          <li><a class="card wide" href="${practiceHref(lang, 'numbers', i)}">
+          <li><a class="card wide" href="${practiceHref(lang, group.id, i)}">
             <span class="card-top"><span class="mem mem-${memoryState(progress[it.id])}"></span><span class="card-vi">${esc(it.vi)}</span></span>
-            <span class="card-head long">${esc(it.text)}</span></a></li>`).join('')}</ul>
+            <span class="card-head long" lang="${htmlLang(lang)}">${esc(headText(lang, it))}</span></a></li>`).join('')}</ul>
       </main>
     </div>`;
 }
@@ -925,6 +996,7 @@ function renderLesson() {
   const { lang, group } = state;
   if (group.id === 'mine') return renderMine();
   if (group.id === 'numbers') return renderNumbers();
+  if (group.id === 'lab') return renderWordList(syncLab(lang), 'Những từ bạn chọn sai trong các phòng luyện, hoặc đã bấm "Nói thử". Đọc thành tiếng để nhớ lâu; app cũng đưa chúng vào buổi hôm nay.');
   const level = LESSONS[lang].levels.find((l) => l.units.includes(group));
   const progress = getProgress(lang);
   const firstOpen = Math.max(0, group.items.findIndex((it) => !progress[it.id]?.passed));
@@ -1531,7 +1603,7 @@ const SOUNDS = {
   zh: {
     target: spokenPinyin,
     score: (o, vocab, target, ctx) => {
-      const r = scoreMandarin(o.logp, o.frames, o.vocabSize, vocab, target);
+      const r = scoreMandarin(o.logp, o.frames, o.vocabSize, vocab, target, { l1: getL1() });
       if (r && ctx.prosody) {
         const t = r.syllables.map((x) => x.tone);
         // A syllable whose final was heard as another sound has no tone to judge: leave the take undecided.
@@ -1540,7 +1612,7 @@ const SOUNDS = {
           detectedId: r.syllables.map((x, k) => (ctx.item.tones[k] === 0 ? 0 : x.tone === 'wrong' ? x.heardTone : ctx.item.tones[k])).join('') };
       }
       if (ctx) ctx.results = soundResults('zh', r);
-      return r && r.syllables.map((x) => ({ shown: x.shown, verdict: x.verdict, note: x.notes.join(', ') }));
+      return r && r.syllables.map((x) => ({ shown: x.shown, verdict: x.verdict, note: [x.notes.join(', '), ...x.tips].filter(Boolean).join('. ') }));
     },
     hint: 'Mỗi ô là một âm tiết: app xét âm đầu, vần và thanh riêng.',
   },
@@ -1569,6 +1641,21 @@ async function scoreSpoken(lang, x, reading) {
   const chips = SOUNDS[lang].score(await engine.run(x), engine.vocab, target, ctx) || null;
   saveSoundResults(lang, ctx.results);
   return chips;
+}
+
+// The 30-second reading: the whole passage is aligned at once, after the model has heard it in pieces.
+async function scoreReading(lang, x, onPiece) {
+  const engine = await loadEngine(lang), passage = PASSAGES[lang], { target } = passageTarget(lang, passage);
+  const o = await runLong(engine, x, PAD_SEC, onPiece), args = [o.logp, o.frames, o.vocabSize, engine.vocab, target];
+  const scored = lang === 'ja' ? scoreJapanese(...args) : lang === 'en' ? scoreEnglish(...args) : scoreMandarin(...args, { l1: getL1() });
+  const out = judgeVoice(lang, scored, passage, getL1());
+  if (out.problem) return out;
+  out.npvi = lang === 'en' ? nPVI(vowelOnsets(o.logp, o.frames, o.vocabSize, engine.vocab)) : null;
+  out.previous = getReadings(lang).at(-1) || null;
+  saveSoundResults(lang, out.results);
+  saveReading(lang, { day: today(), score: out.score });
+  markDayDone();
+  return out;
 }
 
 // Adds a sentence to "Câu của tôi" (reading from on-device g2p); used by conversation corrections.

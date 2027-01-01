@@ -3,7 +3,7 @@
 // on the second load. ASSETS and VERSION are written by `npm run sw` (tools/sync-sw.mjs):
 // VERSION is a hash of the precached files, so do not edit either by hand.
 
-const VERSION = 'kowairo-44a659e11a';
+const VERSION = 'kowairo-bdc596365a';
 const ASSETS = [
   './',
   'index.html',
@@ -28,15 +28,24 @@ const ASSETS = [
   'src/data/foundation.js',
   'src/data/index.js',
   'src/data/ja.js',
+  'src/data/l1.js',
+  'src/data/lab/en-pron.js',
+  'src/data/lab/en.js',
+  'src/data/lab/index.js',
+  'src/data/lab/ja.js',
+  'src/data/lab/make.js',
+  'src/data/lab/zh.js',
   'src/data/make.js',
   'src/data/melody.js',
   'src/data/mouth-map.js',
   'src/data/numbers.js',
   'src/data/packs.js',
+  'src/data/passages.js',
   'src/data/phrases.js',
   'src/data/probe.js',
   'src/data/scripts.js',
   'src/data/sentences.js',
+  'src/data/sound-how.js',
   'src/data/stories.js',
   'src/data/vi-errors.js',
   'src/data/zh.js',
@@ -57,6 +66,7 @@ const ASSETS = [
   'src/fonts/bvp-vietnamese-600.woff2',
   'src/fonts/bvp-vietnamese-700.woff2',
   'src/g2p/index.js',
+  'src/lab.js',
   'src/lang/kana.js',
   'src/phoneme/align.js',
   'src/phoneme/calib.js',
@@ -96,20 +106,24 @@ const ASSETS = [
   'src/ui/free-screen.js',
   'src/ui/handsfree-screen.js',
   'src/ui/interpret-screen.js',
+  'src/ui/lab-screen.js',
   'src/ui/mascot.js',
   'src/ui/measure-screen.js',
   'src/ui/melody.js',
   'src/ui/mouth.js',
   'src/ui/nav.js',
   'src/ui/notation.js',
+  'src/ui/reading-screen.js',
   'src/ui/sentence-screen.js',
   'src/ui/sentence-take.js',
   'src/ui/shadow-screen.js',
+  'src/ui/spark.js',
   'src/ui/story-screen.js',
   'src/ui/talk-screen.js',
   'src/ui/today-screen.js',
   'src/ui/voice-screen.js',
   'src/vendor/opencc-t2cn.js',
+  'src/voice-check.js',
 ];
 
 self.addEventListener('install', (e) => {

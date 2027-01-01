@@ -176,7 +176,7 @@ with sync_playwright() as p:
         early = page.locator('.change').count()
         # Move that check and its recording 31 days back.
         page.evaluate("""async () => {
-            const k = 'kowairo.progress.v1', d = JSON.parse(localStorage[k]), c = d.voice.en[0], was = c.day, t = new Date(); t.setDate(t.getDate() - 31);
+            const k = 'kowairo.progress.v1', d = JSON.parse(localStorage[k]), c = d.checks.en[0], was = c.day, t = new Date(); t.setDate(t.getDate() - 31);
             c.day = t.toLocaleDateString('sv'); c.levels.ear = 1; c.ears = [false, false, false, false]; localStorage[k] = JSON.stringify(d);
             const db = await new Promise((ok) => { const r = indexedDB.open('kowairo-takes', 1); r.onsuccess = () => ok(r.result); });
             const s = db.transaction('takes', 'readwrite').objectStore('takes');
@@ -398,8 +398,8 @@ with sync_playwright() as p:
         for lang, unit in (('ja', 'f2'), ('zh', 'f2'), ('en', 'f1')):
             page.goto(BASE + f'#/{lang}/library')
             page.wait_for_selector('.level-goal')
-            goals, tests = page.locator('.level-goal').count(), page.locator('.level-test').count()
-            first = page.locator('.level h2').nth(1).inner_text()
+            goals, tests = page.locator('.level:not(#labs) .level-goal').count(), page.locator('.level-test').count()
+            first = page.locator('.level:not(#labs) h2').nth(1).inner_text()
             page.screenshot(path=f'{SHOTS}/levels-{lang}.png', full_page=True)
             page.goto(BASE + f'#/{lang}/{unit}/1')
             page.wait_for_selector('#rec')
@@ -445,6 +445,32 @@ with sync_playwright() as p:
         ok = len(seen) == 3 and 'Nhấn' in seen[0][1] and 'Ngắt 1 chỗ' in seen[1][1] and all(t[2] for t in seen) and not errs
         print(f"{'PASS' if ok else 'FAIL'} sentence drills: {seen} {errs}")
         if not ok: failures.append(('sentence', errs))
+        b.close()
+
+    # Practice labs from the library: a whole round per lab, the missed words handed on to speaking.
+    if mine():
+        b, page, errs = launch('ja-accent1')
+        seen = []
+        for lang in ('en', 'ja', 'zh'):
+            for which in ('sound', 'beat'):
+                page.goto(BASE + f'#/{lang}/library'); page.wait_for_selector(f'#labs a[href="#/lab/{which}"]')
+                page.click(f'#labs a[href="#/lab/{which}"]'); page.wait_for_selector('#lab-groups')
+                page.click('.lab-start a.start')
+                for i in range(10):
+                    page.wait_for_selector('.lab-round'); n = int(page.get_attribute('#lab', 'data-answer')); options = page.locator('[data-pick]').count()
+                    page.click(f'[data-pick="{n if i else (n + 1) % options}"]')   # the first answer is wrong
+                    page.wait_for_selector('.lab-why[data-ok]'); page.click('#lab-next')
+                page.wait_for_selector('#lab-result'); right = page.get_attribute('#lab-result', 'data-right')
+                page.click('#lab-speak'); page.wait_for_selector('#rec')
+                page.goto(BASE + f'#/{lang}/library'); page.wait_for_selector(f'#labs a[href="#/{lang}/lab"]')
+                wide = page.evaluate('document.documentElement.scrollWidth')
+                seen.append((lang, which, right, wide))
+            page.screenshot(path=f'{SHOTS}/library-{lang}.png', full_page=True)
+        page.goto(BASE + '#/voice'); page.wait_for_selector('#reading #voice-setup')      # the published address
+        page.screenshot(path=f'{SHOTS}/reading.png', full_page=True)
+        ok = all(r == '9' and w == 390 for _, _, r, w in seen) and len(seen) == 6 and not errs
+        print(f"{'PASS' if ok else 'FAIL'} practice labs: {seen} {errs}")
+        if not ok: failures.append(('labs', errs))
         b.close()
 
     # Free speaking: a delivery report from a real spoken clip. Mouth diagrams. Ear training on sound pairs.
@@ -494,8 +520,10 @@ with sync_playwright() as p:
             threading.Thread(target=msrv.serve_forever, daemon=True).start()
             M = f'http://localhost:{PORT + 1}/'
             Q = f'?ort={M}ort/&hf={M}hf/&zh={M}zhm/&tjs={M}tjs/&g2p={M}g2p/'
+            ZH = os.path.exists(f'{MODELS}/zhm/model_q4.onnx')   # made on the learner's machine, never downloaded
             # A native speaker's clip of one app word per language: asked for that word, then for another.
             for lang, wav, mb, right, other in (('ja', 'ja-ashita0', '63', 'i3/7', 'f1/9'), ('en', 'en-word', '197', 'i1/1', 'i1/0'), ('zh', 'zh-word', '241', 'i1/4', 'i1/0')):
+                if lang == 'zh' and not ZH: print('SKIP sounds zh: no Mandarin model'); continue
                 b, page, errs = launch(wav)
                 page.goto(BASE + Q + f'#/{lang}/voice')
                 page.wait_for_selector('#sounds-toggle')
@@ -542,6 +570,22 @@ with sync_playwright() as p:
             print(f"{'PASS' if ok else 'FAIL'} voice check words: {n} words, {text!r} {errs}")
             if not ok: failures.append(('voice-words', errs))
             b.close()
+            # The 30-second reading: a voice reads the passage; its score is kept apart from the voice check.
+            for lang in ('en', 'ja', 'zh'):
+                if lang == 'zh' and not ZH: print('SKIP reading zh: no Mandarin model'); continue
+                if not os.path.exists(f'{WAVS}/read-{lang}.wav'): print(f'SKIP reading {lang}: no recording'); continue
+                b, page, errs = launch(f'read-{lang}')
+                page.goto(BASE + Q + f'#/{lang}/library'); page.click('#labs a[href="#/reading"]')
+                page.click('#voice-enable'); page.wait_for_selector('#reading #rec', timeout=180000)
+                page.click('#rec'); page.wait_for_selector('#voice-result, #voice-error', timeout=240000)
+                score = int(page.get_attribute('#voice-result', 'data-score')) if page.locator('#voice-result').count() else page.inner_text('#voice-error')
+                page.screenshot(path=f'{SHOTS}/reading-{lang}.png', full_page=True)
+                page.goto(BASE + Q + f'#/{lang}/voice'); page.wait_for_selector('#voice')
+                empty = page.locator('.axes').count() == 0
+                ok = isinstance(score, int) and score > 60 and empty and not errs
+                print(f"{'PASS' if ok else 'FAIL'} reading {lang}: score {score}, voice check untouched {empty} {errs}")
+                if not ok: failures.append(('reading', lang, errs))
+                b.close()
             # Japanese accent from the model: a native あめを said high-low-low (JSUT phrase_116), asked
             # as 雨が (accent 1, the pattern said) and as 飴が (accent 0, a different pattern).
             b, page, errs = launch('ja-ame-hll')

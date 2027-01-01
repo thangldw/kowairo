@@ -1,5 +1,6 @@
 // Practice history, kept on the device only.
 
+import { addStat } from './lab.js';
 import { boardRow, nextSchedule, nextStreak } from './session.js';
 
 const KEY = 'kowairo.progress.v1';
@@ -23,6 +24,16 @@ const writeProfiles = (p) => { try { localStorage.setItem(PROFILES_KEY, JSON.str
 const keyOf = (id) => (id === 'default' ? KEY : `${KEY}.${id}`);
 
 export const getProfiles = () => readProfiles();
+
+// The current profile's first language (vi, ja or en): the language of the Mandarin feedback.
+export function getL1() {
+  const p = readProfiles();
+  return p.list.find((x) => x.id === p.current)?.l1 || 'vi';
+}
+export function saveL1(l1) {
+  const p = readProfiles(), x = p.list.find((y) => y.id === p.current);
+  if (x && ['vi', 'ja', 'en'].includes(l1)) { x.l1 = l1; writeProfiles(p); }
+}
 export function addProfile(name) {
   const p = readProfiles(), id = `p${Date.now().toString(36)}`;
   p.list.push({ id, name: name.trim().slice(0, 24) || 'Người dùng' });
@@ -306,6 +317,35 @@ export function saveDictation(lang, file, score) {
   if (!(d[file] >= score)) { d[file] = Math.round(score * 100) / 100; write(data); }
 }
 
+// Practice labs: { stats: { 'sound/<group>': [right, total] }, say: [word keys to speak], rounds, best }.
+const MAX_LAB_WORDS = 20;
+export function getLab(lang) {
+  return { stats: {}, say: [], rounds: 0, best: {}, ...read().lab?.[lang] };
+}
+const editLab = (lang, fn) => {
+  const data = read(), lab = { stats: {}, say: [], rounds: 0, best: {}, ...data.lab?.[lang] };
+  fn(lab);
+  (data.lab ||= {})[lang] = lab;
+  write(data);
+};
+export const saveLabAnswer = (lang, group, ok) => editLab(lang, (lab) => { lab.stats[group] = addStat(lab.stats[group], ok); });
+// New words go to the end; past the limit the oldest leave.
+export const addLabWords = (lang, keys) => editLab(lang, (lab) => { lab.say = [...lab.say, ...keys.filter((k) => !lab.say.includes(k))].slice(-MAX_LAB_WORDS); });
+export const saveLabRound = (lang, which, right, total) => editLab(lang, (lab) => {
+  lab.rounds++;
+  lab.best[which] = Math.max(lab.best[which] || 0, Math.round((100 * right) / total));
+});
+
+// The 30-second reading: [{ day, score }] per language, newest last. A second check on the
+// same day replaces the first, so the list shows change over time.
+const MAX_READINGS = 12;
+export const getReadings = (lang) => (read().voice?.[lang] || []).filter((e) => e.score !== undefined);
+export function saveReading(lang, entry) {
+  const data = read(), list = (data.voice?.[lang] || []).filter((e) => e.levels || e.day !== entry.day);
+  (data.voice ||= {})[lang] = [...list, entry].slice(-MAX_READINGS);
+  write(data);
+}
+
 // Mini-stories: stories written by Claude (newest first, at most 20) and results per story id.
 export function getStories(lang) {
   return read().stories?.[lang] || [];
@@ -357,21 +397,24 @@ export function saveSoundScoring(lang, on) {
 
 // Voice checks per language, oldest first; the first one is the mark later checks are heard against.
 // { probe: version, day, ears, clips, words, sounds, free, levels } (see src/ui/measure-screen.js).
+// Kept under `checks`: `voice` belongs to the 30-second reading, whose entries hold only a score.
+// Checks made before the two were separated are still in `voice`.
+const checksIn = (data, lang) => data.checks?.[lang] || (data.voice?.[lang] || []).filter((e) => e.levels);
 export function getVoiceChecks(lang) {
-  return read().voice?.[lang] || [];
+  return checksIn(read(), lang);
 }
 
 export function saveVoiceCheck(lang, check) {
   const data = read();
-  ((data.voice ||= {})[lang] ||= []).push(check);
+  (data.checks ||= {})[lang] = [...checksIn(data, lang), check];
   if (data.voiceDraft) delete data.voiceDraft[lang];
   write(data);
 }
 
 // Adds to the latest check (the words are read later, once the phoneme model is on the device).
 export function patchVoiceCheck(lang, patch) {
-  const data = read(), last = data.voice?.[lang]?.at(-1);
-  if (last) { Object.assign(last, patch); write(data); }
+  const data = read(), list = checksIn(data, lang);
+  if (list.length) { Object.assign(list.at(-1), patch); (data.checks ||= {})[lang] = list; write(data); }
 }
 
 // A check left half-way can be picked up on the same day only, so one result never mixes two days.

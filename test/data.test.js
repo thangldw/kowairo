@@ -255,16 +255,25 @@ test('mini-stories: bundled stories are valid and every answer key is checkable'
   assert.equal(answerOk([], ['a']), false);
 });
 
-test('sounds Vietnamese speakers find hard: every key has words to drill', async () => {
-  const { VI_ERRORS } = await import('../src/data/vi-errors.js');
+test('sounds each first language finds hard: every key has words to drill', async () => {
+  const { L1_ERRORS, L1_PANEL, zhFix } = await import('../src/data/l1.js');
   const { LESSONS } = await import('../src/data/index.js');
   const { soundKeysOf } = await import('../src/scoring/sound-profile.js');
-  for (const lang of ['ja', 'zh', 'en']) {
-    const items = LESSONS[lang].groups.flatMap((g) => g.items).map((it) => soundKeysOf(lang, it));
-    for (const e of VI_ERRORS[lang]) {
-      assert.ok(e.why.length > 20, e.key);
-      assert.ok(items.filter((k) => k.includes(e.key)).length >= 2, `${lang} ${e.key}`);
+  const { readFileSync } = await import('node:fs');
+  for (const [l1, byLang] of Object.entries(L1_ERRORS)) {
+    assert.ok(L1_PANEL[l1], l1);
+    for (const [lang, list] of Object.entries(byLang)) {
+      const items = LESSONS[lang].groups.flatMap((g) => g.items).map((it) => soundKeysOf(lang, it));
+      for (const e of list) {
+        assert.ok(e.why.length > 12, `${l1} ${e.key}`);
+        assert.ok(items.filter((k) => k.includes(e.key)).length >= 2, `${l1} ${lang} ${e.key}`);
+      }
     }
+  }
+  // Every simulated confusion has a fix in every first language.
+  const conf = JSON.parse(readFileSync(new URL('../tools/zh-train/l1/confusions.json', import.meta.url), 'utf8'));
+  for (const [part, x, y] of ['vi', 'ja', 'en'].flatMap((l) => conf[l])) {
+    for (const l1 of ['vi', 'ja', 'en']) assert.ok(zhFix(l1, part, x, y), `${l1} ${part} ${x}>${y}`);
   }
 });
 

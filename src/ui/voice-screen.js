@@ -25,7 +25,7 @@ function why(axis, c, d) {
     case 'intonation': return `Giọng bạn lên xuống ${avg('range').toFixed(1)} nửa cung, hai người mẫu ${avg('refRange').toFixed(1)}. ${c.levels.intonation === 1 ? 'Hầu hết người bản xứ lên xuống nhiều hơn thế, nên người nghe khó nhận ra từ nào là ý chính.' : c.levels.intonation === 2 ? 'Độ lên xuống ổn hoặc gần ổn, nhưng chưa rơi đúng những từ người mẫu nhấn.' : 'Lên xuống đủ rộng và khá đúng chỗ.'}`;
     case 'rhythm': { const t = avg('tempo'), n = clips.reduce((a, x) => a + x.extraPauses, 0); return `${t > 1.1 ? `Bạn nói chậm hơn mẫu ${Math.round((t - 1) * 100)}%` : t < 0.9 ? `Bạn nói nhanh hơn mẫu ${Math.round((1 - t) * 100)}%` : 'Tốc độ của bạn khớp với mẫu'}, ${n ? `ngắt thừa ${n} chỗ trong hai câu` : 'không ngắt thừa chỗ nào'}.`; }
     case 'word': return `Đúng ${words.filter((v) => v === 'match').length} trên ${words.length} từ app chấm chắc chắn được.`;
-    case 'sounds': return `App nghe đúng ${c.sounds.ok} trên ${c.sounds.n} âm trong tám từ.`;
+    case 'sounds': return `App nghe đúng ${c.sounds.ok} trên ${c.sounds.n} âm trong tám từ. <a href="#/reading">Đọc một đoạn 30 giây</a> để xét đủ các âm.`;
     default: return `Nghe đúng ${ears.filter(Boolean).length} trên ${ears.length} giai điệu.`;
   }
 }

@@ -27,7 +27,8 @@ model on the same clips, rule `ok >= 0.3, wrong >= 0.5`, held-out half of each F
 
 `calib-v2.json` holds the thresholds, calibrated on dev. They belong to the v2 model only: copy them into
 `CALIB.zh` in `src/phoneme/calib.js` in the same change that pins the published model in
-`src/phoneme/engine.js`. Still open: publishing (`publish.py`, needs `HF_TOKEN`).
+`src/phoneme/engine.js`. Still open: publishing: run the Kaggle
+notebook `kowairo-zh-publish` with the secret `HF_TOKEN` attached; it prints the commit to pin.
 
 ## Compare with the current model on the same clips and measures:
 
@@ -35,3 +36,30 @@ model on the same clips, rule `ok >= 0.3, wrong >= 0.5`, held-out half of each F
 
 Pretraining caveat (unverified): the base model was pretrained by Tencent on WenetSpeech, whose terms are believed to be
 non-commercial; the released weights carry MIT. Kowairo is free, which fits either reading.
+
+## Small model by distillation (`distill.py`, notebook `kowairo-zh-distill`)
+
+Trains a Conformer CTC student (12.2M parameters by default, 4-bit ONNX about 14 MB) from the v2 model,
+which stays the teacher. The student keeps the app's interface: same `vocab.json`, raw 16 kHz audio in as
+`input_values` (normalised and padded as the app does), `logits` out at one frame per 20 ms. Its log-mel
+front end uses a 400-sample window and a 320-sample hop, so it gives exactly as many frames as
+wav2vec2's feature encoder. Data, labels, export and the FLEURS evaluation are train.py's, unchanged.
+
+- Loss: `(1 - kd) * CTC + kd * KL(teacher || student)` per frame, `kd` 0.7, temperature 2.
+- Size: `CFG` keys `d_model`, `layers`, `heads`, `ff`; `{"d_model": 144, "ff": 576}` gives 3.9M parameters
+  (about 5 MB).
+- Teacher: `kowairo-zh/hf/` from an attached `kowairo-zh-train`, else the published model.
+- Runs in resumable Kaggle sessions like train.py.
+- Then the notebook `kowairo-zh-small-eval` (CPU; attach the outputs of `kowairo-zh-distill` and
+  `kowairo-zh-train`) runs `l2/small.py`: it calibrates thresholds for the small model on FLEURS dev and
+  scores both models with the app's own scorer on FLEURS test natives and OMPAL learners. Read
+  `small-summary.json` and `ompal-report.md`; switch the app only if the small model's false flags on
+  natives and its OMPAL tone F1 stay close to v2's, taking its thresholds from `calib-small/`.
+- Publishing: `publish.py <dir> <metrics.json> <repo>` with a `card` object in the metrics file (its
+  `tags`, `base_model`, `base` and `licence`; see the header of publish.py), for example repo
+  `thangldw/conformer-small-zh-pinyin-tone-ctc` and `base_model` the v2 repo. The student learns from v2,
+  whose base was pretrained on WenetSpeech, so its `licence` text should carry the same caveat as v2's.
+
+Checked so far on CPU only, with synthetic audio and a tiny random teacher: training, resume, export,
+the frame count against wav2vec2's, and fp32 ONNX against PyTorch (max difference 2e-6). Not yet run on
+the real data, so its accuracy is unknown.

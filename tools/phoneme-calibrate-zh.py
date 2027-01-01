@@ -1,9 +1,12 @@
 # Tone and segment scoring for Mandarin with the pinyin-with-tone CTC model, on native speech.
-# usage: tone_eval.py <vocab.json> <lp_dir> <calib_out.json>
+# usage: phoneme-calibrate-zh.py <vocab.json> <lp_dir> <calib_out.json> [cap]
+#   cap: largest threshold allowed (default 0.5). A model whose 5th percentile on natives is above 0.5
+#   for every sound needs a higher cap, or every threshold ends up equal to it.
 import glob, json, random, re, sys
 from collections import Counter, defaultdict
 import numpy as np
 from pypinyin import lazy_pinyin, Style
+CAP = float(sys.argv[4]) if len(sys.argv) > 4 else 0.5
 vocab = json.load(open(sys.argv[1])); tok = {i: t for t, i in vocab.items()}
 random.seed(3)
 INITIALS = ['zh', 'ch', 'sh', 'b', 'p', 'm', 'f', 'd', 't', 'n', 'l', 'g', 'k', 'h', 'j', 'q', 'x', 'r', 'z', 'c', 's', 'w']
@@ -79,7 +82,7 @@ def collect(part, into_conf):
             shares[tone].append(share[tone]) if not into_conf else None
             if into_conf: conf[tone - 1, max(share, key=share.get) - 1] += 1
 collect(cal, False)
-thr = {t: float(np.clip(np.percentile(v, 5), 0.05, 0.5)) for t, v in shares.items() if len(v) >= 20}
+thr = {t: float(np.clip(np.percentile(v, 5), 0.05, CAP)) for t, v in shares.items() if len(v) >= 20}
 collect(test, True)
 n = conf.sum(); acc = np.trace(conf) / n
 print(f'{len(utts)} utterances ({len(cal)} calibrate / {len(test)} test), skipped {dict(skipped)}')
@@ -120,8 +123,8 @@ for f, sylls in cal:
     for (i, fin, _), (ini, seg, _, _) in zip(sylls, r):
         if i: segs[i].append(ini)
         segs[fin].append(seg)
-allv = np.concatenate([np.array(v) for v in segs.values()]); gthr = float(np.clip(np.percentile(allv, 5), 0.05, 0.5))
-sthr = {k: (float(np.clip(np.percentile(v, 5), 0.05, 0.5)) if len(v) >= 30 else gthr) for k, v in segs.items()}
+allv = np.concatenate([np.array(v) for v in segs.values()]); gthr = float(np.clip(np.percentile(allv, 5), 0.05, CAP))
+sthr = {k: (float(np.clip(np.percentile(v, 5), 0.05, CAP)) if len(v) >= 30 else gthr) for k, v in segs.items()}
 low = tot = 0
 for f, sylls in test:
     r = score(f, sylls)

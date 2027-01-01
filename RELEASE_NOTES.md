@@ -10,6 +10,9 @@ Kowairo 1.0.0-rc.5: a free pronunciation trainer for Japanese, Mandarin and Engl
   again and hear the difference; finished sentences come back after some days.
 - Measure again after 30 and 90 days: Hôm nay asks for it, and Giọng của bạn plays your first recording next
   to the new one.
+- Practice labs, two per language, in Thư viện: how letters, kana, pinyin and characters are read, and the
+  rules of stress, pitch accent and tone, in ten-question rounds without a microphone.
+- "Đọc một đoạn 30 giây": read one passage and see which sounds give the accent away.
 - Other native readers for many practice sentences ("Giọng khác"), each with their own melody.
 - Shadowing stars now reward moving your voice like the speaker. The old score favoured flat voices, so
   personal bests start again; stars already earned still count towards badges.
