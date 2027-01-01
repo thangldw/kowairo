@@ -30,15 +30,16 @@ builds can be made from source. [RELEASE_NOTES.md](RELEASE_NOTES.md) describes r
 - A shadowing and dictation library of native clips per language (FLEURS, CC BY 4.0), plus any audio the
   learner records or imports. Imported audio is never stored.
 - Your own sentences ("Câu của tôi") with on-device grapheme-to-phoneme (`src/g2p/`) and on-device speech
-  recognition with Whisper small (`src/asr/whisper.js`).
+  recognition with TinyASR (`src/asr/tinyasr.js`); how it compares with Whisper small:
+  [docs/speech-recognition.md](docs/speech-recognition.md).
 - Optional conversation partner, explanations and stories through the Claude API, called from the device
   with the learner's own API key (`src/ai/claude.js`). Only text is sent; scripted conversations work
   without a key.
 - Quick-fix drills on the items missed most, badges, a daily streak and Kowa, the songbird mascot.
 
 Model files are fetched from Hugging Face on first use in the web app; the full desktop build carries them
-inside. onnxruntime-web, kuromoji with its dictionary and pinyin-pro are served from `vendor/`;
-Transformers.js for speech recognition comes from jsDelivr. See [vendor/README.md](vendor/README.md).
+inside. onnxruntime-web, the TinyASR engine, kuromoji with its dictionary and pinyin-pro are served from
+`vendor/`. See [vendor/README.md](vendor/README.md).
 
 ## Run the web app
 

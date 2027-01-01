@@ -23,14 +23,12 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/jav
 protocol.registerSchemesAsPrivileged([{ scheme: 'kowairo', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
 
 // Model files are asked for as /hf/<org>/<model>/resolve/<rev>/<file> (or /hf/<org>/<model>/<file>
-// by transformers.js). Bundled copies sit under resolve/main and are the pinned revisions; the light
+// without a revision). Bundled copies sit under resolve/main and are the pinned revisions; the light
 // build downloads a missing file from Hugging Face once and keeps it in the profile folder.
-// Revisions for files asked for without one (transformers.js local paths); kept equal to ASR_REV.
-const PINNED = { 'onnx-community/whisper-small': '36050c46d777d46dc4b5f43f6d90574fc38f8732' };
 const HUB = /^\/hf\/([\w.-]+\/[\w.-]+)\/(?:resolve\/([\w.-]+)\/)?([\w./-]+)$/;
 const downloading = new Map();
 function fromHub(rel, m, headers) {
-  const [, repo, given, file] = m, rev = given || PINNED[repo] || 'main';
+  const [, repo, given, file] = m, rev = given || 'main';
   if (file.split('/').includes('..')) return new Response('bad path', { status: 400, headers });
   const dest = path.join(EXTRA, 'hf', repo, 'resolve', rev, file);
   return net.fetch(`https://huggingface.co/${repo}/resolve/${rev}/${file}`).then((r) => {
@@ -81,7 +79,7 @@ function createWindow() {
     webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(__dirname, 'preload.js') } });
   // Models and the ONNX runtime ship inside the app, so nothing is downloaded.
   const bundled = fs.existsSync(path.join(WEB, 'hf')) ? '&bundled=1' : '';
-  win.loadURL(`kowairo://app/index.html?ort=/ort/&hf=/hf/&tjs=/tjs/&g2p=/g2p/${bundled}`);
+  win.loadURL(`kowairo://app/index.html?ort=/ort/&hf=/hf/&g2p=/g2p/${bundled}`);
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
 }
 
