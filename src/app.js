@@ -803,7 +803,8 @@ function showPlace() {
   const at = picked?.id || guess.at;
   if (!at) { startPath(lang, null, guess.done); location.replace(`#/${lang}`); return; }
   renderPlace($app, { ...pathFacts(), at, why: picked ? [] : guess.why, measured: !picked && checks.length > 0,
-    start: () => { startPath(lang, at, getPath(lang) ? [] : guess.done); location.hash = `#/${lang}`; } });
+    start: () => { startPath(lang, at, getPath(lang) ? [] : guess.done); if (location.hash === `#/${lang}`) route(); else location.hash = `#/${lang}`; } // someone with earlier progress is already at this address
+  });
 }
 
 function startPathEar() {
