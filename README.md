@@ -7,9 +7,8 @@ app (PWA) and as a desktop app for macOS, Windows and Linux. The UI and explanat
 Recordings are analysed on the device and never uploaded. There is no server, account or analytics
 (see [PRIVACY.md](PRIVACY.md)).
 
-**Download:** [v1.0.0-rc.1 pre-release](https://github.com/thangldw/kowairo/releases/tag/v1.0.0-rc.1), macOS only
-(Apple Silicon and Intel). The source is at 1.0.0-rc.5, which has not been published yet; Windows and Linux
-builds can be made from source. [RELEASE_NOTES.md](RELEASE_NOTES.md) describes rc.5.
+**Download:** [Releases](https://github.com/thangldw/kowairo/releases), for macOS (Apple Silicon and Intel),
+Windows and Linux. [RELEASE_NOTES.md](RELEASE_NOTES.md) describes 1.0.0-rc.6.
 
 ## Features
 
@@ -78,8 +77,8 @@ Linux (x64) packages:
 - no flag or `--public`: `-full` builds with every model inside;
 - `--no-models`: `-light` builds whose models download on first use.
 
-Releases are built and published by hand; [RELEASE.md](RELEASE.md) has the checklist and the open
-licensing blockers. The version must match in `package.json`, `desktop/package.json` and `VERSION` in
+Releases are built and published by hand; [RELEASE.md](RELEASE.md) has the checklist and the
+licensing decisions. The version must match in `package.json`, `desktop/package.json` and `VERSION` in
 `src/app.js` (a unit test checks this).
 
 ## How a take is scored
@@ -113,7 +112,8 @@ does not change scores or scheduling.
   (`tools/ja-phrasing-bench.mjs`). Emphasis is not scored.
 - Free-speaking norms come from native read speech (`tools/voice-norms.mjs`); the pace figure counts
   loudness peaks and is only comparable to norms produced the same way.
-- No JSUT audio is included. JSUT has licence limits; see
+- JSUT is by Ryosuke Sonobe, Shinnosuke Takamichi and Hiroshi Saruwatari (arXiv:1711.00354). No JSUT audio is
+  included. It is free for research and personal use, not for commercial use; see
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [RELEASE.md](RELEASE.md).
 
 The Mandarin phoneme model is Kowairo's own ([on Hugging Face](https://huggingface.co/thangldw/wav2vec2-large-chinese-pinyin-tone-phoneme-ctc);
@@ -174,3 +174,6 @@ test/  tools/         unit tests, e2e, benchmarks, calibration and asset scripts
 Apache-2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). Kowairo includes or downloads third-party
 models, libraries and recordings under their own licences; see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Kowairo is a free, personal, non-commercial project. Parts of the Japanese scoring were fitted on the JSUT corpus:
+commercial use needs its authors' consent.

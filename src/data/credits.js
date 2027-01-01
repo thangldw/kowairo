@@ -1,5 +1,5 @@
 // What the app is built on, with the licence each part is used under. Shown on the About screen and
-// mirrored in THIRD_PARTY_NOTICES.md. `status` flags parts that cannot ship in a public release yet.
+// mirrored in THIRD_PARTY_NOTICES.md.
 export const MODELS = [
   { name: 'Japanese phoneme model', what: 'air-air/japanese-hubert-base-phoneme-ctc-v4-ONNX (from prj-beatrice/japanese-hubert-base-phoneme-ctc-v4, based on rinna/japanese-hubert-base)', licence: 'Apache-2.0', url: 'https://huggingface.co/air-air/japanese-hubert-base-phoneme-ctc-v4-ONNX' },
   { name: 'English phoneme model', what: 'onnx-community/wav2vec2-lv-60-espeak-cv-ft-ONNX (from facebook/wav2vec2-lv-60-espeak-cv-ft)', licence: 'Apache-2.0', url: 'https://huggingface.co/facebook/wav2vec2-lv-60-espeak-cv-ft' },
@@ -19,6 +19,6 @@ export const LIBRARIES = [
 
 export const DATA = [
   { name: 'Shadowing, dictation and interpreting clips: FLEURS (Google)', licence: 'CC BY 4.0', url: 'https://huggingface.co/datasets/google/fleurs' },
-  { name: 'Japanese accent scorer fitted on JSUT phrases with labels from DynamicSuperb/JapanesePitchAccentRecognition_JSUT-basic5000Phrase', licence: 'JSUT: free for research and personal use; commercial use needs the author\'s consent', url: 'https://sites.google.com/site/shinnosuketakamichi/publication/jsut', status: 'ask' },
+  { name: 'JSUT corpus: Ryosuke Sonobe, Shinnosuke Takamichi, Hiroshi Saruwatari (University of Tokyo), arXiv:1711.00354, 2017', what: 'Dùng để tính các thông số chấm cao độ tiếng Nhật (188 cụm từ, nhãn từ DynamicSuperb/JapanesePitchAccentRecognition_JSUT-basic5000Phrase) và ngưỡng ngắt câu. App không chứa bản ghi âm nào của JSUT', licence: 'cho phép nghiên cứu phi thương mại và dùng cá nhân; dùng thương mại phải xin phép tác giả', url: 'https://sites.google.com/site/shinnosuketakamichi/publication/jsut' },
   { name: 'Native word recordings: Wikimedia Commons (Lingua Libre, Wiktionary); per-file credits below', licence: 'CC BY 4.0, CC BY-SA 3.0/4.0, public domain', url: 'https://commons.wikimedia.org/' },
 ];
