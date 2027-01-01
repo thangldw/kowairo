@@ -6,7 +6,7 @@ const ICONS = {
 };
 const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" fill="none"/><circle cx="15" cy="7" r="2" fill="none"/><circle cx="9" cy="17" r="2" fill="none"/></svg>';
 
-export const navHtml = (active, lang) => `<nav class="tabs" aria-label="Các mục chính">${[['today', `#/${lang}`, 'Hôm nay'], ['voice', `#/${lang}/voice`, 'Giọng của bạn'], ['library', `#/${lang}/library`, 'Thư viện']]
+export const navHtml = (active, lang) => `<nav class="tabs" aria-label="Các mục chính">${[['today', `#/${lang}`, lang === 'ja' ? 'Lộ trình' : 'Hôm nay'], ['voice', `#/${lang}/voice`, 'Giọng của bạn'], ['library', `#/${lang}/library`, 'Thư viện']]
   .map(([id, href, label]) => `<a href="${href}" ${id === active ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[id]}</svg><span>${label}</span></a>`).join('')}</nav>`;
 
 // The line above every main screen: the language (with the way to change it) and the settings.

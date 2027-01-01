@@ -14,7 +14,7 @@ PART, PARTS = (int(v) for v in os.environ.get('E2E_PART', '0/1').split('/'))   #
 PORT = 18765 + 10 * PART
 CHROME = os.environ.get('CHROME') or next(c for c in ('/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome') if os.path.exists(c))
 turn = -1
-def mine():
+def my_turn():
     global turn
     turn += 1
     return turn % PARTS == PART
@@ -49,7 +49,7 @@ CASES = [  # wav, route, expected verdict, expected detected pattern
 failures = []
 
 with sync_playwright() as p:
-    if mine():
+    if my_turn():
         for wav, route, verdict, detected in CASES:
             b = p.chromium.launch(executable_path=CHROME, args=['--autoplay-policy=no-user-gesture-required'])
             ctx = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2,
@@ -90,7 +90,7 @@ with sync_playwright() as p:
         return b, page, errs
 
     # First launch asks for one language, remembers it, and the menu switches it later.
-    if mine():
+    if my_turn():
         b, page, errs = launch('ja-accent1')
         page.goto(BASE)
         page.wait_for_selector('.lang-pick')
@@ -124,7 +124,7 @@ with sync_playwright() as p:
         b.close()
 
     # First run: the check with a native clip as the learner, then the profile and the first lesson.
-    if mine():
+    if my_turn():
         b, page, errs = launch('voice-en')
         page.goto(BASE); page.click('.lang-pick a[href^="#/en"]'); page.click('#begin')
         for _ in range(4):
@@ -146,7 +146,7 @@ with sync_playwright() as p:
         b.close()
 
     # Microphone refused, everything skipped, beginner exit, and storage refused.
-    if mine():
+    if my_turn():
         b, page, errs = launch('voice-en')
         page.goto(BASE + '#/en/measure'); page.click('#begin')
         for _ in range(4):
@@ -162,7 +162,7 @@ with sync_playwright() as p:
         b.close()
 
     # Sentence practice: the matching take is good and ends the loop.
-    if mine():
+    if my_turn():
         b, page, errs = launch('voice-en07')
         page.goto(BASE + '#/en/sentence/07'); page.wait_for_selector('#sentence .melody')
         page.click('#rec'); page.wait_for_function("document.getElementById('say-msg')?.dataset.key", timeout=20000)
@@ -173,7 +173,7 @@ with sync_playwright() as p:
         b.close()
 
     # Thirty days on: Hôm nay asks for the check again; afterwards both recordings can be heard side by side.
-    if mine():
+    if my_turn():
         b, page, errs = launch('voice-en')
         use = lambda wav: page.evaluate("(x) => { window.__mic = x; }", base64.b64encode(open(f'{WAVS}/{wav}.wav', 'rb').read()).decode())
         aria = lambda n: page.wait_for_function(f"document.querySelector('.step-bar')?.getAttribute('aria-valuenow') === '{n}'", timeout=20000)
@@ -201,7 +201,7 @@ with sync_playwright() as p:
         b.close()
 
     # Another reader of the same sentence: a new melody, the same words.
-    if mine():
+    if my_turn():
         b, page, errs = launch('voice-en07')
         page.goto(BASE + '#/en/sentence/07'); page.wait_for_selector('#sentence .melody')
         line = lambda: page.get_attribute('.mel-line', 'd')
@@ -214,7 +214,7 @@ with sync_playwright() as p:
         b.close()
 
     # The loop: another sentence is not accepted, then every phrase, then the whole, then before and after.
-    if mine():
+    if my_turn():
         b, page, errs = launch('voice-en')
         use = lambda wav: page.evaluate("(x) => { window.__mic = x; }", base64.b64encode(open(f'{WAVS}/{wav}.wav', 'rb').read()).decode())
         said = lambda: (page.click('#rec'), page.wait_for_function("document.querySelector('.say-rec')?.dataset.phase === 'idle' && document.getElementById('say-msg')?.dataset.key", timeout=20000), page.get_attribute('#say-msg', 'data-key'))[2]
@@ -258,7 +258,7 @@ with sync_playwright() as p:
             b.close()
 
     # Native recordings: the play button uses the recording, the speaker is credited.
-    if mine():
+    if my_turn():
         b, page, errs = launch('ja-accent1')
         page.goto(BASE + '#/en/f2/5'); page.wait_for_selector('#tts')   # "bird": long voiced vowel, so the recording has a contour
         label = page.inner_text('#tts'); credit = page.inner_text('.native-credit') if page.locator('.native-credit').count() else ''
@@ -278,7 +278,7 @@ with sync_playwright() as p:
         b.close()
 
     # Shadowing library: a bundled native clip loads with its text and translation.
-    if mine():
+    if my_turn():
         b, page, errs = launch('ja-accent1')
         page.goto(BASE + '#/ja'); page.wait_for_selector('#today'); page.goto(BASE + '#/shadow'); page.wait_for_selector('[data-lib]')
         n = page.locator('[data-lib]').count(); page.click('[data-lib] >> nth=0'); page.wait_for_selector('.ref-text', timeout=30000)
@@ -290,7 +290,7 @@ with sync_playwright() as p:
         b.close()
 
     # Hands-free: say, gap for the learner, say again, next item. The device voice is faked.
-    if mine():
+    if my_turn():
         b, page, errs = launch('ja-accent1')
         page.add_init_script("""Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => [{ lang: 'ja-JP', name: 'test' }], speak: (u) => { (window.__said ||= []).push(u.text); setTimeout(() => u.onend && u.onend(), 150); }, cancel() {}, addEventListener() {} } });""")
         page.goto(BASE + '#/ja'); page.wait_for_selector('#today'); page.goto(BASE + '#/handsfree'); page.wait_for_selector('#hf-toggle')
@@ -305,7 +305,7 @@ with sync_playwright() as p:
         b.close()
 
     # Quick check: even sample of skills, then a ranked profile that the home screen keeps.
-    if mine():
+    if my_turn():
         b, page, errs = launch('ja-accent1')
         page.goto(BASE + '#/ja/check/0')
         page.wait_for_selector('#rec')
@@ -327,35 +327,68 @@ with sync_playwright() as p:
         b.close()
 
     # Daily session: one tap per item, auto-advance on a correct take, summary and streak at the end.
-    if mine():
-        b, page, errs = launch('ja-accent1')
-        page.goto(BASE + '#/ja')
+    if my_turn():
+        b, page, errs = launch('en-stress1')
+        page.goto(BASE + '#/en')
         card = page.inner_text('.next-list b >> nth=0')
-        page.click('.next-list a[href="#/ja/today/0"]')
+        page.click('.next-list a[href="#/en/today/0"]')
         page.wait_for_selector('#rec')
         total = page.inner_text('.bar-pos span')
-        page.goto(BASE + '#/ja/today/3')  # the first three are self-rated entry-level drills
+        page.goto(BASE + '#/en/today/4')  # after three self-rated entry-level drills and the noun 'record': the verb
         page.wait_for_selector('#rec')
         page.click('#rec')
-        page.wait_for_function("location.hash === '#/ja/today/4'", timeout=20000)
-        page.goto(BASE + '#/ja/today/done')
+        page.wait_for_function("location.hash === '#/en/today/5'", timeout=20000)
+        page.goto(BASE + '#/en/today/done')
         page.wait_for_selector('#done')
         summary = page.inner_text('#done h1') + ' / ' + page.inner_text('#done')
-        page.goto(BASE + '#/ja')
+        page.goto(BASE + '#/en')
         page.wait_for_selector('#today')
         after = page.inner_text('#today')
-        page.goto(BASE + '#/ja/voice'); page.wait_for_selector('.memory-key')
+        page.goto(BASE + '#/en/voice'); page.wait_for_selector('.memory-key')
         marks = (page.locator('.day.on').count(), page.inner_text('.memory-key').replace('\n', ' '))
         page.screenshot(path=f'{SHOTS}/home-today.png', full_page=True)
-        page.goto(BASE + '#/ja/b1'); page.wait_for_selector('.lesson-items'); dots = page.locator('.lesson-items .mem-known').count() + page.locator('.mem-key .mem-known').count(); page.screenshot(path=f'{SHOTS}/lesson-memory.png')
-        page.goto(BASE + '#/ja'); page.wait_for_selector('#today')
+        page.goto(BASE + '#/en/b1'); page.wait_for_selector('.lesson-items'); dots = page.locator('.lesson-items .mem-known').count() + page.locator('.mem-key .mem-known').count(); page.screenshot(path=f'{SHOTS}/lesson-memory.png')
+        page.goto(BASE + '#/en'); page.wait_for_selector('#today')
         ok = card == 'Buổi ôn hôm nay' and total == '1/10' and '1 trên 1' in summary and 'Luyện thêm' in after and '1 ngày' in after and marks[0] == 1 and '1 đã đúng' in marks[1] and dots == 2 and not errs
         print(f"{'PASS' if ok else 'FAIL'} daily session: {total}; auto-advanced after a correct take; {summary} | {after} | days marked {marks[0]}, {marks[1]} {errs}")
         if not ok: failures.append(('today', errs))
         b.close()
 
+    # The Japanese path: a beginner is placed, picks another unit, and goes through its first steps; the next day
+    # part is ticked. Then a whole unit test, self-rated, moves the path on to the next unit.
+    if my_turn():
+        b, page, errs = launch('ja-accent1')
+        page.goto(BASE + '#/ja/measure'); page.click('#beginner'); page.wait_for_selector('#place'); first = page.inner_text('#place h1')
+        page.click('a[href="#/ja/pick"]'); page.click('#pick a[href="#/ja/place/b1"]'); page.click('#place-go')
+        page.wait_for_selector('.path-hero'); page.screenshot(path=f'{SHOTS}/path-home.png', full_page=True)
+        page.click('#hero-go'); page.click('#read-done'); page.click('#ear-play')
+        for _ in range(8): page.click('[data-ear]:not(:disabled) >> nth=0'); page.click('#ear-go')
+        page.click('#ear-over ~ .path-acts a'); page.wait_for_selector('#rec'); page.click('#rec')
+        page.wait_for_function("location.hash === '#/ja/b1~say/1'", timeout=20000)
+        page.goto(BASE + '#/ja/b1~say/done'); page.wait_for_selector('#done'); done = page.inner_text('#done'); page.screenshot(path=f'{SHOTS}/path-done.png')
+        page.click('#done a[href="#/ja"]'); page.wait_for_selector('.path-hero'); ticked = page.locator('.path-today .done').count(); now = page.inner_text('.road .now')
+        page.goto(BASE + '#/ja/b1'); page.wait_for_selector('.steps'); step = page.get_attribute('.steps .on', 'data-step'); page.screenshot(path=f'{SHOTS}/path-unit.png', full_page=True)
+        ok = first.startswith('Bạn bắt đầu ở Nhập môn') and 'Đã qua 1 trên 25' in done and 'Chưa đúng' not in done and ticked == 1 and 'xong 2 trên 5' in now and step == 'say' and not errs
+        print(f"{'PASS' if ok else 'FAIL'} path: {first}; picked b1; read, listened and spoke; parts ticked {ticked}; {now!r}; next step {step} {errs}")
+        if not ok: failures.append(('path', errs))
+        b.close()
+    if my_turn():
+        b, page, errs = launch('ja-accent1')
+        page.goto(BASE + '#/ja/measure'); page.click('#beginner'); page.click('#place-go'); page.wait_for_selector('.path-hero')
+        page.goto(BASE + '#/ja/f1~test/0')
+        for n in range(10):
+            page.wait_for_function(f"location.hash === '#/ja/f1~test/{n}'", timeout=20000); page.wait_for_selector('#rec[data-phase=idle]'); page.click('#rec')
+            page.click('[data-rate=mismatch]' if n < 2 else '[data-rate=match]', timeout=20000)
+            if n < 2: page.click('#next')
+        page.wait_for_selector('#done'); done = page.inner_text('#done'); page.click('#done .start'); page.wait_for_selector('.steps'); unit = page.evaluate('location.hash')
+        page.goto(BASE + '#/ja'); page.wait_for_selector('.path-hero'); title = page.inner_text('.path-hero h1'); marks = page.locator('.road circle.did').count()
+        ok = 'Đúng 8 trên 10' in done and unit == '#/ja/f2' and title == 'Các hàng phụ âm' and marks == 1 and not errs
+        print(f"{'PASS' if ok else 'FAIL'} path test: {done[:60]!r}; then {unit}, {title}, {marks} unit done {errs}")
+        if not ok: failures.append(('path test', errs))
+        b.close()
+
     # Self-rated sound drill: record, then rate.
-    if mine():
+    if my_turn():
         b, page, errs = launch('en-stress1')
         page.goto(BASE + '#/en/b2/0')
         page.click('#rec')
@@ -372,7 +405,7 @@ with sync_playwright() as p:
         b.close()
 
     # Shadowing: load a reference file, speak phrase 1 in another voice.
-    if mine():
+    if my_turn():
         b, page, errs = launch('shadow-take')
         page.goto(BASE + '#/shadow')
         page.set_input_files('#shadow-file', f'{WAVS}/shadow-ref.wav')
@@ -402,7 +435,7 @@ with sync_playwright() as p:
         b.close()
 
     # Entry level, level goals and the level-up test.
-    if mine():
+    if my_turn():
         b, page, errs = launch('ja-accent1')
         for lang, unit in (('ja', 'f2'), ('zh', 'f2'), ('en', 'f1')):
             page.goto(BASE + f'#/{lang}/library')
@@ -441,7 +474,7 @@ with sync_playwright() as p:
         b.close()
 
     # Sentence drills: emphasis and phrasing screens render, record and give a verdict.
-    if mine():
+    if my_turn():
         b, page, errs = launch('en-stress1')
         seen = []
         for route in ('#/en/a6/1', '#/ja/a5/1', '#/zh/a5/2'):
@@ -457,7 +490,7 @@ with sync_playwright() as p:
         b.close()
 
     # Practice labs from the library: a whole round per lab, the missed words handed on to speaking.
-    if mine():
+    if my_turn():
         b, page, errs = launch('ja-accent1')
         seen = []
         for lang in ('en', 'ja', 'zh'):
@@ -483,7 +516,7 @@ with sync_playwright() as p:
         b.close()
 
     # Free speaking: a delivery report from a real spoken clip. Mouth diagrams. Ear training on sound pairs.
-    if mine():
+    if my_turn():
         b, page, errs = launch('free-en')
         page.goto(BASE + '#/en/library'); page.wait_for_selector('a[href="#/free"]'); page.click('a[href="#/free"]')
         page.wait_for_selector('#free #rec'); page.reload(); page.wait_for_selector('#free #rec')
@@ -520,7 +553,7 @@ with sync_playwright() as p:
         b.close()
 
     # Per-sound scoring (needs local copies of the model and runtime: pass their root as a third argument).
-    if mine():
+    if my_turn():
         if MODELS:
             class Cors(Quiet):
                 def end_headers(self):
@@ -822,10 +855,21 @@ with sync_playwright() as p:
             print(f"{'PASS' if ok else 'FAIL'} explaining flagged sounds: {paras} paragraphs; sent {body[:60]!r} {errs}")
             if not ok: failures.append(('explain', errs))
             b.close()
+            # On the path, per-sound scoring decides self-rated items: 明日 said right, and said for 青い.
+            b, page, errs = launch('ja-ashita0')
+            page.goto(BASE + Q + '#/ja/voice'); page.wait_for_selector('#sounds-toggle'); page.click('#sounds-toggle'); page.wait_for_selector('#sounds-card[data-on=true]', timeout=180000)
+            auto = []
+            for route in ('#/ja/i3~say/7', '#/ja/f1~say/7'):
+                page.goto('about:blank'); page.goto(BASE + Q + route); page.wait_for_selector('#rec'); page.click('#rec')
+                page.wait_for_selector('#result[data-verdict=match], #result[data-verdict=mismatch]', timeout=60000); auto.append(page.get_attribute('#result', 'data-verdict'))
+            ok = auto == ['match', 'mismatch'] and not errs
+            print(f"{'PASS' if ok else 'FAIL'} path, scored by the model: {auto} {errs}")
+            if not ok: failures.append(('path model', errs))
+            b.close()
             msrv.shutdown()
 
     # Installability and offline behaviour.
-    if mine():
+    if my_turn():
         b = p.chromium.launch(executable_path=CHROME)
         ctx = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2)
         page = ctx.new_page()

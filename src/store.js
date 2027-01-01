@@ -530,3 +530,32 @@ export function importBackup(text, storage = localStorage) {
   for (const [k, v] of entries) storage.setItem(k, v);
   return entries.length;
 }
+
+// The learning path: { at: unit id or null at the end, units: { id: { read, ear, test, done } },
+// today: { day, review, step, weak } }. `today` ticks off the parts of the day.
+export function getPath(lang) {
+  const path = read().path?.[lang];
+  if (!path) return null;
+  return path.today?.day === today() ? path : { ...path, today: { day: today() } };
+}
+
+export function startPath(lang, at, done = []) {
+  const data = read(), units = data.path?.[lang]?.units || {};
+  for (const id of done) units[id] = { ...units[id], done: units[id]?.done || today() };
+  (data.path ||= {})[lang] = { ...data.path?.[lang], at, units };
+  write(data);
+}
+
+export function patchPathUnit(lang, unitId, patch) {
+  const data = read(), path = data.path?.[lang] || ((data.path ||= {})[lang] = { at: unitId, units: {} });
+  path.units[unitId] = { ...path.units[unitId], ...patch };
+  write(data);
+}
+
+export function tickPath(lang, part, value = true) {
+  const data = read(), path = data.path?.[lang];
+  if (!path) return;
+  if (path.today?.day !== today()) path.today = { day: today() };
+  path.today[part] = value;
+  write(data);
+}

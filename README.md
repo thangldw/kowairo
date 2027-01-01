@@ -15,6 +15,9 @@ Windows and Linux. [RELEASE_NOTES.md](RELEASE_NOTES.md) describes 1.0.0-rc.6.
 - A three-minute voice check on first use (four melodies to tell apart, two native sentences to repeat, free
   speech, and eight words when per-sound scoring is on). It gives a profile of five sides, sentence
   intonation, rhythm, word prosody, sounds and listening, and picks the first thing to fix.
+- Japanese opens on a learning path instead of "Hôm nay": 16 units over four levels, each with five steps (how it
+  is said, telling it apart by ear, words, sentences, a short test). The voice check proposes where to start, each
+  day is one button, and nothing is locked. The path's sentences are app-written and not yet checked by a native speaker.
 - "Hôm nay" offers one exercise chosen from that profile. In sentence practice the words stand on the
   native speaker's melody (higher = higher pitch, larger = louder), your own line is drawn while you speak,
   and one thing to change is named after each take.
