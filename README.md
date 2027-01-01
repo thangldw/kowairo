@@ -8,7 +8,7 @@ Recordings are analysed on the device and never uploaded. There is no server, ac
 (see [PRIVACY.md](PRIVACY.md)).
 
 **Download:** [Releases](https://github.com/thangldw/kowairo/releases), for macOS (Apple Silicon and Intel),
-Windows and Linux. [RELEASE_NOTES.md](RELEASE_NOTES.md) describes 1.0.0-rc.6.
+Windows and Linux. [RELEASE_NOTES.md](RELEASE_NOTES.md) describes 1.0.0-rc.7.
 
 ## Features
 
