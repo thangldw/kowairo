@@ -3,6 +3,7 @@
 #   kowairo-zh-train.ipynb                           GPU: train run v2 on all corpora from the v1 model
 #   kowairo-zh-distill.ipynb                         GPU: distil the trained model into a small student
 #   kowairo-zh-small-eval.ipynb                      CPU: the small model against v2 (l2/small.py)
+#   kowairo-zh-tinyasr-probe.ipynb                  CPU: small heads on the frozen TinyASR encoder (tinyasr/)
 #   kowairo-zh-publish.ipynb                         CPU: upload the trained model to Hugging Face
 import json, os
 here = os.path.dirname(os.path.abspath(__file__))
@@ -114,3 +115,34 @@ bằng chính bộ chấm của app trên người bản xứ (FLEURS test) và 
     'nbformat': 4, 'nbformat_minor': 5}
 json.dump(nb, open(f'{here}/kowairo-zh-small-eval.ipynb', 'w'), ensure_ascii=False, indent=1)
 print('wrote kowairo-zh-small-eval.ipynb')
+
+PROBE = """import os, subprocess, sys
+BRANCH = 'claude/zh-tinyasr-probe'  # main once it is merged
+if not os.path.exists('/tmp/kowairo'):
+    url = 'https://github.com/thangldw/kowairo'
+    if subprocess.run(['git', 'clone', '-q', '--depth', '1', '--branch', BRANCH, url, '/tmp/kowairo']).returncode:
+        subprocess.run(['git', 'clone', '-q', '--depth', '1', url, '/tmp/kowairo'], check=True)
+subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'pypinyin', 'soundfile', 'onnx', 'onnx-ir', 'onnxruntime'], check=True)
+p = subprocess.Popen([sys.executable, '-u', '-W', 'ignore', '/tmp/kowairo/tools/zh-train/tinyasr/probe.py'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+for line in p.stdout:
+    if 'onnxruntime.quantization' not in line: print(line, end='', flush=True)
+assert p.wait() == 0, p.returncode
+"""
+nb = {'cells': [
+    {'cell_type': 'markdown', 'metadata': {}, 'source': """# Kowairo: encoder tiếng Trung của TinyASR còn giữ thanh điệu không?
+
+Train vài head CTC nhỏ trên encoder TinyASR **đóng băng** (Apache-2.0), đo tone trên FLEURS như `train.py`, rồi chấm head tốt nhất
+bằng bộ chấm của app trên người bản xứ (FLEURS test) và người học (OMPAL, CC BY 4.0).
+
+**Input cần gắn:** output của `kowairo-zh-data-a` và `kowairo-zh-data-b`. **Settings:** Internet **On**, accelerator **None**.
+
+**Kết quả:** `probe/probe.json`, `l2/ompal-report.md`.
+"""},
+    {'cell_type': 'code', 'metadata': {}, 'execution_count': None, 'outputs': [], 'source': PROBE},
+    {'cell_type': 'code', 'metadata': {}, 'execution_count': None, 'outputs': [],
+     'source': "os.environ['L2_SCRIPT'] = '../tinyasr/score.py'\nexec(open('/tmp/kowairo/tools/zh-train/l2/kaggle.py').read())"}],
+    'metadata': {'kernelspec': {'name': 'python3', 'display_name': 'Python 3', 'language': 'python'}, 'language_info': {'name': 'python'},
+                 'kaggle': {'accelerator': 'none', 'isInternetEnabled': True, 'isGpuEnabled': False}},
+    'nbformat': 4, 'nbformat_minor': 5}
+json.dump(nb, open(f'{here}/kowairo-zh-tinyasr-probe.ipynb', 'w'), ensure_ascii=False, indent=1)
+print('wrote kowairo-zh-tinyasr-probe.ipynb')
