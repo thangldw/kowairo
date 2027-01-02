@@ -4,6 +4,7 @@
 #   kowairo-zh-distill.ipynb                         GPU: distil the trained model into a small student
 #   kowairo-zh-small-eval.ipynb                      CPU: the small model against v2 (l2/small.py)
 #   kowairo-zh-tinyasr-probe.ipynb                  CPU: small heads on the frozen TinyASR encoder (tinyasr/)
+#   kowairo-zh-tinyasr-finetune.ipynb               GPU: trains that encoder from the probe's head (distill.py)
 #   kowairo-zh-publish.ipynb                         CPU: upload the trained model to Hugging Face
 import json, os
 here = os.path.dirname(os.path.abspath(__file__))
@@ -146,3 +147,43 @@ bằng bộ chấm của app trên người bản xứ (FLEURS test) và ngườ
     'nbformat': 4, 'nbformat_minor': 5}
 json.dump(nb, open(f'{here}/kowairo-zh-tinyasr-probe.ipynb', 'w'), ensure_ascii=False, indent=1)
 print('wrote kowairo-zh-tinyasr-probe.ipynb')
+
+FINETUNE = """import json, os, subprocess, sys
+BRANCH = 'claude/zh-tinyasr-finetune'  # main once it is merged
+if not os.path.exists('/tmp/kowairo'):
+    url = 'https://github.com/thangldw/kowairo'
+    if subprocess.run(['git', 'clone', '-q', '--depth', '1', '--branch', BRANCH, url, '/tmp/kowairo']).returncode:
+        subprocess.run(['git', 'clone', '-q', '--depth', '1', url, '/tmp/kowairo'], check=True)
+subprocess.run(['git', '-C', '/tmp/kowairo', 'log', '-1', '--format=kowairo commit %H'], check=True)
+subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'pypinyin', 'soundfile', 'onnx', 'onnx-ir', 'onnxruntime'], check=True)
+def distill(**cfg):
+    cfg = dict(student='tinyasr', one_speed=True, lr=5e-4, encoder_lr=1e-4, warmup=500, forward_sec=500, step_sec=300, **cfg)
+    p = subprocess.Popen([sys.executable, '-u', '-W', 'ignore', '/tmp/kowairo/tools/zh-train/distill.py'], env={**os.environ, 'CFG': json.dumps(cfg)},
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    for line in p.stdout:
+        if 'onnxruntime.quantization' not in line: print(line, end='', flush=True)
+    assert p.wait() == 0, p.returncode
+# 100 steps and every later stage on one corpus, so that a fault costs minutes of GPU and not hours
+distill(run='check', corpora=['thchs30'], limit=3000, steps=100, epochs=10, eval_limit=20, fleurs_splits=['dev'], out='/kaggle/tmp/check/kowairo-zh-small', tmp='/kaggle/tmp/check')
+"""
+RUN = """distill(run='tinyasr1', corpora=['thchs30', 'aishell3', 'aishell1'], epochs=0, budget_hours=5.0, gate_epoch=3, gate=94.0, fleurs_splits=['dev', 'test'])
+"""
+nb = {'cells': [
+    {'cell_type': 'markdown', 'metadata': {}, 'source': """# Kowairo: train encoder tiếng Trung của TinyASR
+
+Train cả encoder TinyASR (57M tham số, Apache-2.0) cùng head của `kowairo-zh-tinyasr-probe`, học theo v2 như `distill.py`,
+với trọng số làm tròn 4-bit ngay khi train. Ô đầu chạy thử 100 bước, ô sau train thật, tối đa 5 giờ.
+Dừng sau epoch 3 nếu tone đúng trên FLEURS dev dưới 94%.
+
+**Input cần gắn:** output của `kowairo-zh-data-a`, `kowairo-zh-data-b`, `kowairo-zh-train` và `kowairo-zh-tinyasr-probe`.
+**Settings:** accelerator **GPU T4 x2**, Internet **On**.
+
+**Kết quả** (`kowairo-zh-small/`): cùng dạng với `kowairo-zh-distill`, nên `kowairo-zh-small-eval` chấm được khi gắn output này thay cho nó.
+"""},
+    {'cell_type': 'code', 'metadata': {}, 'execution_count': None, 'outputs': [], 'source': FINETUNE},
+    {'cell_type': 'code', 'metadata': {}, 'execution_count': None, 'outputs': [], 'source': RUN}],
+    'metadata': {'kernelspec': {'name': 'python3', 'display_name': 'Python 3', 'language': 'python'}, 'language_info': {'name': 'python'},
+                 'kaggle': {'accelerator': 'nvidiaTeslaT4', 'isInternetEnabled': True, 'isGpuEnabled': True}},
+    'nbformat': 4, 'nbformat_minor': 5}
+json.dump(nb, open(f'{here}/kowairo-zh-tinyasr-finetune.ipynb', 'w'), ensure_ascii=False, indent=1)
+print('wrote kowairo-zh-tinyasr-finetune.ipynb')

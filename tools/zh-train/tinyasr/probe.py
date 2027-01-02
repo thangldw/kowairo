@@ -11,69 +11,11 @@ C = dict(hours={'thchs30': 3, 'aishell3': 7, 'aishell1': 4}, minutes=30, epochs=
 C.update(json.loads(os.environ.get('CFG', '{}'))); os.environ['CFG'] = '{}'
 import train as T
 import torch, torch.nn.functional as F
-from torch import nn
 import tzf, zipformer as Z
+from model import MODEL, Features, Full, Head, frames
 log, SR = T.log, T.SR
 os.makedirs(C['out'], exist_ok=True); os.makedirs(C['tmp'], exist_ok=True)
 torch.manual_seed(0)
-MODEL = 'https://raw.githubusercontent.com/dkaraush/tinyasr/82df8aaa266baacd80f54f80459028dd24e55b31/models/zh.tzf.gz'
-DIMS = [192, 256, 384, 512, 384, 256]                      # the six stacks; mel: two 10 ms frames
-CUT = {**{f's{i}': (sum(DIMS[:i]), sum(DIMS[:i + 1])) for i in range(6)}, 'mel': (1984, 2144), 'all': (0, 1984), 'all+mel': (0, 2144)}
-
-
-class Front(nn.Module):
-    """zipformer.Fbank as one convolution on the app's normalised audio (padded by `pad`). Its output is
-    shifted by two frames so that the encoder's 20 ms frames sit where wav2vec2's do."""
-    def __init__(self, level=0.06):
-        super().__init__()
-        fb = Z.Fbank(); n = 400
-        pre = np.eye(n) - 0.97 * np.eye(n, k=-1); pre[0, 0] = 0.03
-        a = np.arange(257)[:, None] * np.arange(n)[None] * 2 * np.pi / 512
-        k = np.concatenate([np.cos(a), -np.sin(a)]) @ np.diag(fb.win.double().numpy()) @ pre @ (np.eye(n) - 1 / n) * level
-        self.register_buffer('k', torch.tensor(k[:, None], dtype=torch.float32)); self.register_buffer('fb', fb.fb)
-
-    def forward(self, x):                                  # (B, n + 1440)
-        r, i = F.conv1d(x[:, None], self.k, stride=160).chunk(2, 1)
-        return ((r * r + i * i).transpose(1, 2) @ self.fb).clamp_min(1.1920929e-07).log()
-
-
-def frames(n): return (n - 400) // 320 + 1                 # wav2vec2's, for n padded samples
-
-
-class Features(nn.Module):
-    """Normalised, padded audio -> the six stacks and the log-mel, 50 frames per second."""
-    def __init__(self, enc): super().__init__(); self.front, self.enc = Front(), enc
-
-    def forward(self, x, lens=None):
-        m = self.front(x)
-        s = self.enc(m, None if lens is None else (lens + 1040) // 160 + 1, tap=True)['stacks'][1:]
-        t = s[0].shape[1]                                  # an encoder frame is centred on mel frame 2i + 3
-        return torch.cat(s + [m[:, 2:2 + 2 * t:2], m[:, 3:3 + 2 * t:2]], -1)
-
-
-class Head(nn.Module):
-    def __init__(self, kind, feats, mean, std):
-        super().__init__()
-        self.a, self.b = CUT[feats]; d = self.b - self.a
-        self.register_buffer('mean', mean[self.a:self.b].clone()); self.register_buffer('std', std[self.a:self.b].clone())
-        n = len(T.VOCAB); w = 256; self.kind = kind
-        if kind == 'linear': self.out = nn.Linear(d, n); return
-        self.inp, self.out, self.drop = nn.Linear(d, w), nn.Linear(w, n), nn.Dropout(0.15)
-        self.blocks = nn.ModuleList(nn.ModuleDict(dict(n=nn.LayerNorm(w), i=nn.Linear(w, 2 * w), c=nn.Conv1d(w, w, 15, padding=7, groups=w),
-                                                       o=nn.Linear(w, w), m=nn.LayerNorm(w), f=nn.Linear(w, 2 * w), g=nn.Linear(2 * w, w))) for _ in range(3))
-
-    def forward(self, x, keep=None):                       # all features in, its own slice used
-        x = (x[..., self.a:self.b] - self.mean) / self.std
-        if self.kind == 'linear': return self.out(x)
-        x = self.inp(self.drop(x))
-        for b in self.blocks:
-            h = F.glu(b['i'](b['n'](x)), -1)
-            if keep is not None: h = h * keep
-            x = x + self.drop(b['o'](F.silu(b['c'](h.transpose(1, 2)).transpose(1, 2))))
-            x = x + self.drop(b['g'](F.silu(b['f'](b['m'](x)))))
-        return self.out(x)
-
-
 def pad_norm(x):                                           # as the app pads and normalises
     x = np.concatenate([np.zeros(3200, np.float32), x, np.zeros(3200, np.float32)])
     return ((x - x.mean()) / (x.std() + 1e-7)).astype(np.float32)
@@ -146,7 +88,7 @@ def train_head(spec, tr, va, mean, std):
     spec_, _, hrs = spec.partition('@'); kind, feats = spec_.split(':')
     ids = list(range(len(tr.n))); random.Random(0).shuffle(ids)
     if hrs: ids = [i for i, c in zip(ids, np.cumsum([tr.n[i] for i in ids])) if c <= float(hrs) * 180000]
-    h = Head(kind, feats, mean, std); opt = torch.optim.AdamW(h.parameters(), 2e-3 if kind == 'conv' else 1e-3, weight_decay=0.01)
+    h = Head(kind, feats, mean, std, len(T.VOCAB)); opt = torch.optim.AdamW(h.parameters(), 2e-3 if kind == 'conv' else 1e-3, weight_decay=0.01)
     per = len(packs(tr, sorted(ids, key=lambda i: tr.n[i]), 6000)); total = per * C['epochs']; step = 0; t0 = time.time(); frac = 0
     for ep in range(1000):
         r = random.Random(ep); bs = packs(tr, sorted(ids, key=lambda i: tr.n[i] + r.random() * 50), 6000); r.shuffle(bs); h.train()
@@ -177,14 +119,6 @@ def tones(h, s):
         for i in range(len(s.n)):
             X, _ = s.batch([i], h.a, h.b); a, b = T.tone_check(h(X)[0].log_softmax(-1).numpy(), s.y[i]); right += a; n += b
     return dict(right=right, n=n, pct=round(100 * right / max(1, n), 1))
-
-
-class Full(nn.Module):
-    def __init__(self, net, head): super().__init__(); self.net, self.head = net, head
-
-    def forward(self, input_values):
-        n = (input_values.shape[1] - 400) // 320 + 1
-        return self.head(self.net(F.pad(input_values[:, None], (440, 1000), mode='replicate')[:, 0])[:, :n])
 
 
 def export(net, head, w, weights, out):

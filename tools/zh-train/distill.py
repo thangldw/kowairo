@@ -16,6 +16,9 @@
 #            OUT/eval-fleurs*.zip (the same evaluation as train.py, for compare.py)
 #
 # Data, labels, export and the FLEURS evaluation come from train.py (same folder), unchanged.
+#
+# With CFG student 'tinyasr' the student is instead TinyASR's Mandarin encoder (tinyasr/model.py, 57M
+# parameters) with the head that tinyasr/probe.py trained on it (its output attached), all of it trained.
 import gc, glob, json, math, os, queue, random, re, sys, threading, time
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
@@ -29,6 +32,9 @@ D = dict(
     d_model=256, heads=4, ff=1024, layers=8, kernel=15, n_mels=80, dropout=0.1,
     kd=0.7, temp=2.0,              # weight of the teacher's soft labels, and their temperature
     lr=1e-3, warmup=2000, epochs=0, weight_decay=0.01,  # epochs 0: as many as fit in this session, at most 30
+    student='conformer', encoder_lr=1e-4,  # 'tinyasr': lr is its head's, encoder_lr the pretrained encoder's
+    one_speed=False,               # each utterance keeps one speed for the whole run: a third of the teacher's work
+    gate_epoch=0, gate=0.0,        # stop after this many epochs if tones right on FLEURS dev are under `gate` %
     run='s1',
 )
 D.update({k: v for k, v in json.loads(os.environ.get('CFG', '{}')).items() if k in D})
@@ -166,6 +172,19 @@ def build_student(n_vocab):
     return Student(CFG, n_vocab)
 
 
+def build_tinyasr():
+    import urllib.request, torch
+    sys.path.insert(0, f'{os.path.dirname(os.path.abspath(__file__))}/tinyasr')
+    import model as M, tzf, zipformer as Z
+    head = os.environ.get('HEAD') or sorted(glob.glob('/kaggle/input/**/probe/conv-all.pt', recursive=True))[-1]
+    pack = os.environ.get('TZF') or f"{CFG['tmp']}/zh.tzf.gz"
+    if not os.path.exists(pack): urllib.request.urlretrieve(M.MODEL, pack)
+    cfg, _, w, _, _ = tzf.read(pack); st = torch.load(head, map_location='cpu', weights_only=True)
+    h = M.Head('conv', 'all', torch.zeros(2144), torch.ones(2144), len(T.VOCAB)); h.load_state_dict(st)
+    log('student: TinyASR zh encoder with the head', head)
+    return M.four_bit(M.Full(M.Features(Z.Encoder(cfg, w)), h))  # trained as it will be exported
+
+
 class _Exportable:
     """Gives the student the two things train.export() uses: .config.layerdrop and .logits."""
     def __new__(cls, student):
@@ -210,11 +229,29 @@ def main():
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
     tdev = 'cuda:1' if dev == 'cuda' and torch.cuda.device_count() > 1 else dev  # T4 x2: both run the teacher first
     teacher = load_teacher(tdev)
-    student = build_student(len(T.VOCAB)).to(dev)
-    log(f"student {sum(p.numel() for p in student.parameters()) / 1e6:.1f}M parameters "
-        f"(d_model {CFG['d_model']}, {CFG['layers']} layers)")
-    opt = torch.optim.AdamW(student.parameters(), lr=CFG['lr'], weight_decay=CFG['weight_decay'])
-    per_epoch = max(1, int(sum(r[2] for r in train) / SR / CFG['step_sec']))
+    tiny = CFG['student'] == 'tinyasr'
+    student = (build_tinyasr() if tiny else build_student(len(T.VOCAB))).to(dev)
+    log(f"student {sum(p.numel() for p in student.parameters()) / 1e6:.1f}M parameters"
+        + ('' if tiny else f" (d_model {CFG['d_model']}, {CFG['layers']} layers)"))
+    # its many small operations leave a GPU waiting for the CPU, so it takes big batches, shared by both GPUs
+    net = torch.nn.DataParallel(student) if tiny and dev == 'cuda' else student
+    opt = torch.optim.AdamW([{'params': student.head.parameters()}, {'params': student.net.parameters(), 'lr': CFG['encoder_lr']}] if tiny
+                            else student.parameters(), lr=CFG['lr'], weight_decay=CFG['weight_decay'])
+
+    def batches(ep):
+        r = random.Random(ep); order = sorted(train, key=lambda x: x[2] + r.random() * SR)
+        out, cur = [], []
+        for u in order:
+            if cur and (len(cur) + 1) * max(u[2], max(x[2] for x in cur)) / SR > CFG['forward_sec']: out.append(cur); cur = []
+            cur.append(u)
+        if cur: out.append(cur)
+        r.shuffle(out); return out
+
+    per_epoch, acc = 0, 0.0  # optimiser steps: batches are whole, so a step holds more audio than step_sec
+    for b in batches(0):
+        acc += sum(u[2] for u in b) / SR
+        if acc >= CFG['step_sec']: per_epoch += 1; acc = 0.0
+    per_epoch = max(1, per_epoch); step_sec = sum(r[2] for r in train) / SR / per_epoch
     total = per_epoch * CFG['epochs'] or math.inf  # inf until the speed is known; the learning rate then stays at its peak
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, (s + 1) / CFG['warmup']) * max(0.02, 0.5 * (1 + math.cos(math.pi * min(1, s / total)))))
     step, epoch, pos = 0, 0, 0
@@ -233,15 +270,6 @@ def main():
             log(f"warm start from {ck} (run {st.get('run')}): new run {CFG['run']}, {total} steps")
         del st; gc.collect()
     scaler = torch.amp.GradScaler(enabled=dev == 'cuda')
-
-    def batches(ep):
-        r = random.Random(ep); order = sorted(train, key=lambda x: x[2] + r.random() * SR)
-        out, cur = [], []
-        for u in order:
-            if cur and (len(cur) + 1) * max(u[2], max(x[2] for x in cur)) / SR > CFG['forward_sec']: out.append(cur); cur = []
-            cur.append(u)
-        if cur: out.append(cur)
-        r.shuffle(out); return out
 
     def audio(u): return pcm[u[1]:u[1] + u[2]].astype(np.float32) / 32768
 
@@ -262,10 +290,14 @@ def main():
         with torch.no_grad(), torch.autocast(dev, enabled=dev == 'cuda'):
             return model(X.half() if dev == 'cuda' else X, attention_mask=M.to(d)).logits
 
+    def pick(r): return r.choice((1, 2)) if r.random() < 0.5 else 0  # a speed, as in train.py
+    def speeds(u): return (pick(random.Random(u[1])),) if CFG['one_speed'] else range(len(SPEEDS))
+
     row, off, n_frames = {u[1]: i for i, u in enumerate(train)}, np.zeros((len(train), len(SPEEDS) + 1), np.int64), 0
     for i, u in enumerate(train):
         for v, (up, down) in enumerate(SPEEDS):
-            off[i, v] = n_frames; n_frames += frames(-(-u[2] * down // up) + 6400)
+            off[i, v] = n_frames
+            if v in speeds(u): n_frames += frames(-(-u[2] * down // up) + 6400)
         off[i, -1] = n_frames
     kept = [np.memmap(f"{CFG['tmp']}/teacher.{k}", dtype=t, mode='w+', shape=(n_frames, *d))
             for k, t, d in (('top', np.float16, (TOP,)), ('idx', np.uint16, (TOP,)), ('rest', np.float16, ()))]
@@ -273,8 +305,8 @@ def main():
     def run_teacher():
         jobs, cur = queue.Queue(), []
         length = lambda j: j[0][2] * SPEEDS[j[1]][1] / SPEEDS[j[1]][0]
-        for u, v in sorted(((u, v) for u in train for v in range(len(SPEEDS))), key=length, reverse=True):
-            if cur and (len(cur) + 1) * length(cur[0]) / SR > CFG['forward_sec']: jobs.put(cur); cur = []
+        for u, v in sorted(((u, v) for u in train for v in speeds(u)), key=length, reverse=True):
+            if cur and (len(cur) + 1) * length(cur[0]) / SR > min(100, CFG['forward_sec']): jobs.put(cur); cur = []
             cur.append((u, v))
         if cur: jobs.put(cur)
         total_jobs, errors = jobs.qsize(), []
@@ -304,25 +336,27 @@ def main():
         for t in threads: t.join()
         del models[1:]
         if errors: raise errors[0]
-        hours = sum(u[2] for u in train) / SR / 3600 * sum(down / up for up, down in SPEEDS)
+        hours = sum(u[2] * SPEEDS[v][1] / SPEEDS[v][0] for u in train for v in speeds(u)) / SR / 3600
         log(f'teacher done: {hours:.1f} h of audio at {hours * 3600 / (time.time() - t0):.0f} s of audio/s')
 
     def collate(us, seed):
         r = random.Random(seed)
-        vs = [r.choice((1, 2)) if r.random() < 0.5 else 0 for _ in us]
-        X, _ = stack([pad_norm(augment(at_speed(audio(u), v), r)) for u, v in zip(us, vs)])
+        vs = [speeds(u)[0] if CFG['one_speed'] else pick(r) for u in us]
+        xs = [pad_norm(augment(at_speed(audio(u), v), r)) for u, v in zip(us, vs)]; X, _ = stack(xs)
+        if tiny:  # its front end goes on with a clip's last sample, as after a clip alone
+            for x, y in zip(X, xs): x[len(y):] = float(y[-1])
         spans = [(off[row[u[1]], v], off[row[u[1]], v + 1]) for u, v in zip(us, vs)]
         lens = [int(e - o) for o, e in spans]
         soft = [np.zeros((len(us), max(lens), *m.shape[1:]), m.dtype) for m in kept]
         for y, m in zip(soft, kept):
             for i, (o, e) in enumerate(spans): y[i, :e - o] = m[o:e]
         ys = [torch.tensor(u[3]) for u in us]
-        return X, torch.tensor(lens), torch.cat(ys), torch.tensor([len(y) for y in ys]), [torch.from_numpy(y) for y in soft]
+        return X, torch.tensor(lens), torch.cat(ys), torch.tensor([len(y) for y in ys]), [torch.from_numpy(y) for y in soft], torch.tensor([len(x) for x in xs])
 
-    def losses(X, lens, Y, ylens, soft):
+    def losses(X, lens, Y, ylens, soft, samples):
         X, lens, Y, ylens = X.to(dev), lens.to(dev), Y.to(dev), ylens.to(dev)
         with torch.autocast(dev, enabled=dev == 'cuda'):
-            sl = student(X, lens).float()
+            sl = net(X, samples.to(dev) if tiny else lens).float()
         tl = unpack(*(y.to(dev) for y in soft), sl.shape[-1]); n = sl.shape[1]
         lp = sl.log_softmax(-1)
         ctc = F.ctc_loss(lp.transpose(0, 1), Y, lens, ylens, blank=0, reduction='mean', zero_infinity=True)
@@ -343,6 +377,9 @@ def main():
                 err += T.edit(hyp, u[3]); tot += len(u[3])
         student.train()
         return err / max(1, tot), agree / max(1, nf)
+
+    def fleurs_run(x):
+        with torch.no_grad(): return student(torch.from_numpy(x).to(dev)).float().cpu().numpy()
 
     def save():
         p = f"{CFG['out']}/ckpt.pt"
@@ -375,16 +412,21 @@ def main():
                 speed = sec_done / (time.time() - t_last); sec_done, t_last = 0.0, time.time()
                 if total == math.inf and step >= 500:  # 0.92: validation and checkpoints take time too
                     left = budget - (time.time() - T.T0)
-                    total = min(per_epoch * 30, step + int(0.92 * left * speed / CFG['step_sec']))
+                    total = min(per_epoch * 30, step + int(0.92 * left * speed / step_sec))
                     log(f'{left / 3600:.1f} h left at {speed:.0f} s of audio/s: {total} steps, {total / per_epoch:.1f} epochs')
                 log(f'step {step}/{total} epoch {epoch} loss {loss.item():.3f} (ctc {ctc.item():.3f}, kd {kd.item():.3f}) '
-                    f'{speed:.0f} s of audio/s, about {(total - step) * CFG["step_sec"] / max(speed, 1e-9) / 3600:.1f} h left')
+                    f'{speed:.0f} s of audio/s, about {(total - step) * step_sec / max(speed, 1e-9) / 3600:.1f} h left')
             if step in (1000, 2000) or step % 5000 == 0: log('validation token error {:.3f}, frames agreeing with teacher {:.3f}'.format(*evaluate()))
             if step % 5000 == 0: save()
             if step >= total or time.time() - T.T0 > budget or (CFG['steps'] and step >= CFG['steps']):
                 done = step >= total; break
         else:
-            epoch += 1; pos = 0; continue
+            epoch += 1; pos = 0
+            if epoch <= CFG['gate_epoch']:
+                student.eval(); pct = T.evaluate_fleurs('dev', fleurs_run); student.train(); t_last, sec_done = time.time(), 0.0
+                if epoch == CFG['gate_epoch'] and pct < CFG['gate']:
+                    log(f"STOPPED: {pct:.1f}% of tones right on FLEURS dev after {epoch} epochs, under {CFG['gate']}%"); break
+            continue
         break
     ter, agree = evaluate()
     log(f'validation token error {ter:.3f}, frames agreeing with teacher {agree:.3f}')
@@ -395,7 +437,8 @@ def main():
     del teacher, opt; gc.collect()
     if dev == 'cuda': torch.cuda.empty_cache()
     student = student.float().cpu().eval()
-    T.export(_Exportable(student))
+    if tiny: sys.modules['model'].four_bit(student, False)
+    T.export(_Exportable(student), accuracy_level=0 if tiny else 4)  # 8-bit activations cost TinyASR's first stack up to 28%
     fleurs = {s: T.evaluate_fleurs(s) for s in CFG['fleurs_splits']}
     json.dump({'step': step, 'total': total if total < math.inf else None, 'run': CFG['run'], 'val_token_error': round(ter, 4),
                'teacher_frame_agreement': round(agree, 4), 'fleurs_tone': fleurs,
