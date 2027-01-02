@@ -157,14 +157,14 @@ if not os.path.exists('/tmp/kowairo'):
 subprocess.run(['git', '-C', '/tmp/kowairo', 'log', '-1', '--format=kowairo commit %H'], check=True)
 subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'pypinyin', 'soundfile', 'onnx', 'onnx-ir', 'onnxruntime'], check=True)
 def distill(**cfg):
-    cfg = dict(student='tinyasr', one_speed=True, lr=5e-4, encoder_lr=1e-4, warmup=1000, **cfg)
+    cfg = dict(student='tinyasr', one_speed=True, lr=5e-4, encoder_lr=1e-4, warmup=500, forward_sec=500, step_sec=300, **cfg)
     p = subprocess.Popen([sys.executable, '-u', '-W', 'ignore', '/tmp/kowairo/tools/zh-train/distill.py'], env={**os.environ, 'CFG': json.dumps(cfg)},
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     for line in p.stdout:
         if 'onnxruntime.quantization' not in line: print(line, end='', flush=True)
     assert p.wait() == 0, p.returncode
-# 200 steps and every later stage on one corpus, so that a fault costs minutes of GPU and not hours
-distill(run='check', corpora=['thchs30'], limit=3000, steps=200, epochs=10, eval_limit=20, fleurs_splits=['dev'], out='/kaggle/tmp/check/kowairo-zh-small', tmp='/kaggle/tmp/check')
+# 100 steps and every later stage on one corpus, so that a fault costs minutes of GPU and not hours
+distill(run='check', corpora=['thchs30'], limit=3000, steps=100, epochs=10, eval_limit=20, fleurs_splits=['dev'], out='/kaggle/tmp/check/kowairo-zh-small', tmp='/kaggle/tmp/check')
 """
 RUN = """distill(run='tinyasr1', corpora=['thchs30', 'aishell3', 'aishell1'], epochs=0, budget_hours=5.0, gate_epoch=3, gate=94.0, fleurs_splits=['dev', 'test'])
 """
@@ -172,7 +172,7 @@ nb = {'cells': [
     {'cell_type': 'markdown', 'metadata': {}, 'source': """# Kowairo: train encoder tiếng Trung của TinyASR
 
 Train cả encoder TinyASR (57M tham số, Apache-2.0) cùng head của `kowairo-zh-tinyasr-probe`, học theo v2 như `distill.py`,
-với trọng số làm tròn 4-bit ngay khi train. Ô đầu chạy thử 200 bước, ô sau train thật, tối đa 5 giờ.
+với trọng số làm tròn 4-bit ngay khi train. Ô đầu chạy thử 100 bước, ô sau train thật, tối đa 5 giờ.
 Dừng sau epoch 3 nếu tone đúng trên FLEURS dev dưới 94%.
 
 **Input cần gắn:** output của `kowairo-zh-data-a`, `kowairo-zh-data-b`, `kowairo-zh-train` và `kowairo-zh-tinyasr-probe`.

@@ -233,6 +233,8 @@ def main():
     student = (build_tinyasr() if tiny else build_student(len(T.VOCAB))).to(dev)
     log(f"student {sum(p.numel() for p in student.parameters()) / 1e6:.1f}M parameters"
         + ('' if tiny else f" (d_model {CFG['d_model']}, {CFG['layers']} layers)"))
+    # its many small operations leave a GPU waiting for the CPU, so it takes big batches, shared by both GPUs
+    net = torch.nn.DataParallel(student) if tiny and dev == 'cuda' else student
     opt = torch.optim.AdamW([{'params': student.head.parameters()}, {'params': student.net.parameters(), 'lr': CFG['encoder_lr']}] if tiny
                             else student.parameters(), lr=CFG['lr'], weight_decay=CFG['weight_decay'])
 
@@ -304,7 +306,7 @@ def main():
         jobs, cur = queue.Queue(), []
         length = lambda j: j[0][2] * SPEEDS[j[1]][1] / SPEEDS[j[1]][0]
         for u, v in sorted(((u, v) for u in train for v in speeds(u)), key=length, reverse=True):
-            if cur and (len(cur) + 1) * length(cur[0]) / SR > CFG['forward_sec']: jobs.put(cur); cur = []
+            if cur and (len(cur) + 1) * length(cur[0]) / SR > min(100, CFG['forward_sec']): jobs.put(cur); cur = []
             cur.append((u, v))
         if cur: jobs.put(cur)
         total_jobs, errors = jobs.qsize(), []
@@ -354,7 +356,7 @@ def main():
     def losses(X, lens, Y, ylens, soft, samples):
         X, lens, Y, ylens = X.to(dev), lens.to(dev), Y.to(dev), ylens.to(dev)
         with torch.autocast(dev, enabled=dev == 'cuda'):
-            sl = student(X, samples.to(dev) if tiny else lens).float()
+            sl = net(X, samples.to(dev) if tiny else lens).float()
         tl = unpack(*(y.to(dev) for y in soft), sl.shape[-1]); n = sl.shape[1]
         lp = sl.log_softmax(-1)
         ctc = F.ctc_loss(lp.transpose(0, 1), Y, lens, ylens, blank=0, reduction='mean', zero_infinity=True)
